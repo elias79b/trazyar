@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:tarazyar/owner/settings/controllers/settings_controller.dart';
 
 import '../../application/settings_provider.dart';
-import '../../data/settings_repository.dart';
 
 class CompanySettingsCard extends ConsumerStatefulWidget {
   const CompanySettingsCard({super.key});
@@ -14,346 +12,214 @@ class CompanySettingsCard extends ConsumerStatefulWidget {
       _CompanySettingsCardState();
 }
 
-class _CompanySettingsCardState
-    extends ConsumerState<CompanySettingsCard> {
-  final _formKey = GlobalKey<FormState>();
+class _CompanySettingsCardState extends ConsumerState<CompanySettingsCard> {
+  final _form = GlobalKey<FormState>();
+  final _fields = {
+    for (final field in _labels.keys) field: TextEditingController(),
+  };
+  String? _companyId;
+  String? _imageUrl;
+  var _busy = false;
 
-  final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _websiteController = TextEditingController();
-  final _addressController = TextEditingController();
-
-  bool loaded = false;
-  bool uploadingLogo = false;
-  String? logoUrl;
+  static const _labels = {
+    'name': 'نام شرکت',
+    'phone': 'تلفن',
+    'email': 'ایمیل',
+    'website': 'وب‌سایت',
+    'address': 'نشانی',
+  };
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _emailController.dispose();
-    _websiteController.dispose();
-    _addressController.dispose();
+    for (final input in _fields.values) {
+      input.dispose();
+    }
     super.dispose();
   }
 
-  void _loadData(Map<String, dynamic> data) {
-    if (loaded) return;
-
-    _nameController.text = data['name']?.toString() ?? '';
-    _phoneController.text = data['phone']?.toString() ?? '';
-    _emailController.text = data['email']?.toString() ?? '';
-    _websiteController.text = data['website']?.toString() ?? '';
-    _addressController.text = data['address']?.toString() ?? '';
-
-    logoUrl = data['logo']?.toString();
-
-    loaded = true;
+  void _select(Map<String, dynamic> company) {
+    setState(() {
+      _companyId = company['id'] as String;
+      _imageUrl = company['logo_url'] as String?;
+      for (final entry in _fields.entries) {
+        entry.value.text = company[entry.key]?.toString() ?? '';
+      }
+    });
   }
 
-  Future<void> _pickAndUploadLogo() async {
+  Future<void> _execute(Future<void> Function() action, String success) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final picker = ImagePicker();
-
-      final image = await picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 90,
-        maxWidth: 1200,
-        maxHeight: 1200,
-      );
-
-      if (image == null) return;
-
-      setState(() {
-        uploadingLogo = true;
-      });
-
-      final url = await ref
-          .read(settingsRepositoryProvider)
-          .uploadCompanyLogo(image);
-
+      await action();
       if (!mounted) return;
-
-      setState(() {
-        logoUrl = url;
-        uploadingLogo = false;
-      });
-
       ref.invalidate(companyInfoProvider);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('لوگوی شرکت با موفقیت ذخیره شد'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        uploadingLogo = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('خطا در آپلود لوگو: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _message(success);
+    } on FormatException catch (error) {
+      if (mounted) _message(error.message);
+    } catch (_) {
+      if (mounted) _message('ذخیره انجام نشد. دوباره تلاش کنید.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _saveCompany() {
-    if (!_formKey.currentState!.validate()) {
-      return;
+  Future<void> _logo() async {
+    final companyId = _companyId;
+    if (companyId == null || _busy) return;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 85,
+      );
+      if (!mounted || image == null || _companyId != companyId) return;
+      await _execute(() async {
+        final url = await ref
+            .read(settingsRepositoryProvider)
+            .uploadCompanyLogo(companyId, image);
+        if (mounted) setState(() => _imageUrl = url);
+      }, 'لوگوی شرکت ذخیره شد.');
+    } catch (_) {
+      if (mounted) _message('باز کردن فایل لوگو انجام نشد.');
     }
+  }
 
-    ref.read(settingsControllerProvider.notifier).updateCompany(
-      context: context,
-      name: _nameController.text.trim(),
-      phone: _phoneController.text.trim(),
-      email: _emailController.text.trim(),
-      website: _websiteController.text.trim(),
-      address: _addressController.text.trim(),
+  Future<void> _save() async {
+    final companyId = _companyId;
+    if (companyId == null || !_form.currentState!.validate()) return;
+    String value(String field) => _fields[field]!.text.trim();
+    await _execute(
+      () => ref
+          .read(settingsRepositoryProvider)
+          .updateCompany(
+            companyId: companyId,
+            name: value('name'),
+            phone: value('phone'),
+            email: value('email'),
+            website: value('website'),
+            address: value('address'),
+          ),
+      'اطلاعات شرکت ذخیره شد.',
     );
   }
+
+  void _message(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   @override
-  Widget build(BuildContext context) {
-    final company = ref.watch(companyInfoProvider);
-    final loading = ref.watch(settingsControllerProvider);
-
-    return company.when(
-      loading: () => const Card(
-        child: SizedBox(
-          height: 560,
-          child: Center(
-            child: CircularProgressIndicator(),
-          ),
-        ),
-      ),
-      error: (error, _) => Card(
-        child: SizedBox(
-          height: 560,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'خطا در دریافت اطلاعات شرکت\n\n$error',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-        ),
-      ),
-      data: (data) {
-        _loadData(data);
-
-        return Card(
-          elevation: 2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'اطلاعات شرکت',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  Center(
-                    child: Stack(
-                      alignment: Alignment.bottomRight,
-                      children: [
-                        Container(
-                          width: 120,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withOpacity(0.08),
-                            border: Border.all(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withOpacity(0.25),
-                              width: 2,
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: ref
+          .watch(companyInfoProvider)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error:
+                (_, _) => TextButton(
+                  onPressed: () => ref.invalidate(companyInfoProvider),
+                  child: const Text('دریافت دوبارهٔ شرکت‌ها'),
+                ),
+            data:
+                (companies) => Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'اطلاعات شرکت',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        value:
+                            companies.any(
+                                  (company) => company['id'] == _companyId,
+                                )
+                                ? _companyId
+                                : null,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'شرکت'),
+                        items: [
+                          for (final company in companies)
+                            DropdownMenuItem(
+                              value: company['id'] as String,
+                              child: Text(
+                                company['name'] as String,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                          child: ClipOval(
-                            child: logoUrl != null &&
-                                logoUrl!.isNotEmpty
-                                ? Image.network(
-                              logoUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder:
-                                  (_, __, ___) {
-                                return const Icon(
-                                  Icons.business,
-                                  size: 55,
-                                );
-                              },
-                            )
-                                : const Icon(
-                              Icons.business,
-                              size: 55,
-                            ),
-                          ),
+                        ],
+                        onChanged:
+                            companies.isEmpty || _busy
+                                ? null
+                                : (id) {
+                                  _select(
+                                    companies.firstWhere(
+                                      (company) => company['id'] == id,
+                                    ),
+                                  );
+                                },
+                      ),
+                      if (companies.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: Text('شرکتی برای تنظیم وجود ندارد.'),
                         ),
-
-                        FloatingActionButton.small(
-                          heroTag:
-                          'company_logo_upload_button',
-                          onPressed:
-                          uploadingLogo
-                              ? null
-                              : _pickAndUploadLogo,
-                          child: uploadingLogo
-                              ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child:
-                            CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                      if (_companyId != null) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (_imageUrl != null)
+                              Image.network(
+                                _imageUrl!,
+                                height: 45,
+                                width: 76,
+                                fit: BoxFit.contain,
+                                errorBuilder:
+                                    (_, _, _) =>
+                                        const Icon(Icons.business_outlined),
+                              ),
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : _logo,
+                              icon: const Icon(Icons.image_outlined),
+                              label: const Text('تغییر لوگو'),
                             ),
-                          )
-                              : const Icon(
-                            Icons.camera_alt,
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        for (final field in _labels.entries)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: TextFormField(
+                              controller: _fields[field.key],
+                              enabled: !_busy,
+                              decoration: InputDecoration(
+                                labelText: field.value,
+                              ),
+                              validator:
+                                  field.key == 'name'
+                                      ? (text) =>
+                                          (text ?? '').trim().isEmpty
+                                              ? 'نام شرکت را وارد کنید.'
+                                              : null
+                                      : null,
+                            ),
                           ),
+                        FilledButton(
+                          onPressed: _busy ? null : _save,
+                          child: const Text('ذخیرهٔ شرکت'),
                         ),
                       ],
-                    ),
+                    ],
                   ),
-
-                  const SizedBox(height: 12),
-
-                  Center(
-                    child: Text(
-                      'برای تغییر لوگو روی آیکون دوربین کلیک کنید',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall,
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  TextFormField(
-                    controller: _nameController,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'نام شرکت',
-                      prefixIcon: Icon(Icons.business),
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      if (value == null ||
-                          value.trim().isEmpty) {
-                        return 'نام شرکت را وارد کنید';
-                      }
-                      return null;
-                    },
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  TextFormField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'شماره تماس',
-                      prefixIcon: Icon(Icons.phone),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType:
-                    TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'ایمیل شرکت',
-                      prefixIcon: Icon(Icons.email),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  TextFormField(
-                    controller: _websiteController,
-                    keyboardType: TextInputType.url,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'وب سایت',
-                      prefixIcon: Icon(Icons.language),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  TextFormField(
-                    controller: _addressController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'آدرس شرکت',
-                      prefixIcon: Icon(Icons.location_on),
-                      border: OutlineInputBorder(),
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: FilledButton.icon(
-                      onPressed:
-                      loading ? null : _saveCompany,
-                      icon: loading
-                          ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child:
-                        CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                          : const Icon(Icons.save),
-                      label: Text(
-                        loading
-                            ? 'در حال ذخیره...'
-                            : 'ذخیره اطلاعات شرکت',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
           ),
-        );
-      },
-    );
-  }
+    ),
+  );
 }

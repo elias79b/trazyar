@@ -1,57 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shamsi_date/shamsi_date.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 class DashboardHeader extends StatelessWidget {
   const DashboardHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
+    final date = Jalali.now().formatter;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primary,
-        borderRadius: BorderRadius.circular(22),
+        color: Brand.navy,
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
+      child: Wrap(
+        spacing: 20,
+        runSpacing: 16,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          CircleAvatar(
-            radius: 34,
-            backgroundColor: Colors.white,
-            child: Icon(
-              Icons.business_center_rounded,
-              color: theme.colorScheme.primary,
-              size: 34,
-            ),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'سلام الیاس 👋',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'مدیریت ترازیار',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 24,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'به پنل مدیریت ترازیار خوش آمدید',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(.9),
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${date.d} ${date.mN} ${date.yyyy}',
+                style: const TextStyle(color: Color(0xFFDCE3ED)),
+              ),
+            ],
           ),
-          Image.asset(
-            'assets/images/logo.png',
-            height: 70,
+          OutlinedButton.icon(
+            onPressed: () => context.go('/owner/companies'),
+            icon: const Icon(Icons.apartment_outlined),
+            label: const Text('مدیریت شرکت‌ها'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Colors.white54),
+            ),
           ),
         ],
       ),

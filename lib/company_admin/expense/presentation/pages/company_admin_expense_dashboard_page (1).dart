@@ -1,3 +1,5 @@
+import 'package:tarazyar/core/constants/brand.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -580,42 +582,20 @@ class _CompanyAdminExpenseDashboardPageState
   Map<String, int> _previousYearPeriodMonths = {};
 
   Widget _buildMonthlyBarChart() {
-    final maxValue = List<int>.generate(12, (i) => i + 1)
-        .map((m) => _monthlyTotal(m)).fold<double>(0, (a, b) => a > b ? a : b);
-    return BarChart(BarChartData(
-      maxY: maxValue <= 0 ? 10 : maxValue * 1.2,
-      gridData: FlGridData(show: true, drawVerticalLine: false),
-      borderData: FlBorderData(show: false),
-      barTouchData: BarTouchData(enabled: true),
-      titlesData: FlTitlesData(
-        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-        leftTitles: AxisTitles(sideTitles: SideTitles(
-          showTitles: true, reservedSize: 48,
-          getTitlesWidget: (value, meta) => Text(_compactMoney(value),
-            style: const TextStyle(fontSize: 9, color: Color(0xFF68756F))),
-        )),
-        bottomTitles: AxisTitles(sideTitles: SideTitles(
-          showTitles: true, reservedSize: 34,
-          getTitlesWidget: (value, meta) {
-            final month = value.toInt() + 1;
-            return Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_shortMonth(month), style: const TextStyle(fontSize: 9)),
-            );
-          },
-        )),
-      ),
-      barGroups: List.generate(12, (index) => BarChartGroupData(
-        x: index,
-        barRods: [BarChartRodData(
-          toY: _monthlyTotal(index + 1),
-          color: const Color(0xFF168CE0),
-          width: 12,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-        )],
-      )),
-    ));
+    final amounts = List<double>.generate(12, (index) => _monthlyTotal(index + 1));
+    final growth = List<double?>.generate(12, (index) {
+      if (index == 0 || amounts[index - 1] == 0 || !_periods.any(
+        (period) => (period['month'] as num?)?.toInt() == index + 1,
+      )) return null;
+      return (amounts[index] - amounts[index - 1]) / amounts[index - 1].abs() * 100;
+    });
+    return FinancePeriodChart(
+      labels: List.generate(12, (index) => _shortMonth(index + 1)),
+      series: [
+        FinanceSeries('کل هزینه‌ها', Brand.chart[1], amounts),
+        FinanceSeries('تغییر نسبت به ماه قبل', Brand.chart[2], growth, line: true, percent: true),
+      ],
+    );
   }
 
   Widget _buildTypeDonutChart() {

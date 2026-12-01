@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:tarazyar/core/responsive/responsive.dart';
 import 'revenue_chart.dart';
 import 'subscriptions_chart.dart';
 import 'users_chart.dart';
@@ -8,40 +7,27 @@ class DashboardCharts extends StatelessWidget {
   const DashboardCharts({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    if (Responsive.isDesktop(context)) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          Expanded(
-            flex: 2,
-            child: Column(
-              children: [
-                SizedBox(height: 350, child: RevenueChart()),
-                SizedBox(height: 20),
-                SizedBox(height: 350, child: UsersChart()),
-              ],
-            ),
-          ),
-          SizedBox(width: 20),
-          Expanded(
-            child: SizedBox(
-              height: 720,
-              child: SubscriptionsChart(),
-            ),
-          ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, size) {
+      final columns =
+          size.maxWidth >= 1080
+              ? 3
+              : size.maxWidth >= 690
+              ? 2
+              : 1;
+      final width = (size.maxWidth - 14 * (columns - 1)) / columns;
+      return Wrap(
+        spacing: 14,
+        runSpacing: 14,
+        children: [
+          for (final chart in const [
+            RevenueChart(),
+            UsersChart(),
+            SubscriptionsChart(),
+          ])
+            SizedBox(width: width, height: 320, child: chart),
         ],
       );
-    }
-
-    return const Column(
-      children: [
-        SizedBox(height: 350, child: RevenueChart()),
-        SizedBox(height: 20),
-        SizedBox(height: 350, child: UsersChart()),
-        SizedBox(height: 20),
-        SizedBox(height: 350, child: SubscriptionsChart()),
-      ],
-    );
-  }
+    },
+  );
 }

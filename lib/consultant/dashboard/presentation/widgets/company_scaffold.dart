@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/presentation/widgets/workspace_navigation.dart';
+import 'package:tarazyar/shared/presentation/widgets/workspace_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,132 +23,16 @@ class CompanyScaffold extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final width = MediaQuery.sizeOf(context).width;
-    final isDesktop = width >= 900;
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF6F8F7),
-      body: Row(
-        children: [
-          if (isDesktop)
-            CompanySidebar(companyId: companyId, currentRoute: currentRoute),
-          Expanded(
-            child: Column(
-              children: [
-                _CompanyTopBar(
-                  companyId: companyId,
-                  title: title,
-                  showMenu: !isDesktop,
-                  onMenuPressed: () {
-                    Scaffold.of(context).openDrawer();
-                  },
-                ),
-                Expanded(child: body),
-              ],
-            ),
-          ),
-        ],
-      ),
-      drawer:
-          isDesktop
-              ? null
-              : Drawer(
-                child: CompanySidebar(
-                  companyId: companyId,
-                  currentRoute: currentRoute,
-                ),
-              ),
+    return WorkspaceShell(
+      navigation: WorkspaceNavigation.consultant,
+      location: currentRoute,
+      title: title,
+      body: body,
+      sidebar: CompanySidebar(companyId: companyId, currentRoute: currentRoute),
+      actions: [_CompanyAlertBell(companyId: companyId)],
     );
   }
 }
-
-// ============================================================
-// COMPANY TOP BAR
-// ============================================================
-
-class _CompanyTopBar extends StatelessWidget {
-  const _CompanyTopBar({
-    required this.companyId,
-    required this.title,
-    required this.showMenu,
-    required this.onMenuPressed,
-  });
-
-  final String companyId;
-  final String title;
-  final bool showMenu;
-  final VoidCallback onMenuPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 72,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
-      ),
-      child: Row(
-        children: [
-          if (showMenu) ...[
-            Builder(
-              builder: (context) {
-                return IconButton(
-                  onPressed: onMenuPressed,
-                  tooltip: 'منوی شرکت',
-                  icon: const Icon(Icons.menu_rounded),
-                );
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF17211D),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'پنل شرکت',
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
-                ),
-              ],
-            ),
-          ),
-          _CompanyAlertBell(companyId: companyId),
-          const SizedBox(width: 10),
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: const Color(0xFF1B4332),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.business_rounded,
-              color: Colors.white,
-              size: 21,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================
-// ALERT BELL
-// ============================================================
 
 class _CompanyAlertBell extends ConsumerStatefulWidget {
   const _CompanyAlertBell({required this.companyId});

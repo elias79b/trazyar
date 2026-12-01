@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/finance_workbook_import.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
@@ -291,6 +292,27 @@ class _AccountantExpenseRecognitionPageState
           SliverToBoxAdapter(
             child: _buildFiscalSelector(context, data, isMobile),
           ),
+          if (data.period.isOpen)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24),
+                child: FinanceWorkbookImport(
+                  income: false,
+                  periodId: data.period.id,
+                  year: data.period.year,
+                  month: data.period.month,
+                  categories: [
+                    for (final category in data.categories)
+                      if (category.isActive)
+                        (
+                          item: (id: category.id, label: category.name, code: category.code),
+                          operational: category.isOperational,
+                        ),
+                  ],
+                  onSaved: () => ref.invalidate(accountantExpenseRecognitionProvider(widget.periodId)),
+                ),
+              ),
+            ),
           SliverToBoxAdapter(child: _buildSummary(context, data, isMobile)),
           SliverToBoxAdapter(
             child: _buildRecognitionSection(context, data, isMobile),

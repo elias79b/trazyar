@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:tarazyar/accountant/payroll/application/accountant_payroll_employees_provider.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_scaffold.dart';
+import 'package:tarazyar/accountant/payroll/application/accountant_cost_centers_provider.dart';
+import 'package:tarazyar/shared/domain/workbook_import.dart';
+import 'package:tarazyar/shared/presentation/widgets/workbook_import_button.dart';
 
 class AccountantPayrollEmployeesPage extends ConsumerStatefulWidget {
   final String companyId;
+  final bool hrWorkspace;
 
-  const AccountantPayrollEmployeesPage({super.key, required this.companyId});
+  const AccountantPayrollEmployeesPage({super.key, required this.companyId, this.hrWorkspace = false});
 
   @override
   ConsumerState<AccountantPayrollEmployeesPage> createState() =>
@@ -26,6 +30,7 @@ class _AccountantPayrollEmployeesPageState
     );
 
     return AccountantScaffold(
+      hrWorkspace: widget.hrWorkspace,
       currentRoute: '/accountant/payroll/employees',
       title: 'کارکنان',
       body: Directionality(
@@ -94,6 +99,27 @@ class _AccountantPayrollEmployeesPageState
                   _openEmployeeDialog(context);
                 },
               ),
+              const SizedBox(height: 12),
+              WorkbookImportButton(
+                headers: WorkbookImport.personnelHeaders,
+                instructions: 'نام، نام خانوادگی، کد ملی و کد پرسنلی الزامی‌اند. برای کد ملی و شماره همراه از قالب متن اکسل استفاده کنید. هر ردیف کارمند جدیدی ایجاد می‌کند.',
+                validate: (table) async {
+                  final centers = await ref.read(accountantCostCentersProvider(widget.companyId).future);
+                  return WorkbookImport.personnel(
+                    table,
+                    registeredCodes: employees.map((employee) => employee.personnelCode),
+                    registeredNationalIds: employees.map((employee) => employee.nationalId).nonNulls,
+                    costCenters: [
+                      for (final center in centers)
+                        if (center.isActive)
+                          (id: center.id, label: center.name, code: center.code),
+                    ],
+                  );
+                },
+                describe: (row) => '${row['first_name']} ${row['last_name']} — ${row['personnel_code']}',
+                save: (rows) => AccountantPayrollEmployeesRepository.importRows(widget.companyId, rows),
+                onSaved: () => ref.invalidate(accountantPayrollEmployeesProvider(widget.companyId)),
+              ),
               const SizedBox(height: 16),
               _FilterBar(
                 search: _search,
@@ -116,13 +142,13 @@ class _AccountantPayrollEmployeesPageState
                 _MobileList(
                   employees: filtered,
                   onEdit: _openEmployeeDialog,
-                  onDelete: _confirmDelete,
+                  onDelete: widget.hrWorkspace ? null : _confirmDelete,
                 )
               else
                 _DesktopTable(
                   employees: filtered,
                   onEdit: _openEmployeeDialog,
-                  onDelete: _confirmDelete,
+                  onDelete: widget.hrWorkspace ? null : _confirmDelete,
                 ),
             ],
           ),
@@ -355,7 +381,7 @@ class _FilterBar extends StatelessWidget {
 class _DesktopTable extends StatelessWidget {
   final List<AccountantPayrollEmployee> employees;
   final void Function(BuildContext, AccountantPayrollEmployee) onEdit;
-  final Future<void> Function(AccountantPayrollEmployee) onDelete;
+  final Future<void> Function(AccountantPayrollEmployee)? onDelete;
 
   const _DesktopTable({
     required this.employees,
@@ -412,9 +438,7 @@ class _DesktopTable extends StatelessWidget {
                         onEdit: () {
                           onEdit(context, employee);
                         },
-                        onDelete: () {
-                          onDelete(employee);
-                        },
+                        onDelete: onDelete == null ? null : () => onDelete!(employee),
                       ),
                     ),
                   ],
@@ -429,7 +453,7 @@ class _DesktopTable extends StatelessWidget {
 class _MobileList extends StatelessWidget {
   final List<AccountantPayrollEmployee> employees;
   final void Function(BuildContext, AccountantPayrollEmployee) onEdit;
-  final Future<void> Function(AccountantPayrollEmployee) onDelete;
+  final Future<void> Function(AccountantPayrollEmployee)? onDelete;
 
   const _MobileList({
     required this.employees,
@@ -447,9 +471,7 @@ class _MobileList extends StatelessWidget {
             onEdit: () {
               onEdit(context, employee);
             },
-            onDelete: () {
-              onDelete(employee);
-            },
+            onDelete: onDelete == null ? null : () => onDelete!(employee),
           ),
           const SizedBox(height: 10),
         ],
@@ -461,7 +483,7 @@ class _MobileList extends StatelessWidget {
 class _EmployeeCard extends StatelessWidget {
   final AccountantPayrollEmployee employee;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   const _EmployeeCard({
     required this.employee,
@@ -598,7 +620,7 @@ class _InfoRow extends StatelessWidget {
 
 class _Actions extends StatelessWidget {
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   const _Actions({required this.onEdit, required this.onDelete});
 
@@ -678,17 +700,29 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _EmployeeDialog extends StatefulWidget {
+class _EmployeeDialog extends ConsumerStatefulWidget {
   final AccountantPayrollEmployee? employee;
   final String companyId;
 
   const _EmployeeDialog({required this.employee, required this.companyId});
 
   @override
-  State<_EmployeeDialog> createState() => _EmployeeDialogState();
+  ConsumerState<_EmployeeDialog> createState() => _EmployeeDialogState();
 }
 
-class _EmployeeDialogState extends State<_EmployeeDialog> {
+class _EmployeeDialogState extends ConsumerState<_EmployeeDialog> {
+  static const _detailLabels = {
+    'identity_number': 'شماره شناسنامه',
+    'father_name': 'نام پدر',
+    'birth_place': 'محل تولد',
+    'child_count': 'تعداد فرزندان',
+    'duties': 'شرح وظایف',
+    'guarantee_status': 'وضعیت تضمین',
+    'guarantee_type': 'نوع تضمین',
+    'guarantee_amount': 'مبلغ تضمین (ریال)',
+    'guarantee_notes': 'توضیحات تضمین',
+  };
+
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _personnelCodeController;
@@ -699,9 +733,13 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
   late final TextEditingController _jobTitleController;
   late final TextEditingController _departmentController;
   late final TextEditingController _employmentTypeController;
+  late final Map<String, TextEditingController> _details;
+  String? _costCenter;
+  String _maritalStatus = '';
 
   String _status = 'active';
 
+  DateTime? _birthDate;
   DateTime? _hireDate;
   DateTime? _terminationDate;
 
@@ -742,6 +780,17 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
     );
 
     _status = employee?.status.trim().toLowerCase() ?? 'active';
+    const statuses = {'active', 'inactive', 'terminated', 'suspended'};
+    if (!statuses.contains(_status)) _status = 'inactive';
+
+    final details = employee?.details ?? const {};
+    _details = {
+      for (final key in _detailLabels.keys)
+        key: TextEditingController(text: details[key]?.toString() ?? ''),
+    };
+    _birthDate = DateTime.tryParse(details['birth_date']?.toString() ?? '');
+    _costCenter = details['cost_center_id']?.toString();
+    _maritalStatus = details['marital_status']?.toString() ?? '';
 
     _hireDate = employee?.hireDate;
     _terminationDate = employee?.terminationDate;
@@ -757,6 +806,9 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
     _jobTitleController.dispose();
     _departmentController.dispose();
     _employmentTypeController.dispose();
+    for (final field in _details.values) {
+      field.dispose();
+    }
 
     super.dispose();
   }
@@ -827,16 +879,14 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                     _dateField(
                       label: 'تاریخ استخدام',
                       value: _hireDate,
-                      onTap: () {
-                        _pickDate(isHireDate: true);
-                      },
+                      onTap: () => _pickDate(_hireDate, (date) => _hireDate = date),
+                      onClear: () => setState(() => _hireDate = null),
                     ),
                     _dateField(
                       label: 'تاریخ پایان همکاری',
                       value: _terminationDate,
-                      onTap: () {
-                        _pickDate(isHireDate: false);
-                      },
+                      onTap: () => _pickDate(_terminationDate, (date) => _terminationDate = date),
+                      onClear: () => setState(() => _terminationDate = null),
                     ),
                   ),
 
@@ -854,6 +904,8 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                         value: 'inactive',
                         child: Text('غیرفعال'),
                       ),
+                      DropdownMenuItem(value: 'terminated', child: Text('پایان همکاری')),
+                      DropdownMenuItem(value: 'suspended', child: Text('تعلیق')),
                     ],
                     onChanged:
                         _saving
@@ -866,6 +918,8 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                               }
                             },
                   ),
+                  const SizedBox(height: 12),
+                  _additionalDetails(),
                 ],
               ),
             ),
@@ -901,13 +955,99 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
   }
 
   Widget _twoFields(Widget first, Widget second) {
-    return Row(
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 430
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [first, const SizedBox(height: 10), second],
+            )
+          : Row(
+              children: [
+                Expanded(child: first),
+                const SizedBox(width: 10),
+                Expanded(child: second),
+              ],
+            ),
+    );
+  }
+
+  Widget _additionalDetails() {
+    final centers = ref.watch(accountantCostCentersProvider(widget.companyId));
+    return ExpansionTile(
+      title: const Text('مشخصات تکمیلی و تضمین'),
+      maintainState: true,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(top: 8, bottom: 10),
       children: [
-        Expanded(child: first),
-        const SizedBox(width: 10),
-        Expanded(child: second),
+        centers.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (_, _) => TextButton(
+            onPressed: () => ref.invalidate(accountantCostCentersProvider(widget.companyId)),
+            child: const Text('بارگذاری دوباره مراکز هزینه'),
+          ),
+          data: (items) => DropdownButtonFormField<String>(
+            value: items.any((item) => item.id == _costCenter) ? _costCenter : '',
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'مرکز هزینه', border: OutlineInputBorder()),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('بدون مرکز هزینه')),
+              for (final item in items)
+                if (item.isActive || item.id == _costCenter)
+                  DropdownMenuItem(value: item.id, child: Text(item.name, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: _saving ? null : (value) => setState(() => _costCenter = value == '' ? null : value),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _twoFields(
+          _dateField(
+            label: 'تاریخ تولد',
+            value: _birthDate,
+            onTap: () => _pickDate(_birthDate, (date) => _birthDate = date),
+            onClear: () => setState(() => _birthDate = null),
+          ),
+          DropdownButtonFormField<String>(
+            value: _maritalStatus,
+            decoration: const InputDecoration(labelText: 'وضعیت تأهل', border: OutlineInputBorder()),
+            items: const [
+              DropdownMenuItem(value: '', child: Text('ثبت نشده')),
+              DropdownMenuItem(value: 'single', child: Text('مجرد')),
+              DropdownMenuItem(value: 'married', child: Text('متأهل')),
+            ],
+            onChanged: _saving ? null : (value) => setState(() => _maritalStatus = value ?? ''),
+          ),
+        ),
+        for (final entry in _detailLabels.entries) ...[
+          const SizedBox(height: 10),
+          _field(
+            controller: _details[entry.key]!,
+            label: entry.value,
+            keyboardType: _isNumeric(entry.key) ? TextInputType.number : null,
+            validator: (value) {
+              final text = value?.trim() ?? '';
+              if (text.isEmpty) return null;
+              if (text.length > 2000) return 'متن بیش از حد طولانی است';
+              if (_isNumeric(entry.key) && _detailNumber(entry.key, text) == null) {
+                return 'عدد صحیح نامنفی در محدوده مجاز وارد کنید';
+              }
+              return null;
+            },
+          ),
+        ],
       ],
     );
+  }
+
+  bool _isNumeric(String key) => key == 'child_count' || key == 'guarantee_amount';
+
+  int? _detailNumber(String key, String text) {
+    final normalized = text.replaceAllMapped(
+      RegExp('[۰-۹٠-٩]'),
+      (match) => (match[0]!.codeUnitAt(0) % 16).toString(),
+    );
+    final value = int.tryParse(normalized);
+    final max = key == 'child_count' ? 99 : 9007199254740991;
+    return value != null && value >= 0 && value <= max ? value : null;
   }
 
   Widget _field({
@@ -931,6 +1071,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
     required String label,
     required DateTime? value,
     required VoidCallback onTap,
+    required VoidCallback onClear,
   }) {
     return InkWell(
       onTap: _saving ? null : onTap,
@@ -944,18 +1085,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
               value == null
                   ? null
                   : IconButton(
-                    onPressed:
-                        _saving
-                            ? null
-                            : () {
-                              setState(() {
-                                if (label == 'تاریخ استخدام') {
-                                  _hireDate = null;
-                                } else {
-                                  _terminationDate = null;
-                                }
-                              });
-                            },
+                    onPressed: _saving ? null : onClear,
                     icon: const Icon(Icons.clear, size: 18),
                   ),
         ),
@@ -970,12 +1100,8 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
     );
   }
 
-  Future<void> _pickDate({required bool isHireDate}) async {
-    final initialDate =
-        isHireDate
-            ? (_hireDate ?? DateTime.now())
-            : (_terminationDate ?? DateTime.now());
-
+  Future<void> _pickDate(DateTime? current, ValueChanged<DateTime> saveDate) async {
+    final initialDate = current ?? DateTime.now();
     final initialJalali = _GregorianDate.fromDateTime(initialDate);
 
     final selected = await showDialog<_GregorianDate>(
@@ -992,13 +1118,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
 
     final gregorian = selected.toDateTime();
 
-    setState(() {
-      if (isHireDate) {
-        _hireDate = gregorian;
-      } else {
-        _terminationDate = gregorian;
-      }
-    });
+    setState(() => saveDate(gregorian));
   }
 
   Future<void> _save() async {
@@ -1011,6 +1131,19 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
     });
 
     try {
+      final details = <String, Object?>{
+        'cost_center_id': _costCenter,
+        'birth_date': _birthDate?.toIso8601String().substring(0, 10),
+        'marital_status': _maritalStatus.isEmpty ? null : _maritalStatus,
+      };
+      for (final field in _details.entries) {
+        final value = field.value.text.trim();
+        details[field.key] = value.isEmpty
+            ? null
+            : _isNumeric(field.key)
+                ? _detailNumber(field.key, value)
+                : value;
+      }
       if (isEdit) {
         await AccountantPayrollEmployeesRepository.update(
           id: widget.employee!.id,
@@ -1025,6 +1158,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
           hireDate: _hireDate,
           terminationDate: _terminationDate,
           status: _status,
+          details: details,
         );
       } else {
         await AccountantPayrollEmployeesRepository.create(
@@ -1040,6 +1174,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
           hireDate: _hireDate,
           terminationDate: _terminationDate,
           status: _status,
+          details: details,
         );
       }
 
@@ -1064,8 +1199,8 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: Colors.red.shade700,
-          content: Text(
-            'خطا در ذخیره اطلاعات: $error',
+          content: const Text(
+            'ذخیره اطلاعات انجام نشد. دسترسی و کدهای تکراری را بررسی کنید.',
             textDirection: TextDirection.rtl,
           ),
         ),

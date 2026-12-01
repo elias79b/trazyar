@@ -31,6 +31,7 @@ class AccountantFiscalPeriodInfo {
   final int month;
   final String title;
   final String status;
+  final int? loanClosingBalance;
 
   const AccountantFiscalPeriodInfo({
     required this.id,
@@ -40,6 +41,7 @@ class AccountantFiscalPeriodInfo {
     required this.month,
     required this.title,
     required this.status,
+    this.loanClosingBalance,
   });
 
   bool get isOpen => status == 'open';
@@ -207,12 +209,17 @@ class AccountantFiscalPeriodEntryRepository {
 
   static final SupabaseClient _supabase = Supabase.instance.client;
 
+  static Future<void> saveLoanClosingBalance(String periodId, int? amount) async {
+    await _supabase.rpc<void>('set_cash_period_loan_closing_balance',
+      params: {'p_period_id': periodId, 'p_amount': amount});
+  }
+
   static Future<AccountantFiscalPeriodEntryData> load(String periodId) async {
     final periodRow =
         await _supabase
             .from('cash_fiscal_periods')
             .select(
-              'id, company_id, fiscal_year_id, year, month, title, status',
+              'id, company_id, fiscal_year_id, year, month, title, status, loan_closing_balance',
             )
             .eq('id', periodId)
             .maybeSingle();
@@ -361,6 +368,7 @@ class AccountantFiscalPeriodEntryRepository {
 
     return AccountantFiscalPeriodEntryData(
       period: AccountantFiscalPeriodInfo(
+        loanClosingBalance: (periodRow['loan_closing_balance'] as num?)?.toInt(),
         id: periodRow['id'].toString(),
         companyId: companyId,
         yearId: periodRow['fiscal_year_id'].toString(),

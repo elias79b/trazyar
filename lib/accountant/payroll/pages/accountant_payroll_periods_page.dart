@@ -7,8 +7,9 @@ import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_sc
 
 class AccountantPayrollPeriodsPage extends ConsumerStatefulWidget {
   final String companyId;
+  final bool hrWorkspace;
 
-  const AccountantPayrollPeriodsPage({super.key, required this.companyId});
+  const AccountantPayrollPeriodsPage({super.key, required this.companyId, this.hrWorkspace = false});
 
   @override
   ConsumerState<AccountantPayrollPeriodsPage> createState() =>
@@ -24,6 +25,7 @@ class _AccountantPayrollPeriodsPageState
     final state = ref.watch(accountantPayrollPeriodsProvider(widget.companyId));
 
     return AccountantScaffold(
+      hrWorkspace: widget.hrWorkspace,
       currentRoute: '/accountant/payroll/periods',
       title: 'دوره‌های حقوق',
       body: state.when(
@@ -243,7 +245,8 @@ class _AccountantPayrollPeriodsPageState
   }
 
   void _openPeriod(AccountantPayrollPeriod period) {
-    context.push('/accountant/payroll/records/${period.id}');
+    final base = widget.hrWorkspace ? '/hr' : '/accountant/payroll';
+    context.push('$base/records/${period.id}');
   }
 }
 

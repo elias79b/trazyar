@@ -39,59 +39,56 @@ class SettingsRepository {
   // Company
   //==========================
 
-  Future<Map<String, dynamic>> getCompanyInfo() async {
-    final company =
-        await _client.from('companies').select().limit(1).maybeSingle();
-
-    if (company == null) {
-      return {};
-    }
-
-    return Map<String, dynamic>.from(company);
+  Future<List<Map<String, dynamic>>> getCompaniesForSettings() async {
+    return _client.from('companies')
+        .select('id, name, phone, email, website, address, logo_url')
+        .order('name');
   }
 
   Future<void> updateCompany({
+    required String companyId,
     required String name,
     required String phone,
     required String email,
     required String website,
     required String address,
   }) async {
-    final company =
-        await _client.from('companies').select('id').limit(1).single();
-
-    await _client
-        .from('companies')
-        .update({
-          'name': name,
-          'phone': phone,
-          'email': email,
-          'website': website,
-          'address': address,
-          'updated_at': DateTime.now().toIso8601String(),
-        })
-        .eq('id', company['id']);
+    await _client.from('companies').update({
+      'name': name, 'phone': phone, 'email': email,
+      'website': website, 'address': address,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', companyId).select('id').single();
   }
 
-  Future<String> uploadCompanyLogo(XFile image) async {
+  Future<String> uploadCompanyLogo(String companyId, XFile image) async {
+    const limit = 512 * 1024;
+    if (await image.length() > limit) {
+      throw const FormatException('حجم لوگو باید حداکثر ۵۱۲ کیلوبایت باشد.');
+    }
     final bytes = await image.readAsBytes();
-
-    final user = _client.auth.currentUser!;
-
-    final path = "${user.id}/logo_${DateTime.now().millisecondsSinceEpoch}.png";
-
-    await _client.storage
-        .from("company-logos")
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: const FileOptions(upsert: true),
-        );
-
-    final url = _client.storage.from("company-logos").getPublicUrl(path);
-
+    if (bytes.length > limit || bytes.length < 12) {
+      throw const FormatException('فایل لوگو معتبر نیست.');
+    }
+    final header = String.fromCharCodes(bytes.take(12));
+    final contentType = switch (header) {
+      String() when bytes[0] == 137 && header.substring(1, 4) == 'PNG' => 'image/png',
+      String() when bytes[0] == 255 && bytes[1] == 216 => 'image/jpeg',
+      String() when header.startsWith('RIFF') && header.endsWith('WEBP') => 'image/webp',
+      _ => throw const FormatException('فرمت PNG، JPEG یا WEBP را انتخاب کنید.'),
+    };
+    final userId = _client.auth.currentUser!.id;
+    // فایل جدید روی همان مسیر جایگزین می‌شود تا فضای اضافه مصرف نشود.
+    final path = '$userId/$companyId/logo';
+    final logos = _client.storage.from('company-logos');
+    await logos.uploadBinary(path, bytes, fileOptions: FileOptions(
+      upsert: true, contentType: contentType, cacheControl: '60',
+    ));
+    final url = '${logos.getPublicUrl(path)}?v=${DateTime.now().millisecondsSinceEpoch}';
+    await _client.from('companies').update({'logo_url': url})
+        .eq('id', companyId).select('id').single();
     return url;
   }
+
   //==========================
   // Settings
   //==========================
@@ -232,10 +229,6 @@ class SettingsRepository {
 
   Future<void> refreshSettings() async {
     await getSettings();
-  }
-
-  Future<void> refreshCompany() async {
-    await getCompanyInfo();
   }
 
   Future<void> refreshProfile() async {

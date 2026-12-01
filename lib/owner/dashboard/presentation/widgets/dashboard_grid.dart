@@ -1,27 +1,33 @@
 import 'package:flutter/material.dart';
-import 'package:tarazyar/core/responsive/responsive.dart';
 
 class DashboardGrid extends StatelessWidget {
+  const DashboardGrid({super.key, required this.children});
   final List<Widget> children;
 
-  const DashboardGrid({
-    super.key,
-    required this.children,
-  });
-
   @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: children.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: Responsive.dashboardGridCount(context),
-        crossAxisSpacing: 18,
-        mainAxisSpacing: 18,
-        childAspectRatio: 2.4,
-      ),
-      itemBuilder: (_, index) => children[index],
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns =
+          constraints.maxWidth >= 990
+              ? 4
+              : constraints.maxWidth >= 490
+              ? 2
+              : 1;
+      final width = (constraints.maxWidth - 14 * (columns - 1)) / columns;
+      return Wrap(
+        spacing: 14,
+        runSpacing: 14,
+        children: [
+          for (final child in children)
+            SizedBox(
+              width: width,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 112),
+                child: child,
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }

@@ -1,17 +1,14 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final companyAdminIncomeDashboardProvider =
-FutureProvider.autoDispose<CompanyAdminIncomeDashboardData>(
-      (ref) async {
-    final repository = CompanyAdminIncomeDashboardRepository(
-      Supabase.instance.client,
-    );
-    return repository.load();
-  },
-);
+    FutureProvider.autoDispose<CompanyAdminIncomeDashboardData>((ref) async {
+      final repository = CompanyAdminIncomeDashboardRepository(
+        Supabase.instance.client,
+      );
+      return repository.load();
+    });
 
 class CompanyAdminIncomeDashboardRepository {
   final SupabaseClient _supabase;
@@ -24,17 +21,17 @@ class CompanyAdminIncomeDashboardRepository {
       throw Exception('کاربر وارد سیستم نشده است.');
     }
 
-    final membership = await _supabase
-        .from('company_users')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .eq('role', 'company_admin')
-        .eq('is_active', true)
-        .limit(1)
-        .maybeSingle();
+    final membership =
+        await _supabase
+            .from('company_users')
+            .select('company_id')
+            .eq('user_id', user.id)
+            .eq('role', 'company_admin')
+            .eq('is_active', true)
+            .limit(1)
+            .maybeSingle();
 
-    if (membership == null ||
-        membership['company_id'] == null) {
+    if (membership == null || membership['company_id'] == null) {
       throw Exception('شرکت فعال برای مدیرعامل پیدا نشد.');
     }
 
@@ -58,9 +55,7 @@ class CompanyAdminIncomeDashboardRepository {
 
       _supabase
           .from('income_records')
-          .select(
-        'id, category_id, title, amount, income_date, status',
-      )
+          .select('id, category_id, title, amount, income_date, status')
           .eq('company_id', companyId)
           .neq('status', 'cancelled')
           .order('income_date'),
@@ -74,16 +69,18 @@ class CompanyAdminIncomeDashboardRepository {
 
       _supabase
           .from('income_recognitions')
-          .select(
-        'id, fiscal_period_id, category_id, amount, description',
-      )
+          .select('id, fiscal_period_id, category_id, amount, description')
           .eq('company_id', companyId),
 
       _supabase
           .from('income_receivables')
           .select(
-        'id, fiscal_period_id, title, amount, received_documents_amount, status',
-      )
+            'id, fiscal_period_id, title, amount, received_documents_amount, status',
+          )
+          .eq('company_id', companyId),
+      _supabase
+          .from('income_receivable_fiscal_periods')
+          .select('id, year, month')
           .eq('company_id', companyId),
     ]);
 
@@ -102,6 +99,7 @@ class CompanyAdminIncomeDashboardRepository {
       periods: periods,
       recognitions: recognitions,
       receivables: receivables,
+      receivablePeriods: _maps(responses[6]),
     );
   }
 
@@ -124,6 +122,7 @@ class CompanyAdminIncomeDashboardData {
   final double totalReceivables;
   final double receivedDocuments;
   final double outstandingReceivables;
+  final int recognizedMonthCount;
   final List<IncomeMonthlyPoint> monthlyTrend;
   final List<IncomeCategoryPoint> categoryBreakdown;
   final List<IncomeMonthlyPoint> receivablesTrend;
@@ -140,6 +139,7 @@ class CompanyAdminIncomeDashboardData {
     required this.totalReceivables,
     required this.receivedDocuments,
     required this.outstandingReceivables,
+    required this.recognizedMonthCount,
     required this.monthlyTrend,
     required this.categoryBreakdown,
     required this.receivablesTrend,
@@ -153,87 +153,76 @@ class CompanyAdminIncomeDashboardData {
     required List<Map<String, dynamic>> periods,
     required List<Map<String, dynamic>> recognitions,
     required List<Map<String, dynamic>> receivables,
+    List<Map<String, dynamic>> receivablePeriods = const [],
   }) {
     final fiscalYears = years.map(IncomeFiscalYearOption.fromMap).toList();
 
     final selectedYear = fiscalYears.isEmpty ? null : fiscalYears.first.year;
-    final selectedYearRow = fiscalYears.isEmpty ? null : fiscalYears.first;
-
-    final selectedYearId = selectedYearRow?.id;
-    final yearPeriods = periods.where(
-          (p) => p['fiscal_year_id']?.toString() == selectedYearId,
-    ).toList();
-
-    final periodIds = yearPeriods
-        .map((p) => p['id']?.toString())
-        .whereType<String>()
-        .toSet();
 
     final categoryById = <String, Map<String, dynamic>>{
       for (final category in categories)
-        if (category['id'] != null)
-          category['id'].toString(): category,
+        if (category['id'] != null) category['id'].toString(): category,
     };
 
-    final yearStart = selectedYear == null
-        ? null
-        : Jalali(selectedYear, 1, 1).toDateTime();
-
-    final yearEnd = selectedYear == null
-        ? null
-        : Jalali(selectedYear + 1, 1, 1).toDateTime();
-
-    final yearRecords = records.where((record) {
-      final date = DateTime.tryParse(record['income_date']?.toString() ?? '');
-      if (date == null || yearStart == null || yearEnd == null) return false;
-      return !date.isBefore(yearStart) && date.isBefore(yearEnd);
-    }).toList();
-
-    final totalIncome = yearRecords.fold<double>(
-      0,
-          (sum, record) => sum + _number(record['amount']),
+    final reportingEntries = _reportingEntries(
+      periods: periods,
+      records: records,
+      recognitions: recognitions,
     );
+    final yearEntries = reportingEntries.where(
+      (row) => row.year == selectedYear,
+    );
+    final totalIncome = yearEntries.fold<double>(
+      0,
+      (sum, row) => sum + row.amount,
+    );
+    final recognizedMonthCount =
+        yearEntries
+            .where((row) => row.recognized)
+            .map((row) => row.month)
+            .toSet()
+            .length;
 
-    final monthlyIncome = List<double>.filled(12, 0);
+    final monthlyOperational = List<double>.filled(12, 0);
+    final monthlyNonOperational = List<double>.filled(12, 0);
+    final categoryTotals = <String, double>{};
 
-    for (final record in yearRecords) {
-      final date = DateTime.tryParse(record['income_date']?.toString() ?? '');
-      if (date == null) continue;
-      final jalali = Gregorian.fromDateTime(date).toJalali();
-      if (jalali.year == selectedYear &&
-          jalali.month >= 1 &&
-          jalali.month <= 12) {
-        monthlyIncome[jalali.month - 1] += _number(record['amount']);
-      }
+    for (final row in yearEntries) {
+      final category = categoryById[row.category];
+      final target =
+          category?['category_type'] == 'non_operational'
+              ? monthlyNonOperational
+              : monthlyOperational;
+      target[row.month - 1] += row.amount;
+      categoryTotals.update(
+        row.category,
+        (amount) => amount + row.amount,
+        ifAbsent: () => row.amount,
+      );
     }
 
     final monthlyTrend = List.generate(
       12,
-          (index) => IncomeMonthlyPoint(
+      (index) => IncomeMonthlyPoint(
         month: index + 1,
         label: _monthName(index + 1),
-        amount: monthlyIncome[index],
+        amount: monthlyOperational[index],
+        secondaryAmount: monthlyNonOperational[index],
       ),
     );
 
-    final categoryTotals = <String, double>{};
-
-    for (final record in yearRecords) {
-      final categoryId = record['category_id']?.toString() ?? 'uncategorized';
-      categoryTotals[categoryId] =
-          (categoryTotals[categoryId] ?? 0) + _number(record['amount']);
-    }
-
-    final categoryBreakdown = categoryTotals.entries.map((entry) {
-      final category = categoryById[entry.key];
-      return IncomeCategoryPoint(
-        categoryId: entry.key,
-        name: category?['name']?.toString() ?? 'بدون دسته‌بندی',
-        categoryType: category?['category_type']?.toString() ?? 'operational',
-        amount: entry.value,
-      );
-    }).toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final categoryBreakdown =
+        categoryTotals.entries.map((entry) {
+            final category = categoryById[entry.key];
+            return IncomeCategoryPoint(
+              categoryId: entry.key,
+              name: category?['name']?.toString() ?? 'بدون دسته‌بندی',
+              categoryType:
+                  category?['category_type']?.toString() ?? 'operational',
+              amount: entry.value,
+            );
+          }).toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount));
 
     var operationalIncome = 0.0;
     var nonOperationalIncome = 0.0;
@@ -246,8 +235,18 @@ class CompanyAdminIncomeDashboardData {
       }
     }
 
+    // دورهٔ مطالبات شناسهٔ مستقل از دورهٔ شناسایی درآمد دارد.
+    final receivablePeriodById = {
+      for (final period in receivablePeriods)
+        if (_intValue(period['year']) == selectedYear)
+          period['id'].toString(): period,
+    };
     final yearReceivables = receivables.where(
-          (r) => periodIds.contains(r['fiscal_period_id']?.toString()),
+      (row) =>
+          receivablePeriodById.containsKey(
+            row['fiscal_period_id']?.toString(),
+          ) &&
+          row['status'] != 'cancelled',
     );
 
     var totalReceivables = 0.0;
@@ -255,11 +254,6 @@ class CompanyAdminIncomeDashboardData {
 
     final receivablesByMonth = <int, double>{};
     final documentsByMonth = <int, double>{};
-    final periodById = {
-      for (final period in yearPeriods)
-        period['id'].toString(): period,
-    };
-
     for (final item in yearReceivables) {
       final amount = _number(item['amount']);
       final documents = _number(item['received_documents_amount']);
@@ -267,44 +261,36 @@ class CompanyAdminIncomeDashboardData {
       totalReceivables += amount;
       receivedDocuments += documents;
 
-      final period = periodById[item['fiscal_period_id']?.toString()];
+      final period = receivablePeriodById[item['fiscal_period_id']?.toString()];
       final month = _intValue(period?['month']);
 
       if (month >= 1 && month <= 12) {
-        receivablesByMonth[month] =
-            (receivablesByMonth[month] ?? 0) + amount;
-        documentsByMonth[month] =
-            (documentsByMonth[month] ?? 0) + documents;
+        receivablesByMonth[month] = (receivablesByMonth[month] ?? 0) + amount;
+        documentsByMonth[month] = (documentsByMonth[month] ?? 0) + documents;
       }
     }
 
-    final recognitionTotal = recognitions
-        .where((r) => periodIds.contains(r['fiscal_period_id']?.toString()))
-        .fold<double>(
-      0,
-          (sum, item) => sum + _number(item['amount']),
-    );
+    final previousIncome =
+        selectedYear == null
+            ? 0.0
+            : reportingEntries
+                .where((row) => row.year == selectedYear - 1)
+                .fold<double>(0, (sum, row) => sum + row.amount);
 
-    final previousIncome = selectedYear == null
-        ? 0.0
-        : _previousYearIncome(records, selectedYear - 1);
+    final growth =
+        previousIncome == 0
+            ? 0.0
+            : ((totalIncome - previousIncome) / previousIncome) * 100;
 
-    final growth = previousIncome == 0
-        ? 0.0
-        : ((totalIncome - previousIncome) / previousIncome) * 100;
-
-    final receivablesTrend = List.generate(
-      12,
-          (index) {
-        final month = index + 1;
-        return IncomeMonthlyPoint(
-          month: month,
-          label: _monthName(month),
-          amount: receivablesByMonth[month] ?? 0,
-          secondaryAmount: documentsByMonth[month] ?? 0,
-        );
-      },
-    );
+    final receivablesTrend = List.generate(12, (index) {
+      final month = index + 1;
+      return IncomeMonthlyPoint(
+        month: month,
+        label: _monthName(month),
+        amount: receivablesByMonth[month] ?? 0,
+        secondaryAmount: documentsByMonth[month] ?? 0,
+      );
+    });
 
     return CompanyAdminIncomeDashboardData(
       companyId: companyId,
@@ -317,28 +303,66 @@ class CompanyAdminIncomeDashboardData {
       nonOperationalIncome: nonOperationalIncome,
       totalReceivables: totalReceivables,
       receivedDocuments: receivedDocuments,
-      outstandingReceivables:
-      (totalReceivables - receivedDocuments).clamp(0, double.infinity),
+      outstandingReceivables: (totalReceivables - receivedDocuments).clamp(
+        0,
+        double.infinity,
+      ),
+      recognizedMonthCount: recognizedMonthCount,
       monthlyTrend: monthlyTrend,
       categoryBreakdown: categoryBreakdown,
       receivablesTrend: receivablesTrend,
     );
   }
 
-  static double _previousYearIncome(
-      List<Map<String, dynamic>> records,
-      int year,
-      ) {
-    final start = Jalali(year, 1, 1).toDateTime();
-    final end = Jalali(year + 1, 1, 1).toDateTime();
+  static List<_ReportingIncome> _reportingEntries({
+    required List<Map<String, dynamic>> periods,
+    required List<Map<String, dynamic>> records,
+    required List<Map<String, dynamic>> recognitions,
+  }) {
+    final visiblePeriods = <String, (int, int)>{};
+    const reportStatuses = {'submitted_to_consultant', 'approved', 'closed'};
+    for (final period in periods) {
+      final year = _intValue(period['year']);
+      final month = _intValue(period['month']);
+      if (year > 0 &&
+          month >= 1 &&
+          month <= 12 &&
+          reportStatuses.contains(period['status'])) {
+        visiblePeriods[period['id'].toString()] = (year, month);
+      }
+    }
 
-    return records.where((record) {
-      final date = DateTime.tryParse(record['income_date']?.toString() ?? '');
-      return date != null && !date.isBefore(start) && date.isBefore(end);
-    }).fold<double>(
-      0,
-          (sum, record) => sum + _number(record['amount']),
-    );
+    final recognizedMonths = <(int, int)>{};
+    final entries = <_ReportingIncome>[];
+    for (final row in recognitions) {
+      final period = visiblePeriods[row['fiscal_period_id']?.toString()];
+      if (period == null) continue;
+      final (year, month) = period;
+      recognizedMonths.add(period);
+      entries.add((
+        year: year,
+        month: month,
+        category: row['category_id']?.toString() ?? 'uncategorized',
+        amount: _number(row['amount']),
+        recognized: true,
+      ));
+    }
+
+    // اگر شناسایی ماه به تأیید مدیر رسیده باشد، ثبت‌های روزانهٔ همان ماه دوباره جمع نمی‌شوند.
+    for (final row in records) {
+      final date = DateTime.tryParse(row['income_date']?.toString() ?? '');
+      if (date == null) continue;
+      final jalali = Gregorian.fromDateTime(date).toJalali();
+      if (recognizedMonths.contains((jalali.year, jalali.month))) continue;
+      entries.add((
+        year: jalali.year,
+        month: jalali.month,
+        category: row['category_id']?.toString() ?? 'uncategorized',
+        amount: _number(row['amount']),
+        recognized: false,
+      ));
+    }
+    return entries;
   }
 
   static String _monthName(int month) {
@@ -369,6 +393,9 @@ class CompanyAdminIncomeDashboardData {
     return int.tryParse(value?.toString() ?? '') ?? 0;
   }
 }
+
+typedef _ReportingIncome =
+    ({int year, int month, String category, double amount, bool recognized});
 
 class IncomeFiscalYearOption {
   final String id;

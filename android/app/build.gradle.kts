@@ -8,7 +8,8 @@ plugins {
 android {
     namespace = "com.example.tarazyar"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // نسخهٔ NDK مشترک افزونه‌های اندروید.
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

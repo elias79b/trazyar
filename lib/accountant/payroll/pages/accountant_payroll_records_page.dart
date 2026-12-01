@@ -6,10 +6,12 @@ import 'package:tarazyar/accountant/payroll/application/accountant_payroll_recor
 
 class AccountantPayrollRecordsPage extends ConsumerStatefulWidget {
   final String periodId;
+  final bool hrWorkspace;
 
   const AccountantPayrollRecordsPage({
     super.key,
     required this.periodId,
+    this.hrWorkspace = false,
   });
 
   @override
@@ -28,6 +30,7 @@ class _AccountantPayrollRecordsPageState
     );
 
     return AccountantScaffold(
+      hrWorkspace: widget.hrWorkspace,
       currentRoute: '/accountant/payroll/periods',
       title: 'ثبت حقوق دوره',
       body:  state.when(

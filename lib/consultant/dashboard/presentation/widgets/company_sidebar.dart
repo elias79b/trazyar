@@ -82,6 +82,8 @@ class _CompanySidebarState extends ConsumerState<CompanySidebar> {
       return;
     }
 
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold?.isDrawerOpen == true) scaffold!.closeDrawer();
     context.go(route);
   }
 

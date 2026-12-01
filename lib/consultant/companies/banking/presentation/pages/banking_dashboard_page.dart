@@ -1,3 +1,5 @@
+import 'package:tarazyar/core/constants/brand.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -53,7 +55,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       final results = await Future.wait([
         _supabase
             .from('cash_fiscal_periods')
-            .select('id, company_id, year, month, title, status')
+            .select('id, company_id, year, month, title, status, loan_closing_balance')
             .eq('company_id', widget.companyId)
             .order('year', ascending: true)
             .order('month', ascending: true),
@@ -245,6 +247,8 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
           totalLiquidity: bank + cash + petty,
           netBankTurnover: netTurnover,
           discrepancy: discrepancy,
+          loanBalance: period['status'] == 'approved'
+            ? period['loan_closing_balance'] as num? : null,
         ),
       );
     }
@@ -938,6 +942,14 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   }
 
   Widget _buildDebtChart() {
+    if (_periods.any((period) => period.loanBalance != null)) {
+      return FinancePeriodChart(
+        labels: _periods.map((period) => period.label).toList(),
+        series: [FinanceSeries('مانده پایان دوره', Brand.chart[1],
+          _periods.map((period) => period.loanBalance).toList(), line: true)],
+      );
+    }
+
     if (_loans.isEmpty) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1248,6 +1260,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 }
 
 class _PeriodPoint {
+  final num? loanBalance;
   final int year;
   final int month;
   final String label;
@@ -1261,6 +1274,7 @@ class _PeriodPoint {
   final double discrepancy;
 
   const _PeriodPoint({
+    this.loanBalance,
     required this.year,
     required this.month,
     required this.label,

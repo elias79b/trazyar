@@ -24,11 +24,13 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.29.3'
           cache: true
 
       - run: flutter pub get
 
+      - run: flutter analyze --no-fatal-warnings --no-fatal-infos
+      - run: flutter test
       - run: flutter build web --release --base-href /trazyar/
 
       - uses: actions/upload-pages-artifact@v3

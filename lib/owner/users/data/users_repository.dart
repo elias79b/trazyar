@@ -541,6 +541,8 @@ class OwnerUser {
         return 'منابع انسانی';
       case 'observer':
         return 'ناظر';
+      case 'institution_reviewer':
+        return 'کارشناس مؤسسه';
       default:
         return role.isEmpty ? 'کاربر' : role;
     }
@@ -849,100 +851,25 @@ class UsersRepository {
     final normalizedRole =
     role.trim().toLowerCase();
 
-    // ==========================================================
-    // CONSULTANT
-    // ==========================================================
-
-    if (normalizedRole == 'consultant') {
-      if (companyIds.isEmpty) {
-        throw Exception(
-          'حداقل یک شرکت باید برای مشاور انتخاب شود.',
-        );
-      }
-
-      final response = await _client.functions.invoke(
-        'smooth-action',
-        body: {
-          'action': 'create_consultant',
-          'fullName': normalizedFullName,
-          'email': normalizedEmail,
-          'phone': phone?.trim(),
-          'role': normalizedRole,
-          'companyIds': companyIds,
-        },
-      );
-
-      return _parseInvitationResponse(
-        response,
-        'ایجاد مشاور انجام نشد.',
-      );
+    const invitable = {'consultant', 'accountant', 'company_admin', 'observer', 'hr', 'institution_reviewer'};
+    if (!invitable.contains(normalizedRole)) {
+      throw Exception('نقش انتخاب‌شده برای دعوت پشتیبانی نمی‌شود.');
     }
-
-    // ==========================================================
-    // ACCOUNTANT
-    // ==========================================================
-
-    if (normalizedRole == 'accountant') {
-      if (companyIds.length != 1) {
-        throw Exception(
-          'برای حسابدار باید دقیقاً یک شرکت انتخاب شود.',
-        );
-      }
-
-      final response = await _client.functions.invoke(
-        'smooth-action',
-        body: {
-          'action': 'create_accountant',
-          'fullName': normalizedFullName,
-          'email': normalizedEmail,
-          'phone': phone?.trim(),
-          'role': normalizedRole,
-          'companyIds': companyIds,
-        },
-      );
-
-      return _parseInvitationResponse(
-        response,
-        'ایجاد حسابدار انجام نشد.',
-      );
+    if (companyIds.isEmpty || (normalizedRole != 'consultant' && companyIds.length != 1)) {
+      throw Exception('شرکت کاربر را مطابق نقش انتخاب کنید.');
     }
-
-    // ==========================================================
-    // COMPANY ADMIN / CEO
-    // ==========================================================
-
-    if (normalizedRole == 'company_admin') {
-      if (companyIds.length != 1) {
-        throw Exception(
-          'برای مدیرعامل باید دقیقاً یک شرکت انتخاب شود.',
-        );
-      }
-
-      final response = await _client.functions.invoke(
-        'smooth-action',
-        body: {
-          'action': 'create_company_admin',
-          'fullName': normalizedFullName,
-          'email': normalizedEmail,
-          'phone': phone?.trim(),
-          'role': normalizedRole,
-          'companyIds': companyIds,
-        },
-      );
-
-      return _parseInvitationResponse(
-        response,
-        'ایجاد مدیرعامل انجام نشد.',
-      );
-    }
-
-    // ==========================================================
-    // OTHER ROLES
-    // ==========================================================
-
-    throw Exception(
-      'ایجاد دعوت‌نامه برای نقش «$role» هنوز پیاده‌سازی نشده است.',
+    final response = await _client.functions.invoke(
+      'smooth-action',
+      body: {
+        'action': 'create_$normalizedRole',
+        'fullName': normalizedFullName,
+        'email': normalizedEmail,
+        'phone': phone?.trim(),
+        'role': normalizedRole,
+        'companyIds': companyIds,
+      },
     );
+    return _parseInvitationResponse(response, 'ایجاد دعوت‌نامه انجام نشد.');
   }
 
   // ============================================================

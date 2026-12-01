@@ -1,3 +1,5 @@
+import 'package:tarazyar/core/constants/brand.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,7 +67,7 @@ class _BankingDashboard
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(28),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 24),
       child: Column(
         crossAxisAlignment:
         CrossAxisAlignment.start,
@@ -215,46 +217,17 @@ class _BankingDashboard
   // ============================================================
 
   Widget _buildCharts() {
-    return Column(
-      children: [
-        Row(
-          crossAxisAlignment:
-          CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child:
-              _buildBankBalanceChart(),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child:
-              _buildTurnoverChart(),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
-        Row(
-          crossAxisAlignment:
-          CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child:
-              _buildLoanChart(),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child:
-              _buildChecksChart(),
-            ),
-          ],
-        ),
-      ],
-    );
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth >= 820
+          ? (constraints.maxWidth - 16) / 2 : constraints.maxWidth;
+      return Wrap(spacing: 16, runSpacing: 16, children: [
+        for (final chart in [
+          _buildBankBalanceChart(), _buildTurnoverChart(), _buildLoanChart(), _buildChecksChart(),
+        ]) SizedBox(width: width, child: chart),
+      ]);
+    });
   }
 
-  // ============================================================
   // CHART 1
   // روند مانده بانک‌ها
   // ============================================================
@@ -625,28 +598,13 @@ class _BankingDashboard
 
   Widget _buildLoanChart() {
     return _ChartCard(
-      title:
-      'روند بدهی بانکی (خطی)',
-      child: SizedBox(
-        height: 310,
-        child: !data.hasLoanHistory
-            ? _emptyChartWithDescription(
-          icon:
-          Icons.timeline_outlined,
-          title:
-          'تاریخچه ماهانه بدهی بانکی موجود نیست',
-          description:
-          'در حال حاضر مانده وام‌ها در Supabase به‌صورت فعلی ذخیره شده است و تاریخچه ماهانه ندارد.',
-        )
-            : const SizedBox(),
-      ),
+      title: 'روند مانده تسهیلات',
+      child: SizedBox(height: 310, child: FinancePeriodChart(
+        labels: data.months.map((month) => month.title).toList(),
+        series: [FinanceSeries('مانده پایان دوره', Brand.chart[1], data.loanBalances, line: true)],
+      )),
     );
   }
-
-  // ============================================================
-  // CHART 4
-  // چک‌های دریافتی و پرداختی
-  // ============================================================
 
   Widget _buildChecksChart() {
     double maxValue = 0;
@@ -1204,60 +1162,6 @@ Widget _emptyChart(
   );
 }
 
-Widget _emptyChartWithDescription({
-  required IconData icon,
-  required String title,
-  required String description,
-}) {
-  return Center(
-    child: Padding(
-      padding:
-      const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment:
-        MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 42,
-            color:
-            const Color(0xFF718078),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign:
-            TextAlign.center,
-            style:
-            const TextStyle(
-              fontSize: 13,
-              fontWeight:
-              FontWeight.w800,
-              color:
-              Color(0xFF17221D),
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            description,
-            textAlign:
-            TextAlign.center,
-            style:
-            const TextStyle(
-              fontSize: 11,
-              color:
-              Color(0xFF718078),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-// ============================================================
-// ERROR
-// ============================================================
 
 class _ErrorView
     extends StatelessWidget {

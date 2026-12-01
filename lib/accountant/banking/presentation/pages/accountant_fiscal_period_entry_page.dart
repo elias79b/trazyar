@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/accountant/banking/application/accountant_fiscal_period_entry_provider.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_scaffold.dart';
+import 'package:tarazyar/shared/domain/workbook_import.dart';
+import 'package:tarazyar/shared/presentation/widgets/workbook_import_button.dart';
 
 class AccountantFiscalPeriodEntryPage extends ConsumerStatefulWidget {
   final String periodId;
@@ -67,11 +69,17 @@ class _AccountantFiscalPeriodEntryPageState
   }
 
   double _parse(String value) {
-    return double.tryParse(
-          value.replaceAll(',', '').replaceAll('٬', '').trim(),
-        ) ??
-        0;
+    return double.tryParse(_plainNumber(value)) ?? 0;
   }
+
+  String _plainNumber(String value) =>
+      value
+          .replaceAllMapped(
+            RegExp('[۰-۹٠-٩]'),
+            (match) => (match[0]!.codeUnitAt(0) % 16).toString(),
+          )
+          .replaceAll(RegExp('[,٬]'), '')
+          .trim();
 
   String _money(double value) {
     final rounded = value.round();
@@ -89,58 +97,37 @@ class _AccountantFiscalPeriodEntryPageState
     return buffer.toString();
   }
 
-  void _recalculateBank(BankAccountPeriodEntry entry) {
-    final fields = _bankControllers[entry.bankAccountId];
-    if (fields == null) return;
-
-    final opening = _parse(fields['opening']!.text);
-    final debit = _parse(fields['debit']!.text);
-    final credit = _parse(fields['credit']!.text);
+  void _recalculateDiscrepancy(Map<String, TextEditingController> fields) {
+    // مانده پایان دوره عدد صورت‌حساب است. مغایرت از مقایسه با دفاتر به دست می‌آید.
+    final closing = _parse(fields['closing']!.text);
     final ledger = _parse(fields['ledger']!.text);
-
-    final closing = opening + debit - credit;
-    final discrepancy = closing - ledger;
-
-    fields['closing']!.text = _formatNumber(closing);
-    fields['discrepancy']!.text = _formatNumber(discrepancy);
-  }
-
-  void _recalculateCash(CashBoxPeriodEntry entry) {
-    final fields = _cashControllers[entry.cashBoxId];
-    if (fields == null) return;
-
-    final opening = _parse(fields['opening']!.text);
-    final receipts = _parse(fields['receipts']!.text);
-    final payments = _parse(fields['payments']!.text);
-    final ledger = _parse(fields['ledger']!.text);
-
-    final closing = opening + receipts - payments;
-    final discrepancy = closing - ledger;
-
-    fields['closing']!.text = _formatNumber(closing);
-    fields['discrepancy']!.text = _formatNumber(discrepancy);
-  }
-
-  void _recalculatePetty(PettyCashPeriodEntry entry) {
-    final fields = _pettyControllers[entry.pettyCashId];
-    if (fields == null) return;
-
-    final opening = _parse(fields['opening']!.text);
-    final receipts = _parse(fields['receipts']!.text);
-    final payments = _parse(fields['payments']!.text);
-    final ledger = _parse(fields['ledger']!.text);
-
-    final closing = opening + receipts - payments;
-    final discrepancy = closing - ledger;
-
-    fields['closing']!.text = _formatNumber(closing);
-    fields['discrepancy']!.text = _formatNumber(discrepancy);
+    fields['discrepancy']!.text = _formatNumber(closing - ledger);
   }
 
   Future<void> _save(AccountantFiscalPeriodEntryData data) async {
     if (!data.period.canEdit) {
       _showError('این دوره در حال حاضر قابل ویرایش نیست.');
       return;
+    }
+    for (final group in [
+      _bankControllers,
+      _cashControllers,
+      _pettyControllers,
+    ]) {
+      for (final fields in group.values) {
+        for (final entry in fields.entries) {
+          if (entry.key == 'discrepancy') continue;
+          final text = _plainNumber(entry.value.text);
+          if (text.isEmpty) continue;
+          final amount = double.tryParse(text);
+          if (amount == null ||
+              !amount.isFinite ||
+              amount.abs() > 9007199254740991) {
+            _showError('مبلغ‌های نامعتبر را در فرم دوره اصلاح کنید.');
+            return;
+          }
+        }
+      }
     }
 
     setState(() => _saving = true);
@@ -152,7 +139,7 @@ class _AccountantFiscalPeriodEntryPageState
         final opening = _parse(fields['opening']!.text);
         final debit = _parse(fields['debit']!.text);
         final credit = _parse(fields['credit']!.text);
-        final closing = opening + debit - credit;
+        final closing = _parse(fields['closing']!.text);
         final ledger = _parse(fields['ledger']!.text);
         final discrepancy = closing - ledger;
 
@@ -176,7 +163,7 @@ class _AccountantFiscalPeriodEntryPageState
         final opening = _parse(fields['opening']!.text);
         final receipts = _parse(fields['receipts']!.text);
         final payments = _parse(fields['payments']!.text);
-        final closing = opening + receipts - payments;
+        final closing = _parse(fields['closing']!.text);
         final ledger = _parse(fields['ledger']!.text);
         final discrepancy = closing - ledger;
 
@@ -200,7 +187,7 @@ class _AccountantFiscalPeriodEntryPageState
         final opening = _parse(fields['opening']!.text);
         final receipts = _parse(fields['receipts']!.text);
         final payments = _parse(fields['payments']!.text);
-        final closing = opening + receipts - payments;
+        final closing = _parse(fields['closing']!.text);
         final ledger = _parse(fields['ledger']!.text);
         final discrepancy = closing - ledger;
 
@@ -360,6 +347,8 @@ class _AccountantFiscalPeriodEntryPageState
             const SizedBox(height: 20),
             _buildWorkflowCard(data),
             const SizedBox(height: 20),
+            _buildLoanClosing(data),
+            const SizedBox(height: 20),
             _buildBankSection(data, compact),
             const SizedBox(height: 20),
             _buildCashSection(data, compact),
@@ -369,6 +358,36 @@ class _AccountantFiscalPeriodEntryPageState
             _buildBottomActions(data, compact, theme),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildLoanClosing(AccountantFiscalPeriodEntryData data) {
+    final period = data.period;
+    final value = period.loanClosingBalance;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.account_balance_outlined),
+        title: const Text('ماندهٔ تسهیلات در پایان دوره'),
+        subtitle: Text(value == null ? 'ثبت نشده' : _money(value.toDouble())),
+        trailing:
+            period.canEdit
+                ? IconButton(
+                  tooltip: 'ثبت ماندهٔ تسهیلات',
+                  onPressed: () async {
+                    final saved = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => _LoanClosingDialog(period: period),
+                    );
+                    if (mounted && saved == true) {
+                      ref.invalidate(
+                        accountantFiscalPeriodEntryProvider(period.id),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.edit_outlined),
+                )
+                : null,
       ),
     );
   }
@@ -533,42 +552,86 @@ class _AccountantFiscalPeriodEntryPageState
           data.bankAccounts.isEmpty
               ? _empty('حساب بانکی برای این شرکت ثبت نشده است.')
               : Column(
-                children:
-                    data.bankAccounts.map((item) {
-                      final fields = _bankControllers.putIfAbsent(
-                        item.bankAccountId,
-                        () => {
-                          'opening': TextEditingController(
-                            text: _formatNumber(item.openingBalance),
-                          ),
-                          'debit': TextEditingController(
-                            text: _formatNumber(item.debitTurnover),
-                          ),
-                          'credit': TextEditingController(
-                            text: _formatNumber(item.creditTurnover),
-                          ),
-                          'closing': TextEditingController(
-                            text: _formatNumber(item.closingBalance),
-                          ),
-                          'ledger': TextEditingController(
-                            text: _formatNumber(item.ledgerBalance),
-                          ),
-                          'discrepancy': TextEditingController(
-                            text: _formatNumber(item.discrepancy),
-                          ),
-                        },
-                      );
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (data.period.canEdit && !_saving && !_sending) ...[
+                    _bankWorkbook(data),
+                    const SizedBox(height: 12),
+                  ],
+                  ...data.bankAccounts.map((item) {
+                    final fields = _bankControllers.putIfAbsent(
+                      item.bankAccountId,
+                      () => {
+                        'opening': TextEditingController(
+                          text: _formatNumber(item.openingBalance),
+                        ),
+                        'debit': TextEditingController(
+                          text: _formatNumber(item.debitTurnover),
+                        ),
+                        'credit': TextEditingController(
+                          text: _formatNumber(item.creditTurnover),
+                        ),
+                        'closing': TextEditingController(
+                          text: _formatNumber(item.closingBalance),
+                        ),
+                        'ledger': TextEditingController(
+                          text: _formatNumber(item.ledgerBalance),
+                        ),
+                        'discrepancy': TextEditingController(
+                          text: _formatNumber(item.discrepancy),
+                        ),
+                      },
+                    );
 
-                      return _bankCard(
-                        item,
-                        fields,
-                        enabled: data.period.canEdit,
-                        compact: compact,
-                      );
-                    }).toList(),
+                    return _bankCard(
+                      item,
+                      fields,
+                      enabled: data.period.canEdit,
+                      compact: compact,
+                    );
+                  }),
+                ],
               ),
     );
   }
+
+  Widget _bankWorkbook(
+    AccountantFiscalPeriodEntryData data,
+  ) => WorkbookImportButton(
+    headers: WorkbookImport.bankHeaders,
+    instructions:
+        'فایل مربوط به همین دوره را انتخاب کنید. شماره حساب را در اکسل با قالب متن وارد کنید. پس از انتقال، فرم دوره را بازبینی و ذخیره کنید.',
+    confirmLabel: 'انتقال به فرم',
+    successLabel: (count) => '$count ردیف به فرم دوره منتقل شد.',
+    validate:
+        (table) async => WorkbookImport.bank(
+          table,
+          accounts: [
+            for (final account in data.bankAccounts)
+              (
+                id: account.bankAccountId,
+                label: account.bankName,
+                code: account.accountNumber,
+              ),
+          ],
+        ),
+    describe: (row) {
+      final account = data.bankAccounts.firstWhere(
+        (account) => account.bankAccountId == row['account_id'],
+      );
+      final closing = _money((row['closing'] as int).toDouble());
+      final discrepancy = _money((row['discrepancy'] as int).toDouble());
+      return '${account.bankName} (${account.accountNumber}) — مانده $closing، مغایرت $discrepancy ریال';
+    },
+    save: (rows) async {
+      for (final row in rows) {
+        final fields = _bankControllers[row['account_id']]!;
+        for (final field in fields.entries) {
+          field.value.text = row[field.key].toString();
+        }
+      }
+    },
+  );
 
   Widget _buildCashSection(AccountantFiscalPeriodEntryData data, bool compact) {
     return _section(
@@ -727,30 +790,20 @@ class _AccountantFiscalPeriodEntryPageState
       icon: Icons.account_balance_rounded,
       enabled: enabled,
       children: [
+        _field(fields['opening']!, 'مانده افتتاحیه', enabled),
+        _field(fields['debit']!, 'گردش بدهکار', enabled),
+        _field(fields['credit']!, 'گردش بستانکار', enabled),
         _field(
-          fields['opening']!,
-          'مانده افتتاحیه',
+          fields['closing']!,
+          'مانده پایان',
           enabled,
-          onChanged: (_) => _recalculateBank(item),
+          onChanged: (_) => _recalculateDiscrepancy(fields),
         ),
-        _field(
-          fields['debit']!,
-          'گردش بدهکار',
-          enabled,
-          onChanged: (_) => _recalculateBank(item),
-        ),
-        _field(
-          fields['credit']!,
-          'گردش بستانکار',
-          enabled,
-          onChanged: (_) => _recalculateBank(item),
-        ),
-        _field(fields['closing']!, 'مانده پایان', false),
         _field(
           fields['ledger']!,
           'مانده دفتر',
           enabled,
-          onChanged: (_) => _recalculateBank(item),
+          onChanged: (_) => _recalculateDiscrepancy(fields),
         ),
         _field(fields['discrepancy']!, 'مغایرت', false),
       ],
@@ -769,30 +822,20 @@ class _AccountantFiscalPeriodEntryPageState
       icon: Icons.point_of_sale_rounded,
       enabled: enabled,
       children: [
+        _field(fields['opening']!, 'مانده افتتاحیه', enabled),
+        _field(fields['receipts']!, 'جمع دریافت‌ها', enabled),
+        _field(fields['payments']!, 'جمع پرداخت‌ها', enabled),
         _field(
-          fields['opening']!,
-          'مانده افتتاحیه',
+          fields['closing']!,
+          'مانده پایان',
           enabled,
-          onChanged: (_) => _recalculateCash(item),
+          onChanged: (_) => _recalculateDiscrepancy(fields),
         ),
-        _field(
-          fields['receipts']!,
-          'جمع دریافت‌ها',
-          enabled,
-          onChanged: (_) => _recalculateCash(item),
-        ),
-        _field(
-          fields['payments']!,
-          'جمع پرداخت‌ها',
-          enabled,
-          onChanged: (_) => _recalculateCash(item),
-        ),
-        _field(fields['closing']!, 'مانده پایان', false),
         _field(
           fields['ledger']!,
           'مانده دفتر',
           enabled,
-          onChanged: (_) => _recalculateCash(item),
+          onChanged: (_) => _recalculateDiscrepancy(fields),
         ),
         _field(fields['discrepancy']!, 'مغایرت', false),
       ],
@@ -811,30 +854,20 @@ class _AccountantFiscalPeriodEntryPageState
       icon: Icons.wallet_rounded,
       enabled: enabled,
       children: [
+        _field(fields['opening']!, 'مانده افتتاحیه', enabled),
+        _field(fields['receipts']!, 'جمع دریافت‌ها', enabled),
+        _field(fields['payments']!, 'جمع پرداخت‌ها', enabled),
         _field(
-          fields['opening']!,
-          'مانده افتتاحیه',
+          fields['closing']!,
+          'مانده پایان',
           enabled,
-          onChanged: (_) => _recalculatePetty(item),
+          onChanged: (_) => _recalculateDiscrepancy(fields),
         ),
-        _field(
-          fields['receipts']!,
-          'جمع دریافت‌ها',
-          enabled,
-          onChanged: (_) => _recalculatePetty(item),
-        ),
-        _field(
-          fields['payments']!,
-          'جمع پرداخت‌ها',
-          enabled,
-          onChanged: (_) => _recalculatePetty(item),
-        ),
-        _field(fields['closing']!, 'مانده پایان', false),
         _field(
           fields['ledger']!,
           'مانده دفتر',
           enabled,
-          onChanged: (_) => _recalculatePetty(item),
+          onChanged: (_) => _recalculateDiscrepancy(fields),
         ),
         _field(fields['discrepancy']!, 'مغایرت', false),
       ],
@@ -1062,4 +1095,84 @@ class _AccountantFiscalPeriodEntryPageState
       ],
     );
   }
+}
+
+class _LoanClosingDialog extends StatefulWidget {
+  const _LoanClosingDialog({required this.period});
+  final AccountantFiscalPeriodInfo period;
+
+  @override
+  State<_LoanClosingDialog> createState() => _LoanClosingDialogState();
+}
+
+class _LoanClosingDialogState extends State<_LoanClosingDialog> {
+  late final _controller = TextEditingController(
+    text: widget.period.loanClosingBalance?.toString() ?? '',
+  );
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    var value = _controller.text.trim().replaceAll(',', '').replaceAll('٬', '');
+    for (var i = 0; i < 10; i++) {
+      value = value.replaceAll('۰۱۲۳۴۵۶۷۸۹'[i], i.toString());
+    }
+    final amount = int.tryParse(value);
+    if (value.isNotEmpty &&
+        (amount == null || amount < 0 || amount > 9007199254740991)) {
+      setState(() => _error = 'مانده را به ریال و به صورت عدد صحیح وارد کنید.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AccountantFiscalPeriodEntryRepository.saveLoanClosingBalance(
+        widget.period.id,
+        amount,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _saving = false;
+          _error =
+              'ذخیره انجام نشد. باز بودن دوره و دسترسی شرکت را بررسی کنید.';
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('ماندهٔ پایان دوره'),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      enabled: !_saving,
+      keyboardType: TextInputType.number,
+      textDirection: TextDirection.ltr,
+      decoration: InputDecoration(
+        labelText: 'مانده تسهیلات (ریال)',
+        helperText: 'خالی بودن به معنی ثبت‌نشدن است.',
+        errorText: _error,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('انصراف'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _submit,
+        child: const Text('ذخیره'),
+      ),
+    ],
+  );
 }

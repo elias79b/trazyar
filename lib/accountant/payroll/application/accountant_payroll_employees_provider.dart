@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/workbook_import.dart';
 
 final accountantPayrollEmployeesProvider =
     FutureProvider.family<List<AccountantPayrollEmployee>, String>((
@@ -23,6 +24,7 @@ class AccountantPayrollEmployee {
   final DateTime? hireDate;
   final DateTime? terminationDate;
   final String status;
+  final Map<String, Object?> details;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -40,6 +42,7 @@ class AccountantPayrollEmployee {
     required this.hireDate,
     required this.terminationDate,
     required this.status,
+    required this.details,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -53,6 +56,35 @@ class AccountantPayrollEmployeesRepository {
   AccountantPayrollEmployeesRepository._();
 
   static final SupabaseClient _supabase = Supabase.instance.client;
+
+  static const detailsColumns = [
+    'identity_number',
+    'father_name',
+    'birth_date',
+    'birth_place',
+    'marital_status',
+    'child_count',
+    'cost_center_id',
+    'duties',
+    'guarantee_status',
+    'guarantee_type',
+    'guarantee_amount',
+    'guarantee_notes',
+  ];
+
+  static Future<void> importRows(
+    String companyId,
+    List<ImportValues> rows,
+  ) async {
+    final actor = _supabase.auth.currentUser?.id;
+    if (actor == null)
+      throw const FormatException('نشست کاربری پایان یافته است.');
+    // درج گروهی یک درخواست است و در صورت خطای هر ردیف، هیچ ردیفی ثبت نمی‌شود.
+    await _supabase.from('employees').insert([
+      for (final row in rows)
+        {...row, 'company_id': companyId, 'created_by': actor},
+    ]);
+  }
 
   static Future<List<AccountantPayrollEmployee>> load(String companyId) async {
     final rows = await _supabase
@@ -72,7 +104,8 @@ class AccountantPayrollEmployeesRepository {
           termination_date,
           status,
           created_at,
-          updated_at
+          updated_at,
+          ${detailsColumns.join(',')}
           ''')
         .eq('company_id', companyId)
         .order('personnel_code');
@@ -95,6 +128,7 @@ class AccountantPayrollEmployeesRepository {
     DateTime? hireDate,
     DateTime? terminationDate,
     required String status,
+    Map<String, Object?> details = const {},
   }) async {
     final userId = _supabase.auth.currentUser?.id;
 
@@ -115,6 +149,8 @@ class AccountantPayrollEmployeesRepository {
               'termination_date': _dateToString(terminationDate),
               'status': status,
               'created_by': userId,
+              for (final column in detailsColumns)
+                if (details.containsKey(column)) column: details[column],
             })
             .select()
             .single();
@@ -135,6 +171,7 @@ class AccountantPayrollEmployeesRepository {
     DateTime? hireDate,
     DateTime? terminationDate,
     required String status,
+    Map<String, Object?> details = const {},
   }) async {
     final row =
         await _supabase
@@ -151,6 +188,8 @@ class AccountantPayrollEmployeesRepository {
               'hire_date': _dateToString(hireDate),
               'termination_date': _dateToString(terminationDate),
               'status': status,
+              for (final column in detailsColumns)
+                if (details.containsKey(column)) column: details[column],
             })
             .eq('id', id)
             .select()
@@ -178,6 +217,7 @@ class AccountantPayrollEmployeesRepository {
       hireDate: _parseDate(row['hire_date']),
       terminationDate: _parseDate(row['termination_date']),
       status: row['status']?.toString() ?? '',
+      details: {for (final column in detailsColumns) column: row[column]},
       createdAt: _parseDateTime(row['created_at']),
       updatedAt: _parseDateTime(row['updated_at']),
     );

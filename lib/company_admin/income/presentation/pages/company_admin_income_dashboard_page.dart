@@ -1,4 +1,5 @@
-import 'dart:math' as math;
+import 'package:tarazyar/core/constants/brand.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -10,11 +11,11 @@ import 'package:tarazyar/company_admin/income/application/company_admin_income_d
 class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
   const CompanyAdminIncomeDashboardPage({super.key});
 
-  static const Color _primary = Color(0xFF168052);
-  static const Color _background = Color(0xFFF5F8F5);
+  static const Color _primary = Brand.navy;
+  static const Color _background = Brand.canvas;
   static const Color _text = Color(0xFF24312B);
-  static const Color _muted = Color(0xFF78857D);
-  static const Color _border = Color(0xFFE5EBE6);
+  static const Color _muted = Brand.slate;
+  static const Color _border = Brand.line;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -270,141 +271,21 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildMonthlyChart(dynamic data) {
-    final points = data.monthlyTrend;
-
+  Widget _buildMonthlyChart(CompanyAdminIncomeDashboardData data) {
     return _ChartCard(
-      title: 'روند درآمد ماهانه',
-      subtitle: 'مقایسه درآمد ثبت‌شده در ماه‌های سال مالی',
+      title: 'روند کل درآمد',
+      subtitle: data.recognizedMonthCount == 0
+          ? 'درآمد عملیاتی و غیرعملیاتی به تفکیک ماه'
+          : 'در ماه‌های دارای شناسایی تأییدشده، مبنای گزارش مبلغ شناسایی است.',
       icon: Icons.show_chart_rounded,
-      child:
-          points.isEmpty
-              ? const _EmptyChart()
-              : SizedBox(
-                height: 280,
-                child: LineChart(
-                  LineChartData(
-                    minY: 0,
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: _niceInterval(
-                        points.map((e) => e.amount.toDouble()).toList(),
-                      ),
-                      getDrawingHorizontalLine:
-                          (value) => FlLine(
-                            color: _border,
-                            strokeWidth: 1,
-                            dashArray: [4, 4],
-                          ),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 52,
-                          getTitlesWidget: (value, meta) {
-                            return SideTitleWidget(
-                              axisSide: meta.axisSide,
-                              child: Text(
-                                _compactMoney(value),
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: _muted,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 34,
-                          interval: 1,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-
-                            if (index < 0 || index >= points.length) {
-                              return const SizedBox.shrink();
-                            }
-
-                            return SideTitleWidget(
-                              axisSide: meta.axisSide,
-                              space: 10,
-                              child: Text(
-                                points[index].label.toString(),
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: _muted,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    lineTouchData: LineTouchData(
-                      handleBuiltInTouches: true,
-                      touchTooltipData: LineTouchTooltipData(
-                        getTooltipItems: (spots) {
-                          return spots.map((spot) {
-                            final index = spot.x.toInt();
-                            final label =
-                                index >= 0 && index < points.length
-                                    ? points[index].label.toString()
-                                    : '';
-
-                            return LineTooltipItem(
-                              '$label\n${_money(spot.y)}',
-                              const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            );
-                          }).toList();
-                        },
-                      ),
-                    ),
-                    lineBarsData: [
-                      LineChartBarData(
-                        spots: [
-                          for (var i = 0; i < points.length; i++)
-                            FlSpot(i.toDouble(), points[i].amount.toDouble()),
-                        ],
-                        isCurved: true,
-                        curveSmoothness: 0.25,
-                        color: _primary,
-                        barWidth: 3,
-                        isStrokeCapRound: true,
-                        dotData: FlDotData(
-                          show: points.length <= 12,
-                          getDotPainter: (spot, percent, bar, index) {
-                            return FlDotCirclePainter(
-                              radius: 3.5,
-                              color: Colors.white,
-                              strokeWidth: 2,
-                              strokeColor: _primary,
-                            );
-                          },
-                        ),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: _primary.withOpacity(0.09),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+      child: FinancePeriodChart(
+        labels: data.monthlyTrend.map((point) => point.label).toList(),
+        series: [
+          FinanceSeries('درآمد عملیاتی', Brand.chart[1], data.monthlyTrend.map((point) => point.amount).toList()),
+          FinanceSeries('درآمد غیرعملیاتی', Brand.chart[4], data.monthlyTrend.map((point) => point.secondaryAmount).toList()),
+          FinanceSeries('کل درآمد', Brand.chart[2], data.monthlyTrend.map((point) => point.amount + point.secondaryAmount).toList(), line: true),
+        ],
+      ),
     );
   }
 
@@ -536,140 +417,16 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildReceivablesChart(dynamic data) {
-    final points = data.receivablesTrend;
-
+  Widget _buildReceivablesChart(CompanyAdminIncomeDashboardData data) {
     return _ChartCard(
-      title: 'وضعیت مطالبات',
-      subtitle: 'مقایسه مبلغ مطالبات با اسناد دریافتی',
-      icon: Icons.bar_chart_rounded,
-      child:
-          points.isEmpty
-              ? const _EmptyChart()
-              : SizedBox(
-                height: 280,
-                child: BarChart(
-                  BarChartData(
-                    maxY: _barMaxY(points),
-                    barTouchData: BarTouchData(
-                      enabled: true,
-                      touchTooltipData: BarTouchTooltipData(
-                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                          final label =
-                              groupIndex < points.length
-                                  ? points[groupIndex].label.toString()
-                                  : '';
-
-                          final title =
-                              rodIndex == 0 ? 'مطالبات' : 'اسناد دریافتی';
-
-                          return BarTooltipItem(
-                            '$label\n$title: ${_money(rod.toY)}',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      getDrawingHorizontalLine:
-                          (value) => FlLine(
-                            color: _border,
-                            strokeWidth: 1,
-                            dashArray: [4, 4],
-                          ),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 48,
-                          getTitlesWidget: (value, meta) {
-                            return SideTitleWidget(
-                              axisSide: meta.axisSide,
-                              child: Text(
-                                _compactMoney(value),
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  color: _muted,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 36,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-
-                            if (index < 0 || index >= points.length) {
-                              return const SizedBox.shrink();
-                            }
-
-                            return SideTitleWidget(
-                              axisSide: meta.axisSide,
-                              space: 8,
-                              child: Text(
-                                points[index].label.toString(),
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: _muted,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    barGroups: [
-                      for (var i = 0; i < points.length; i++)
-                        BarChartGroupData(
-                          x: i,
-                          barsSpace: 5,
-                          barRods: [
-                            BarChartRodData(
-                              toY: points[i].amount.toDouble(),
-                              color: const Color(0xFF168052),
-                              width: points.length > 8 ? 7 : 12,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(4),
-                              ),
-                            ),
-                            BarChartRodData(
-                              toY: points[i].secondaryAmount.toDouble(),
-                              color: const Color(0xFF76B7E5),
-                              width: points.length > 8 ? 7 : 12,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(4),
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-      footer: const Wrap(
-        spacing: 18,
-        runSpacing: 8,
-        children: [
-          _LegendItem(color: Color(0xFF168052), label: 'مطالبات'),
-          _LegendItem(color: Color(0xFF76B7E5), label: 'اسناد دریافتی'),
+      title: 'روند حساب‌ها و اسناد دریافتنی',
+      subtitle: 'مانده به تفکیک ماه گزارش مطالبات',
+      icon: Icons.receipt_long_outlined,
+      child: FinancePeriodChart(
+        labels: data.receivablesTrend.map((point) => point.label).toList(),
+        series: [
+          FinanceSeries('حساب‌های دریافتنی', Brand.chart[1], data.receivablesTrend.map((point) => point.amount).toList(), line: true),
+          FinanceSeries('اسناد دریافتنی', Brand.chart[4], data.receivablesTrend.map((point) => point.secondaryAmount).toList(), line: true),
         ],
       ),
     );
@@ -768,33 +525,7 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
   }
 
 
-  static double _niceInterval(List<dynamic> values) {
-    if (values.isEmpty) return 1;
 
-    final maxValue = values.fold<double>(
-      0,
-          (maximum, value) => math.max(
-        maximum,
-        (value as num).toDouble(),
-      ),
-    );
-
-    if (maxValue <= 0) return 1;
-
-    return maxValue / 4;
-  }
-
-
-  static double _barMaxY(dynamic points) {
-    double maximum = 0;
-
-    for (final point in points) {
-      maximum = math.max(maximum, point.amount.toDouble());
-      maximum = math.max(maximum, point.secondaryAmount.toDouble());
-    }
-
-    return maximum <= 0 ? 10 : maximum * 1.2;
-  }
 }
 
 class _IncomeMetric {
@@ -895,14 +626,12 @@ class _ChartCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Widget child;
-  final Widget? footer;
 
   const _ChartCard({
     required this.title,
     required this.subtitle,
     required this.icon,
     required this.child,
-    this.footer,
   });
 
   @override
@@ -964,7 +693,6 @@ class _ChartCard extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           child,
-          if (footer != null) ...[const SizedBox(height: 18), footer!],
         ],
       ),
     );
@@ -995,35 +723,6 @@ class _EmptyChart extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _LegendItem extends StatelessWidget {
-  final Color color;
-  final String label;
-
-  const _LegendItem({required this.color, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-        const SizedBox(width: 7),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: Color(0xFF657269)),
-        ),
-      ],
     );
   }
 }

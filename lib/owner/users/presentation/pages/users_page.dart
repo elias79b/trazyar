@@ -32,6 +32,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     'accountant',
     'hr',
     'observer',
+    'institution_reviewer',
   ];
 
   @override

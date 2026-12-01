@@ -59,6 +59,7 @@ class _UserEditDialogState
       'observer',
       'ناظر',
     ),
+    _RoleOption('institution_reviewer', 'کارشناس مؤسسه'),
   ];
 
   @override
@@ -385,6 +386,9 @@ class _UserEditDialogState
                           _selectedRole,
                           items:
                           _roles
+                              .where((role) =>
+                                !{'observer', 'hr', 'institution_reviewer'}.contains(role.code) ||
+                                role.code == widget.user.role)
                               .map(
                                 (
                                 e,
@@ -400,7 +404,7 @@ class _UserEditDialogState
                           )
                               .toList(),
                           onChanged:
-                          _saving
+                          _saving || {'observer', 'hr', 'institution_reviewer'}.contains(widget.user.role)
                               ? null
                               : _changeRole,
                           decoration:

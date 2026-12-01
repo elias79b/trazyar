@@ -41,7 +41,9 @@
             !(
               target.pathname === '/auth/invite' ||
               target.pathname === '/' ||
-              target.pathname === '/login'
+              target.pathname === '/login' ||
+              /^\/(owner|consultant|accountant|company-admin|observer|hr|reviewer)(\/|$)/.test(target.pathname) ||
+              ['/account', '/notifications', '/payroll-calculator'].includes(target.pathname)
             )
           ) {
             return;
@@ -52,7 +54,7 @@
             '',
             '/trazyar' + target.pathname +
               target.search +
-              target.hash
+              window.location.hash
           );
         })();
     </script>

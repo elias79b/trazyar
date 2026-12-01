@@ -1,3 +1,5 @@
+import 'package:tarazyar/core/constants/brand.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
 import 'dart:math' as math;
 
@@ -8,8 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
 import 'package:tarazyar/company_admin/payroll/application/company_admin_payroll_dashboard_provider.dart';
 
-const _pageBackground = Color(0xfff5f7fb);
-const _borderColor = Color(0xffe5e7eb);
+const _pageBackground = Brand.canvas;
+const _borderColor = Brand.line;
 const _textSecondary = Color(0xff64748b);
 const _primaryColor = Color(0xff2563eb);
 
@@ -90,7 +92,7 @@ title: 'روند مبلغ اضافه‌کاری',
 subtitle:
 'مقایسه مبلغ اضافه‌کاری در دوره‌های تأیید نهایی',
 height: 310,
-child: _OvertimeLineChart(monthly: monthly),
+child: _OvertimeColumnChart(monthly: monthly),
 ),
 const SizedBox(height: 18),
 _ChartCard(
@@ -469,21 +471,17 @@ Expanded(child: child),
 // LINE CHARTS
 // ============================================================
 
-class _OvertimeLineChart extends StatelessWidget {
-final List<PayrollDashboardMonthlyData> monthly;
+class _OvertimeColumnChart extends StatelessWidget {
+  final List<PayrollDashboardMonthlyData> monthly;
 
-const _OvertimeLineChart({required this.monthly});
+  const _OvertimeColumnChart({required this.monthly});
 
-@override
-Widget build(BuildContext context) {
-return _buildLineChart(
-monthly: monthly,
-valueBuilder: (item) => item.overtimeAmount,
-color: const Color(0xff1677d2),
-tooltipBuilder: (item) => _money(item.overtimeAmount),
-leftFormatter: _compactMoney,
-);
-}
+  @override
+  Widget build(BuildContext context) => FinancePeriodChart(
+    labels: monthly.map((item) => item.period.shortLabel).toList(),
+    series: [FinanceSeries('مبلغ اضافه‌کاری', Brand.chart[3],
+      monthly.map((item) => item.overtimeAmount).toList())],
+  );
 }
 
 class _TotalPayrollLineChart extends StatelessWidget {

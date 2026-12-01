@@ -73,7 +73,7 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
   final fiscalPeriods = await supabase
       .from('cash_fiscal_periods')
       .select(
-    'id, year, month, title, status',
+    'id, year, month, title, status, loan_closing_balance',
   )
       .eq('company_id', companyId)
       .eq('status', 'approved');
@@ -571,7 +571,10 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
     currentLoanBalance:
     currentLoanBalance,
 
-    hasLoanHistory: false,
+    loanBalances: [
+      for (final m in months)
+        fiscalPeriodMap['${m.year}-${m.month}']?['loan_closing_balance'] as num?,
+    ],
 
     bankBalance:
     latestBankBalance,
@@ -639,7 +642,7 @@ class CompanyAdminBankingData {
 
   final double currentLoanBalance;
 
-  final bool hasLoanHistory;
+  final List<num?> loanBalances;
 
   final double bankBalance;
   final double bankLedgerBalance;
@@ -670,7 +673,7 @@ class CompanyAdminBankingData {
     required this.receivedCheckCounts,
     required this.paidCheckCounts,
     required this.currentLoanBalance,
-    required this.hasLoanHistory,
+    this.loanBalances = const [],
     required this.bankBalance,
     required this.bankLedgerBalance,
     required this.bankDiscrepancy,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/finance_workbook_import.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -224,6 +225,24 @@ class _RecognitionContent extends ConsumerWidget {
                   mobile: mobile,
                   onSubmit: () => _submitToCompanyAdmin(context, ref),
                 ),
+                if (data.period.isOpen) ...[
+                  const SizedBox(height: 12),
+                  FinanceWorkbookImport(
+                    income: true,
+                    periodId: periodId,
+                    year: data.period.year,
+                    month: data.period.month,
+                    categories: [
+                      for (final category in data.categories)
+                        if (category.isActive)
+                          (
+                            item: (id: category.id, label: category.name, code: category.code),
+                            operational: category.isOperational,
+                          ),
+                    ],
+                    onSaved: () => ref.invalidate(accountantIncomeRecognitionProvider(periodId)),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 _Summary(data: data, mobile: mobile),
                 const SizedBox(height: 28),

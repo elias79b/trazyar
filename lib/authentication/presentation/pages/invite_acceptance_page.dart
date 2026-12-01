@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/authentication/application/auth_service.dart';
 
 class InviteAcceptancePage extends StatefulWidget {
   const InviteAcceptancePage({super.key});
@@ -13,6 +14,8 @@ class InviteAcceptancePage extends StatefulWidget {
 }
 
 class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
+  static const _invitableRoles = {'consultant', 'accountant', 'company_admin', 'observer', 'hr', 'institution_reviewer'};
+
   final SupabaseClient _supabase = Supabase.instance.client;
 
   final TextEditingController _passwordController =
@@ -48,12 +51,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
   Future<void> _initializeInvitation() async {
     try {
-      debugPrint('========================================');
-      debugPrint('INVITATION INITIALIZATION');
-      debugPrint('CURRENT URL: ${Uri.base}');
-      debugPrint('CURRENT PATH: ${Uri.base.path}');
-      debugPrint('CURRENT FRAGMENT: ${Uri.base.fragment}');
-      debugPrint('========================================');
 
       // ----------------------------------------------------------
       // 1. Session فعلی
@@ -61,10 +58,8 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
       final currentSession = _supabase.auth.currentSession;
 
-      debugPrint('CURRENT SESSION EXISTS: ${currentSession != null}');
 
       if (currentSession != null) {
-        debugPrint('CURRENT USER: ${currentSession.user.email}');
 
         await _loadInvitedUser(currentSession.user);
 
@@ -77,7 +72,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
       _authSubscription =
           _supabase.auth.onAuthStateChange.listen((authState) {
-            debugPrint('INVITE AUTH EVENT: ${authState.event}');
 
             final session = authState.session;
 
@@ -85,9 +79,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
               return;
             }
 
-            debugPrint('INVITE SESSION RECEIVED');
-            debugPrint('INVITE USER ID: ${session.user.id}');
-            debugPrint('INVITE USER EMAIL: ${session.user.email}');
 
             _loadInvitedUser(session.user);
 
@@ -110,9 +101,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
       final sessionAfterWait =
           _supabase.auth.currentSession;
 
-      debugPrint(
-        'SESSION AFTER WAIT: ${sessionAfterWait != null}',
-      );
 
       if (sessionAfterWait != null) {
         await _loadInvitedUser(
@@ -137,9 +125,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         });
       }
     } catch (error) {
-      debugPrint(
-        'INVITATION INITIALIZATION ERROR: $error',
-      );
 
       if (!mounted) {
         return;
@@ -162,75 +147,11 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
   Future<void> _loadInvitedUser(User user) async {
     try {
-      debugPrint(
-        'LOADING INVITED USER: ${user.id}',
-      );
-
-      // ============================================================
-      // نقش از Auth metadata
-      // ============================================================
-
-      final metadataRole = user.userMetadata?['role']
-          ?.toString()
-          .trim()
-          .toLowerCase();
-
-      // ============================================================
-      // Accountant
-      // ============================================================
-
-      if (metadataRole == 'accountant') {
-        debugPrint(
-          'INVITED USER ROLE FROM METADATA: accountant',
-        );
-
-        if (!mounted) {
-          return;
-        }
-
-        setState(() {
-          _user = user;
-          _role = 'accountant';
-          _loading = false;
-          _errorMessage = null;
-        });
-
-        return;
-      }
-
-      // ============================================================
-      // Company Admin / CEO
-      // ============================================================
-
-      if (metadataRole == 'company_admin') {
-        debugPrint(
-          'INVITED USER ROLE FROM METADATA: company_admin',
-        );
-
-        if (!mounted) {
-          return;
-        }
-
-        setState(() {
-          _user = user;
-          _role = 'company_admin';
-          _loading = false;
-          _errorMessage = null;
-        });
-
-        return;
-      }
-
-      // ============================================================
-      // Consultant
-      //
-      // منطق قبلی مشاور حفظ شده است.
-      // ============================================================
-
+      // نقش دعوت فقط از رکورد سروری خوانده می‌شود.
       final response = await _supabase
           .from('users')
           .select(
-        'id, full_name, email, role, is_active',
+        'role, invitation_pending_at',
       )
           .eq(
         'id',
@@ -249,15 +170,12 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
           .trim()
           .toLowerCase();
 
-      if (role != 'consultant') {
+      if (!_invitableRoles.contains(role) || response['invitation_pending_at'] == null) {
         throw Exception(
           'نقش این دعوت‌نامه معتبر نیست.',
         );
       }
 
-      debugPrint(
-        'INVITED USER ROLE: $role',
-      );
 
       if (!mounted) {
         return;
@@ -270,9 +188,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         _errorMessage = null;
       });
     } catch (error) {
-      debugPrint(
-        'LOAD INVITED USER ERROR: $error',
-      );
 
       if (!mounted) {
         return;
@@ -296,13 +211,13 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
   bool get _isAccountant =>
       _role == 'accountant';
 
-  bool get _isConsultant =>
-      _role == 'consultant';
-
   bool get _isCompanyAdmin =>
       _role == 'company_admin';
 
   String get _roleTitle {
+    if (_role == 'institution_reviewer') return 'کارشناس مؤسسه ترازیار';
+    if (_role == 'observer') return 'ناظر ترازیار';
+    if (_role == 'hr') return 'کارشناس منابع انسانی ترازیار';
     if (_isAccountant) {
       return 'حسابدار ترازیار';
     }
@@ -315,6 +230,9 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
   }
 
   String get _roleDescription {
+    if (_role == 'institution_reviewer') return 'رمز ورود کارشناس مؤسسه را تعیین کنید.';
+    if (_role == 'observer') return 'رمز ورود حساب ناظر شرکت را تعیین کنید.';
+    if (_role == 'hr') return 'رمز ورود حساب منابع انسانی شرکت را تعیین کنید.';
     if (_isAccountant) {
       return 'اطلاعات ورود حسابدار خود را تعیین کنید.';
     }
@@ -340,13 +258,7 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
       return name;
     }
 
-    if (_isCompanyAdmin) {
-      return 'مدیرعامل ترازیار';
-    }
-
-    return _isAccountant
-        ? 'حسابدار ترازیار'
-        : 'مشاور ترازیار';
+    return _roleTitle;
   }
 
   // ============================================================
@@ -378,13 +290,7 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
     final user =
         _supabase.auth.currentUser;
 
-    debugPrint(
-      'ACTIVATE SESSION EXISTS: ${session != null}',
-    );
 
-    debugPrint(
-      'ACTIVATE USER: ${user?.email}',
-    );
 
     if (session == null || user == null) {
       setState(() {
@@ -459,9 +365,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
       // 1. تعیین Password
       // ========================================================
 
-      debugPrint(
-        'UPDATING INVITED USER PASSWORD',
-      );
 
       await _supabase.auth.updateUser(
         UserAttributes(
@@ -486,9 +389,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         );
       }
 
-      debugPrint(
-        'PASSWORD UPDATED SUCCESSFULLY',
-      );
 
       // ========================================================
       // 3. اگر role هنوز مشخص نیست دوباره دریافت شود
@@ -515,9 +415,7 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         _role = role;
       }
 
-      if (role != 'consultant' &&
-          role != 'accountant' &&
-          role != 'company_admin') {
+      if (!_invitableRoles.contains(role)) {
         throw Exception(
           'نقش کاربر برای فعال‌سازی معتبر نیست.',
         );
@@ -527,22 +425,8 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
       // 4. انتخاب Action
       // ========================================================
 
-      final String activationAction;
+      final activationAction = 'activate_invited_$role';
 
-      if (role == 'accountant') {
-        activationAction =
-        'activate_invited_accountant';
-      } else if (role == 'company_admin') {
-        activationAction =
-        'activate_invited_company_admin';
-      } else {
-        activationAction =
-        'activate_invited_consultant';
-      }
-
-      debugPrint(
-        'ACTIVATION ACTION: $activationAction',
-      );
 
       // ========================================================
       // 5. فعال‌سازی
@@ -556,13 +440,7 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         },
       );
 
-      debugPrint(
-        'ACTIVATE FUNCTION STATUS: ${response.status}',
-      );
 
-      debugPrint(
-        'ACTIVATE FUNCTION DATA: ${response.data}',
-      );
 
       if (response.status < 200 ||
           response.status >= 300) {
@@ -604,17 +482,8 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
       // 7. مقصد بر اساس نقش
       // ========================================================
 
-      if (role == 'accountant') {
-        context.go('/accountant');
-      } else if (role == 'company_admin') {
-        context.go('/company-admin');
-      } else {
-        context.go('/consultant');
-      }
+      context.go(AuthService.routeForRole(role));
     } on AuthException catch (error) {
-      debugPrint(
-        'AUTH ERROR: ${error.message}',
-      );
 
       if (!mounted) {
         return;
@@ -624,9 +493,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
         _errorMessage = error.message;
       });
     } catch (error) {
-      debugPrint(
-        'ACTIVATE ERROR: $error',
-      );
 
       if (!mounted) {
         return;

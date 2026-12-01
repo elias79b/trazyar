@@ -49,46 +49,6 @@ class SettingsController extends StateNotifier<bool> {
   }
 
   //==============================
-  // Company
-  //==============================
-
-  Future<void> updateCompany({
-    required BuildContext context,
-    required String name,
-    required String phone,
-    required String email,
-    required String website,
-    required String address,
-  }) async {
-    state = true;
-
-    try {
-      await ref.read(settingsRepositoryProvider).updateCompany(
-        name: name,
-        phone: phone,
-        email: email,
-        website: website,
-        address: address,
-      );
-
-      ref.invalidate(companyInfoProvider);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("اطلاعات شرکت ذخیره شد")),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    }
-
-    state = false;
-  }
-
-  //==============================
   // Password
   //==============================
 

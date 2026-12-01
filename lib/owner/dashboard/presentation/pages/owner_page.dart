@@ -24,22 +24,38 @@ class OwnerPage extends StatelessWidget {
           SizedBox(height: 30),
           DashboardCharts(),
           SizedBox(height: 30),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 2,
-                child: RecentActivityWidget(),
-              ),
-              SizedBox(width: 20),
-              Expanded(
-                child: LatestUsersWidget(),
-              ),
-            ],
-          ),
+          _RecentSections(),
           SizedBox(height: 30),
         ],
       ),
     );
   }
+}
+
+class _RecentSections extends StatelessWidget {
+  const _RecentSections();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, size) {
+      if (size.maxWidth < 750) {
+        return const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RecentActivityWidget(),
+            SizedBox(height: 16),
+            LatestUsersWidget(),
+          ],
+        );
+      }
+      return const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 2, child: RecentActivityWidget()),
+          SizedBox(width: 16),
+          Expanded(child: LatestUsersWidget()),
+        ],
+      );
+    },
+  );
 }

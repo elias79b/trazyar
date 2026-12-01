@@ -6,8 +6,9 @@ import 'package:tarazyar/accountant/payroll/application/accountant_payroll_contr
 
 class AccountantPayrollContractsPage extends ConsumerStatefulWidget {
   final String companyId;
+  final bool hrWorkspace;
 
-  const AccountantPayrollContractsPage({super.key, required this.companyId});
+  const AccountantPayrollContractsPage({super.key, required this.companyId, this.hrWorkspace = false});
 
   @override
   ConsumerState<AccountantPayrollContractsPage> createState() =>
@@ -26,6 +27,7 @@ class _AccountantPayrollContractsPageState
     );
 
     return AccountantScaffold(
+      hrWorkspace: widget.hrWorkspace,
       currentRoute: '/accountant/payroll/contracts',
       title: 'قراردادهای کارکنان',
       body: Directionality(
@@ -114,13 +116,13 @@ class _AccountantPayrollContractsPageState
                 _MobileList(
                   contracts: filtered,
                   onEdit: (contract) => _openDialog(context, contract),
-                  onDelete: _confirmDelete,
+                  onDelete: widget.hrWorkspace ? null : _confirmDelete,
                 )
               else
                 _DesktopTable(
                   contracts: filtered,
                   onEdit: (contract) => _openDialog(context, contract),
-                  onDelete: _confirmDelete,
+                  onDelete: widget.hrWorkspace ? null : _confirmDelete,
                 ),
             ],
           ),
@@ -361,7 +363,7 @@ class _FilterBar extends StatelessWidget {
 class _DesktopTable extends StatelessWidget {
   final List<AccountantPayrollContract> contracts;
   final ValueChanged<AccountantPayrollContract> onEdit;
-  final Future<void> Function(AccountantPayrollContract) onDelete;
+  final Future<void> Function(AccountantPayrollContract)? onDelete;
 
   const _DesktopTable({
     required this.contracts,
@@ -429,7 +431,7 @@ class _DesktopTable extends StatelessWidget {
                     DataCell(
                       _Actions(
                         onEdit: () => onEdit(contract),
-                        onDelete: () => onDelete(contract),
+                        onDelete: onDelete == null ? null : () => onDelete!(contract),
                       ),
                     ),
                   ],
@@ -444,7 +446,7 @@ class _DesktopTable extends StatelessWidget {
 class _MobileList extends StatelessWidget {
   final List<AccountantPayrollContract> contracts;
   final ValueChanged<AccountantPayrollContract> onEdit;
-  final Future<void> Function(AccountantPayrollContract) onDelete;
+  final Future<void> Function(AccountantPayrollContract)? onDelete;
 
   const _MobileList({
     required this.contracts,
@@ -460,7 +462,7 @@ class _MobileList extends StatelessWidget {
           _ContractCard(
             contract: contract,
             onEdit: () => onEdit(contract),
-            onDelete: () => onDelete(contract),
+            onDelete: onDelete == null ? null : () => onDelete!(contract),
           ),
           const SizedBox(height: 10),
         ],
@@ -472,7 +474,7 @@ class _MobileList extends StatelessWidget {
 class _ContractCard extends StatelessWidget {
   final AccountantPayrollContract contract;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   const _ContractCard({
     required this.contract,
@@ -599,7 +601,7 @@ class _InfoRow extends StatelessWidget {
 
 class _Actions extends StatelessWidget {
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   const _Actions({required this.onEdit, required this.onDelete});
 

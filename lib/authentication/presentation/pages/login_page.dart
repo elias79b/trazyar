@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/brand_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -76,12 +77,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Image.asset(
-                          'assets/images/logo.png',
-                          width: 188,
-                          height: 188,
-                          fit: BoxFit.contain,
-                        ),
+                        const BrandLogo(width: 156),
                         const SizedBox(height: 16),
                         Text(
                           'ورود به ترازیار',

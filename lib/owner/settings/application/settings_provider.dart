@@ -17,8 +17,8 @@ FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
 });
 
 final companyInfoProvider =
-FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
-  return ref.read(settingsRepositoryProvider).getCompanyInfo();
+FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  return ref.read(settingsRepositoryProvider).getCompaniesForSettings();
 });
 
 final subscriptionProvider =

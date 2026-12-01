@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="fa">
 <head>
@@ -20,16 +19,14 @@
 
       var appPath = currentPath.substring(basePath.length);
       var originalPath = "/" + appPath
-        + window.location.search
-        + window.location.hash;
+        + window.location.search;
 
       var target = basePath
         + "?__gh_pages_path="
         + encodeURIComponent(originalPath);
 
-      window.location.replace(target);
+      window.location.replace(target + window.location.hash);
     })();
 </script>
 </body>
 </html>
-```

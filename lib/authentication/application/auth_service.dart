@@ -114,6 +114,13 @@ class AuthService {
       case 'company_admin':
         return '/company-admin';
 
+      case 'observer':
+        return '/observer';
+      case 'hr':
+        return '/hr';
+      case 'institution_reviewer':
+        return '/reviewer';
+
     // این نقش‌ها عمداً مثل قبل
     // رفتار می‌کنند تا Flow قبلی تغییر نکند.
       case 'company':

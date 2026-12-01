@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import '../../application/dashboard_provider.dart';
 import 'dashboard_grid.dart';
 import 'dashboard_stat_card.dart';
@@ -9,54 +10,62 @@ class DashboardCards extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final companies = ref.watch(companiesProvider);
-    final users = ref.watch(usersProvider);
-    final subs = ref.watch(subscriptionsProvider);
-    final revenue = ref.watch(revenueProvider);
-
-    return DashboardGrid(
-      children: [
-        DashboardStatCard(
-          title: 'شرکت ها',
-          value: companies.when(
-            data: (e) => '$e',
-            loading: () => '...',
-            error: (_, __) => '0',
+    final summary = ref.watch(ownerDashboardSummaryProvider);
+    return summary.when(
+      loading:
+          () => const SizedBox(
+            height: 110,
+            child: Center(child: CircularProgressIndicator()),
           ),
-          icon: Icons.business,
-          color: Colors.blue,
-        ),
-        DashboardStatCard(
-          title: 'کاربران',
-          value: users.when(
-            data: (e) => '$e',
-            loading: () => '...',
-            error: (_, __) => '0',
+      error:
+          (_, _) => Card(
+            child: ListTile(
+              leading: const Icon(Icons.error_outline),
+              title: const Text('دریافت شاخص‌های مدیریت انجام نشد.'),
+              trailing: IconButton(
+                tooltip: 'دریافت دوباره',
+                onPressed: () => ref.invalidate(ownerDashboardSummaryProvider),
+                icon: const Icon(Icons.refresh),
+              ),
+            ),
           ),
-          icon: Icons.people,
-          color: Colors.green,
-        ),
-        DashboardStatCard(
-          title: 'اشتراک فعال',
-          value: subs.when(
-            data: (e) => '$e',
-            loading: () => '...',
-            error: (_, __) => '0',
+      data:
+          (summary) => DashboardGrid(
+            children: [
+              DashboardStatCard(
+                title: 'شرکت‌ها',
+                value: _format(summary['total_companies']),
+                icon: Icons.apartment_outlined,
+                color: Brand.chart[1],
+              ),
+              DashboardStatCard(
+                title: 'کاربران',
+                value: _format(summary['total_users']),
+                icon: Icons.people_outline,
+                color: Brand.chart[2],
+              ),
+              DashboardStatCard(
+                title: 'اشتراک‌های فعال',
+                value: _format(summary['active_subscriptions']),
+                icon: Icons.workspace_premium_outlined,
+                color: Brand.chart[3],
+              ),
+              DashboardStatCard(
+                title: 'اشتراک‌های پرداخت‌شده (ریال)',
+                value: _format(summary['paid_subscription_total']),
+                icon: Icons.receipt_long_outlined,
+                color: Brand.chart[4],
+              ),
+            ],
           ),
-          icon: Icons.workspace_premium,
-          color: Colors.orange,
-        ),
-        DashboardStatCard(
-          title: 'درآمد',
-          value: revenue.when(
-            data: (e) => e.toStringAsFixed(0),
-            loading: () => '...',
-            error: (_, __) => '0',
-          ),
-          icon: Icons.payments,
-          color: Colors.deepPurple,
-        ),
-      ],
     );
+  }
+
+  static String _format(dynamic value) {
+    final number = value is num ? value : num.tryParse('$value');
+    if (number == null) return '—';
+    return number
+        .toStringAsFixed(0)
+        .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '٬');
   }
 }

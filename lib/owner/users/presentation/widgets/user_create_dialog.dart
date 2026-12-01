@@ -35,12 +35,15 @@ class _UserCreateDialogState extends State<UserCreateDialog> {
     _RoleOption('accountant', 'حسابدار'),
     _RoleOption('hr', 'منابع انسانی'),
     _RoleOption('observer', 'ناظر'),
+    _RoleOption('institution_reviewer', 'کارشناس مؤسسه'),
   ];
 
   @override
   void initState() {
     super.initState();
-    _selectedRole = widget.initialRole;
+    _selectedRole = _roles.any((role) => role.code == widget.initialRole)
+        ? widget.initialRole
+        : 'consultant';
   }
 
   @override
@@ -57,10 +60,9 @@ class _UserCreateDialogState extends State<UserCreateDialog> {
 
   bool get _isCompanyAdmin => _selectedRole == 'company_admin';
 
-  bool get _needsCompanySelection =>
-      _isConsultant || _isAccountant || _isCompanyAdmin;
+  bool get _needsCompanySelection => _roles.any((role) => role.code == _selectedRole);
 
-  bool get _singleCompanyOnly => _isAccountant || _isCompanyAdmin;
+  bool get _singleCompanyOnly => !_isConsultant;
 
   String get _companyTitle {
     if (_isCompanyAdmin) {
@@ -70,6 +72,10 @@ class _UserCreateDialogState extends State<UserCreateDialog> {
     if (_isAccountant) {
       return 'شرکت حسابدار';
     }
+
+    if (_selectedRole == 'observer') return 'شرکت ناظر';
+    if (_selectedRole == 'hr') return 'شرکت کارشناس منابع انسانی';
+    if (_selectedRole == 'institution_reviewer') return 'شرکت تحت بررسی';
 
     return 'شرکت‌های تحت پوشش مشاور';
   }
@@ -82,6 +88,10 @@ class _UserCreateDialogState extends State<UserCreateDialog> {
     if (_isAccountant) {
       return 'حسابدار فقط به اطلاعات همین شرکت دسترسی خواهد داشت.';
     }
+
+    if (_selectedRole == 'observer') return 'ناظر گزارش‌های نهایی همین شرکت را مشاهده می‌کند.';
+    if (_selectedRole == 'hr') return 'کارشناس به فرم‌های پرسنل، قرارداد، تردد و حقوق همین شرکت دسترسی دارد.';
+    if (_selectedRole == 'institution_reviewer') return 'کارشناس دوره‌های ارسالی مدیر همین شرکت را بررسی می‌کند.';
 
     return 'شرکت‌هایی را انتخاب کنید که این مشاور مجاز به مشاهده و مدیریت آن‌هاست.';
   }

@@ -1,3 +1,4 @@
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:syncfusion_flutter_charts/charts.dart' as charts;
@@ -12,10 +13,6 @@ class RevenueChart extends ConsumerWidget {
     final data = ref.watch(companiesGrowthProvider);
 
     return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: data.when(
@@ -25,15 +22,26 @@ class RevenueChart extends ConsumerWidget {
             return charts.SfCartesianChart(
               title: charts.ChartTitle(text: 'رشد شرکت‌ها در سال جاری'),
               legend: const charts.Legend(isVisible: false),
-              primaryXAxis: const charts.CategoryAxis(),
+              primaryXAxis: const charts.CategoryAxis(
+                labelIntersectAction: charts.AxisLabelIntersectAction.hide,
+              ),
+              primaryYAxis: charts.NumericAxis(
+                interval:
+                    (list.fold(0.0, (a, point) => a > point.y ? a : point.y) /
+                            4)
+                        .ceil()
+                        .clamp(1, 1000000000)
+                        .toDouble(),
+              ),
               series: [
                 charts.LineSeries<DashboardChartPoint, String>(
                   dataSource: list,
+                  color: Brand.chart[1],
                   xValueMapper: (e, _) => e.x,
                   yValueMapper: (e, _) => e.y,
                   width: 4,
                   markerSettings: const charts.MarkerSettings(isVisible: true),
-                )
+                ),
               ],
             );
           },
