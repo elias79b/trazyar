@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -33,41 +35,49 @@ final workspaceAccountProvider = FutureProvider.autoDispose<WorkspaceAccount?>((
   );
 });
 
-final workspacePreferencesProvider =
-    FutureProvider.autoDispose<WorkspacePreferences>((ref) async {
-      ref.watch(workspaceAuthProvider);
-      final client = ref.watch(workspaceClientProvider);
-      final id = client.auth.currentUser?.id;
-      if (id == null) return const WorkspacePreferences();
-      final row =
-          await client
-              .from('workspace_preferences')
-              .select('notifications_read_at, show_notification_badge')
-              .eq('user_id', id)
-              .maybeSingle();
-      return WorkspacePreferences(
-        readAt: DateTime.tryParse(
-          row?['notifications_read_at'] as String? ?? '',
-        ),
-        showBadge: row?['show_notification_badge'] as bool? ?? true,
-      );
-    });
-
-final workspaceNotificationsProvider = FutureProvider.autoDispose<
-  List<WorkspaceNotification>
+final workspacePreferencesProvider = FutureProvider.autoDispose<
+  WorkspacePreferences
 >((ref) async {
   ref.watch(workspaceAuthProvider);
   final client = ref.watch(workspaceClientProvider);
-  if (client.auth.currentUser == null) return [];
-  final rows = await client.rpc<List<dynamic>>('get_workspace_notifications');
-  return rows
-      .map(
-        (row) => WorkspaceNotification.fromJson(
-          Map<String, dynamic>.from(row as Map),
-        ),
-      )
-      .toList(growable: false);
+  final id = client.auth.currentUser?.id;
+  if (id == null) return const WorkspacePreferences();
+  final row =
+      await client
+          .from('workspace_preferences')
+          .select(
+            'notifications_read_at, show_notification_badge, read_notification_ids',
+          )
+          .eq('user_id', id)
+          .maybeSingle();
+  return WorkspacePreferences(
+    readAt: DateTime.tryParse(row?['notifications_read_at'] as String? ?? ''),
+    showBadge: row?['show_notification_badge'] as bool? ?? true,
+    readIds:
+        (row?['read_notification_ids'] as List?)?.cast<String>().toSet() ??
+        const {},
+  );
 });
+
+final workspaceNotificationsProvider =
+    FutureProvider.autoDispose<List<WorkspaceNotification>>((ref) async {
+      ref.watch(workspaceAuthProvider);
+      final client = ref.watch(workspaceClientProvider);
+      if (client.auth.currentUser == null) return [];
+      final timer = Timer.periodic(
+        const Duration(minutes: 2),
+        (_) => ref.invalidateSelf(),
+      );
+      ref.onDispose(timer.cancel);
+      final rows = await client.rpc<List<dynamic>>('get_workspace_activity');
+      return rows
+          .map(
+            (row) => WorkspaceNotification.fromJson(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
+          .toList(growable: false);
+    });
 
 class WorkspaceAccount {
   const WorkspaceAccount({
@@ -86,9 +96,14 @@ class WorkspaceAccount {
 }
 
 class WorkspacePreferences {
-  const WorkspacePreferences({this.readAt, this.showBadge = true});
+  const WorkspacePreferences({
+    this.readAt,
+    this.showBadge = true,
+    this.readIds = const {},
+  });
   final DateTime? readAt;
   final bool showBadge;
+  final Set<String> readIds;
 }
 
 class WorkspaceNotification {
@@ -99,6 +114,10 @@ class WorkspaceNotification {
     required this.module,
     required this.status,
     required this.createdAt,
+    this.periodId,
+    this.periodYear,
+    this.periodMonth,
+    this.note,
   });
   final String id;
   final String companyId;
@@ -106,9 +125,13 @@ class WorkspaceNotification {
   final String module;
   final String status;
   final DateTime createdAt;
+  final String? periodId;
+  final int? periodYear;
+  final int? periodMonth;
+  final String? note;
 
-  bool isUnread(DateTime? readAt) =>
-      readAt == null || createdAt.isAfter(readAt);
+  bool isUnread(DateTime? readAt, [Set<String> readIds = const {}]) =>
+      !readIds.contains(id) && (readAt == null || createdAt.isAfter(readAt));
 
   factory WorkspaceNotification.fromJson(Map<String, dynamic> row) =>
       WorkspaceNotification(
@@ -116,7 +139,11 @@ class WorkspaceNotification {
         companyId: row['company_id'] as String,
         company: row['company_name'] as String,
         module: row['module'] as String,
-        status: row['status'] as String,
+        status: (row['kind'] ?? row['status']) as String,
         createdAt: DateTime.parse(row['created_at'] as String),
+        periodId: row['period_id'] as String?,
+        periodYear: row['period_year'] as int?,
+        periodMonth: row['period_month'] as int?,
+        note: row['note'] as String?,
       );
 }

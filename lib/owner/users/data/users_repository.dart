@@ -858,18 +858,22 @@ class UsersRepository {
     if (companyIds.isEmpty || (normalizedRole != 'consultant' && companyIds.length != 1)) {
       throw Exception('شرکت کاربر را مطابق نقش انتخاب کنید.');
     }
-    final response = await _client.functions.invoke(
-      'smooth-action',
-      body: {
-        'action': 'create_$normalizedRole',
-        'fullName': normalizedFullName,
-        'email': normalizedEmail,
-        'phone': phone?.trim(),
-        'role': normalizedRole,
-        'companyIds': companyIds,
-      },
-    );
-    return _parseInvitationResponse(response, 'ایجاد دعوت‌نامه انجام نشد.');
+    try {
+      final response = await _client.functions.invoke(
+        'smooth-action',
+        body: {
+          'action': 'create_$normalizedRole',
+          'fullName': normalizedFullName,
+          'email': normalizedEmail,
+          'phone': phone?.trim(),
+          'role': normalizedRole,
+          'companyIds': companyIds,
+        },
+      );
+      return _parseInvitationResponse(response, 'ایجاد دعوت‌نامه انجام نشد.');
+    } on FunctionException catch (error) {
+      throw Exception(_extractError(error.details, 'ارسال دعوت انجام نشد. دوباره تلاش کنید.'));
+    }
   }
 
   // ============================================================

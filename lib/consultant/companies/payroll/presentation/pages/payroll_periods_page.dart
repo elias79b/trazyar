@@ -1,5 +1,7 @@
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/payroll_period_provider.dart';
@@ -302,7 +304,7 @@ class _PeriodsContentState
                   icon:
                   Icons.calendar_month_rounded,
                   iconColor:
-                  const Color(0xFF1B4332),
+                  Brand.navy,
                 ),
               ),
 
@@ -1136,9 +1138,7 @@ class _MonthlyTableRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isMissing
                     ? Colors.grey.shade100
-                    : const Color(
-                  0xFF1B4332,
-                ).withOpacity(.08),
+                    : Brand.navy.withOpacity(.08),
                 borderRadius:
                 BorderRadius.circular(9),
               ),
@@ -1150,7 +1150,7 @@ class _MonthlyTableRow extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: isMissing
                       ? Colors.grey.shade600
-                      : const Color(0xFF1B4332),
+                      : Brand.navy,
                 ),
               ),
             ),
@@ -1268,8 +1268,13 @@ class _MonthlyTableRow extends StatelessWidget {
 
                   Flexible(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
+                      onPressed: () async {
+                        if (period.status != 'draft') {
+                          await context.push('/consultant/companies/$companyId/payroll/periods/${period.id}');
+                          if (context.mounted) onRefresh();
+                          return;
+                        }
+                        await Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) =>
                                 PayrollRecordsPage(
@@ -1758,9 +1763,7 @@ class _YearInfoCard
                 decoration:
                 BoxDecoration(
                   color:
-                  const Color(
-                    0xFF1B4332,
-                  ).withOpacity(.08),
+                  Brand.navy.withOpacity(.08),
                   borderRadius:
                   BorderRadius.circular(
                     12,
@@ -1770,7 +1773,7 @@ class _YearInfoCard
                   Icons
                       .calendar_month_rounded,
                   color:
-                  Color(0xFF1B4332),
+                  Brand.navy,
                 ),
               ),
 
@@ -1861,9 +1864,7 @@ class _YearInfoCard
               backgroundColor:
               Colors.grey.shade200,
               color:
-              const Color(
-                0xFF1B4332,
-              ),
+              Brand.navy,
             ),
           ),
 

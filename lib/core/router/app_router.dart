@@ -14,6 +14,7 @@ import 'package:tarazyar/shared/presentation/pages/workspace_notifications_page.
 import 'package:tarazyar/shared/presentation/pages/workspace_observer_page.dart';
 import 'package:tarazyar/shared/presentation/pages/workspace_hr_page.dart';
 import 'package:tarazyar/shared/presentation/pages/workspace_reviewer_page.dart';
+import 'package:tarazyar/consultant/companies/payroll/presentation/pages/consultant_payroll_review_page.dart';
 import 'package:tarazyar/shared/presentation/pages/payroll_calculator_page.dart';
 import 'package:tarazyar/shared/presentation/widgets/workspace_navigation.dart';
 import 'package:tarazyar/authentication/application/auth_service.dart';
@@ -245,6 +246,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/hr', builder: (_, _) => const WorkspaceHrPage()),
       GoRoute(path: '/reviewer', builder: (_, _) => const WorkspaceReviewerPage()),
       GoRoute(
+        path: '/consultant/companies/:companyId/payroll/periods/:periodId',
+        builder: (_, state) => ConsultantPayrollReviewPage(
+          companyId: state.pathParameters['companyId']!,
+          periodId: state.pathParameters['periodId']!,
+        ),
+      ),
+      GoRoute(
         path: '/hr/employees',
         builder: (_, _) => HrCompanyPage(
           path: '/hr/employees',
@@ -432,7 +440,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/company-admin/income/receivables',
-        builder: (context, state) => const CompanyAdminIncomeReceivablesPage(),
+        builder: (context, state) => CompanyAdminIncomeReceivablesPage(
+          focusPeriodId: state.uri.queryParameters['period'],
+        ),
       ),
       GoRoute(
         path: '/company-admin/income/reports',
@@ -1425,7 +1435,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/company-admin/expenses/payables',
         builder: (context, state) =>
-        const CompanyAdminPayablesPage(),
+        CompanyAdminPayablesPage(focusPeriodId: state.uri.queryParameters['period']),
       ),
 
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -137,8 +138,8 @@ class _Header extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF1B4332),
-            Color(0xFF2D6A4F),
+            Brand.navy,
+            Brand.navy,
           ],
         ),
         borderRadius: BorderRadius.circular(22),
@@ -155,7 +156,7 @@ class _Header extends StatelessWidget {
             ),
             child: const Icon(
               Icons.support_agent_rounded,
-              color: Color(0xFF1B4332),
+              color: Brand.navy,
               size: 30,
             ),
           ),
@@ -317,7 +318,7 @@ class _KpiCard extends StatelessWidget {
             height: 45,
             decoration: BoxDecoration(
               color:
-              const Color(0xFF1B4332)
+              Brand.navy
                   .withOpacity(.09),
               borderRadius:
               BorderRadius.circular(13),
@@ -325,7 +326,7 @@ class _KpiCard extends StatelessWidget {
             child: Icon(
               icon,
               color:
-              const Color(0xFF1B4332),
+              Brand.navy,
               size: 23,
             ),
           ),
@@ -1011,13 +1012,9 @@ class _CalendarDay extends StatelessWidget {
             const EdgeInsets.all(7),
             decoration: BoxDecoration(
               color: isToday
-                  ? const Color(
-                0xFF1B4332,
-              )
+                  ? Brand.navy
                   : hasEvents
-                  ? const Color(
-                0xFF1B4332,
-              ).withOpacity(.06)
+                  ? Brand.navy.withOpacity(.06)
                   : const Color(
                 0xFFF8FAFC,
               ),
@@ -1027,9 +1024,7 @@ class _CalendarDay extends StatelessWidget {
               ),
               border: Border.all(
                 color: isToday
-                    ? const Color(
-                  0xFF1B4332,
-                )
+                    ? Brand.navy
                     : const Color(
                   0xFFE2E8F0,
                 ),
@@ -2375,9 +2370,7 @@ class _JalaliDatePickerDialogState
                       decoration:
                       BoxDecoration(
                         color: selected
-                            ? const Color(
-                          0xFF1B4332,
-                        )
+                            ? Brand.navy
                             : const Color(
                           0xFFF8FAFC,
                         ),
@@ -2876,9 +2869,7 @@ class _CompanyItem
             decoration:
             BoxDecoration(
               color:
-              const Color(
-                0xFF1B4332,
-              ).withOpacity(.09),
+              Brand.navy.withOpacity(.09),
               borderRadius:
               BorderRadius.circular(
                 11,
@@ -2890,7 +2881,7 @@ class _CompanyItem
                   .business_rounded,
               size: 21,
               color:
-              Color(0xFF1B4332),
+              Brand.navy,
             ),
           ),
           const SizedBox(width: 11),

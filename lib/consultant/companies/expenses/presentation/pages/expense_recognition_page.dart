@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_period_decision.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,8 +11,8 @@ import 'package:tarazyar/consultant/companies/expenses/application/expense_recog
 import 'package:tarazyar/consultant/companies/expenses/application/expense_categories_provider.dart';
 import 'package:tarazyar/consultant/companies/expenses/data/expense_category_model.dart';
 
-const Color _projectColor = Color(0xFF163A2B);
-const Color _projectColorSoft = Color(0xFFEAF2EE);
+const Color _projectColor = Brand.ink;
+const Color _projectColorSoft = Brand.selected;
 
 const List<String> _jalaliMonths = [
   'فروردین',
@@ -89,7 +91,7 @@ class _ExpenseRecognitionPageState
             return const _NotFoundView();
           }
 
-          final isClosed = period['status']?.toString() == 'closed';
+          final isClosed = period['status']?.toString() != 'open';
 
           return recognitionsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -293,6 +295,12 @@ class _ExpenseRecognitionContent extends ConsumerWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.all(isMobile ? 14 : 24),
               children: [
+                if (period['status'] == 'submitted_to_consultant')
+                  ConsultantPeriodDecision(
+                    periodId: periodId,
+                    rpc: 'process_expense_fiscal_period',
+                    onChanged: () => ref.invalidate(expenseFiscalPeriodProvider(periodId)),
+                  ),
                 _Header(
                   period: period,
                   isClosed: isClosed,
@@ -422,7 +430,7 @@ class _Header extends StatelessWidget {
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Text(
-                  isClosed ? 'دوره بسته است' : 'دوره باز است',
+                  consultantPeriodStatusTitle(period['status'] as String?),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

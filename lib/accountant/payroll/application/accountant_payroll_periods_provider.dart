@@ -360,26 +360,10 @@ class AccountantPayrollPeriodsRepository {
   }
 
   static Future<void> submitToCeo(String periodId) async {
-    final period =
-        await _supabase
-            .from('payroll_periods')
-            .select('id, status')
-            .eq('id', periodId)
-            .single();
-
-    final status = period['status']?.toString() ?? '';
-
-    if (status != 'draft') {
-      throw Exception('فقط دوره پیش‌نویس قابل ارسال برای مدیرعامل است.');
-    }
-
-    await _supabase
-        .from('payroll_periods')
-        .update({
-          'status': 'pending_ceo',
-          'updated_at': DateTime.now().toIso8601String(),
-        })
-        .eq('id', periodId);
+    await _supabase.rpc('process_payroll_period', params: {
+      'p_period_id': periodId,
+      'p_action': 'submit_to_ceo',
+    });
   }
 
   static double _toDouble(dynamic value) {

@@ -6,7 +6,9 @@ import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_ad
 
 /// مدیرعامل: نمای سال‌ها و ماه‌های مستقل مطالبات
 class CompanyAdminIncomeReceivablesPage extends StatefulWidget {
-  const CompanyAdminIncomeReceivablesPage({super.key});
+  const CompanyAdminIncomeReceivablesPage({super.key, this.focusPeriodId});
+
+  final String? focusPeriodId;
 
   @override
   State<CompanyAdminIncomeReceivablesPage> createState() =>
@@ -19,6 +21,7 @@ class _CompanyAdminIncomeReceivablesPageState
   bool _loading = true;
   String? _error;
   String? _companyId;
+  String? _focusedPeriod;
   List<Map<String, dynamic>> _periods = [];
 
   static const _months = <int, String>{
@@ -74,6 +77,16 @@ class _CompanyAdminIncomeReceivablesPageState
         _periods = List<Map<String, dynamic>>.from(rows as List);
         _loading = false;
       });
+      final focus = widget.focusPeriodId;
+      if (focus != null && focus != _focusedPeriod) {
+        _focusedPeriod = focus;
+        final period = _periods.where((item) => item['id'] == focus).firstOrNull;
+        if (period != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openPeriod(period);
+          });
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = _friendly(e); _loading = false; });
@@ -602,19 +615,11 @@ class _CompanyAdminReceivablePeriodDetailPageState
     }
     setState(() => _acting = true);
     try {
-      final fromStatus = _periodStatus;
-      await _db.from('income_receivable_fiscal_periods')
-          .update({'status': toStatus, 'updated_at': DateTime.now().toUtc().toIso8601String()})
-          .eq('id', _periodId)
-          .eq('company_id', widget.companyId);
-
-      await _db.from('income_receivable_period_workflow').insert({
-        'period_id': _periodId,
-        'company_id': widget.companyId,
-        'from_status': fromStatus,
-        'to_status': toStatus,
-        'acted_by': user.id,
-        'note': noteController.text.trim().isEmpty ? null : noteController.text.trim(),
+      await _db.rpc('process_income_receivable_fiscal_period', params: {
+        'p_period_id': _periodId,
+        'p_action': toStatus == 'submitted_to_consultant'
+            ? 'approve_and_send_to_consultant' : 'return_to_accountant',
+        'p_note': noteController.text.trim().isEmpty ? null : noteController.text.trim(),
       });
 
       if (mounted) {

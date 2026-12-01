@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,9 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 import 'package:tarazyar/consultant/companies/expenses/application/expense_fiscal_provider.dart';
 
-const Color _projectColor = Color(0xFF163A2B);
-const Color _projectColorLight = Color(0xFF245B45);
-const Color _projectColorSoft = Color(0xFFEAF2EE);
+const Color _projectColor = Brand.ink;
+const Color _projectColorLight = Brand.navy;
+const Color _projectColorSoft = Brand.selected;
 
 const List<String> _jalaliMonths = [
   'فروردین',

@@ -36,8 +36,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
   String? _role;
 
-  StreamSubscription<AuthState>? _authSubscription;
-
   @override
   void initState() {
     super.initState();
@@ -51,92 +49,26 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
   Future<void> _initializeInvitation() async {
     try {
-
-      // ----------------------------------------------------------
-      // 1. Session فعلی
-      // ----------------------------------------------------------
-
-      final currentSession = _supabase.auth.currentSession;
-
-
-      if (currentSession != null) {
-
-        await _loadInvitedUser(currentSession.user);
-
-        return;
-      }
-
-      // ----------------------------------------------------------
-      // 2. منتظر Auth State Change
-      // ----------------------------------------------------------
-
-      _authSubscription =
-          _supabase.auth.onAuthStateChange.listen((authState) {
-
-            final session = authState.session;
-
-            if (session == null) {
-              return;
-            }
-
-
-            _loadInvitedUser(session.user);
-
-            _authSubscription?.cancel();
-            _authSubscription = null;
-          });
-
-      // ----------------------------------------------------------
-      // 3. فرصت کوتاه برای پردازش لینک دعوت
-      // ----------------------------------------------------------
-
-      await Future<void>.delayed(
-        const Duration(milliseconds: 500),
-      );
-
-      if (!mounted) {
-        return;
-      }
-
-      final sessionAfterWait =
-          _supabase.auth.currentSession;
-
-
-      if (sessionAfterWait != null) {
-        await _loadInvitedUser(
-          sessionAfterWait.user,
-        );
-
-        await _authSubscription?.cancel();
-        _authSubscription = null;
-
-        return;
-      }
-
-      // ----------------------------------------------------------
-      // 4. Session پیدا نشد
-      // ----------------------------------------------------------
-
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _errorMessage =
-          'دعوت‌نامه معتبر نیست یا Session آن هنوز ایجاد نشده است.';
-        });
-      }
-    } catch (error) {
-
-      if (!mounted) {
-        return;
-      }
-
+      // SDK لینک را پردازش می‌کند. تا رسیدن نشست فقط یک درخواست پروفایل می‌فرستیم.
+      final current = _supabase.auth.currentSession;
+      final session = current ??
+          (await _supabase.auth.onAuthStateChange
+              .timeout(const Duration(seconds: 6))
+              .firstWhere((state) => state.session != null))
+              .session;
+      if (!mounted || session == null) return;
+      await _loadInvitedUser(session.user);
+    } on TimeoutException {
+      if (!mounted) return;
       setState(() {
         _loading = false;
-        _errorMessage =
-            error.toString().replaceFirst(
-              'Exception: ',
-              '',
-            );
+        _errorMessage = 'لینک دعوت معتبر نیست یا منقضی شده است. از مالک سامانه لینک معتبر بگیرید.';
+      });
+    } on AuthException {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _errorMessage = 'لینک دعوت باز نشد. آن را دوباره از ایمیل باز کنید.';
       });
     }
   }
@@ -151,7 +83,7 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
       final response = await _supabase
           .from('users')
           .select(
-        'role, invitation_pending_at',
+        'role, is_active, invitation_pending_at',
       )
           .eq(
         'id',
@@ -170,10 +102,12 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
           .trim()
           .toLowerCase();
 
+      if (_invitableRoles.contains(role) && response['is_active'] == true) {
+        if (mounted) context.go(AuthService.routeForRole(role));
+        return;
+      }
       if (!_invitableRoles.contains(role) || response['invitation_pending_at'] == null) {
-        throw Exception(
-          'نقش این دعوت‌نامه معتبر نیست.',
-        );
+        throw Exception('دعوت در انتظار پذیرش برای این حساب پیدا نشد.');
       }
 
 
@@ -274,6 +208,7 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
   // ============================================================
 
   Future<void> _activateAccount() async {
+    if (_loading) return;
     FocusScope.of(context).unfocus();
 
     setState(() {
@@ -292,7 +227,7 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
 
 
-    if (session == null || user == null) {
+    if (session == null || user == null || user.id != _user?.id || !_invitableRoles.contains(_role)) {
       setState(() {
         _errorMessage =
         'دعوت‌نامه معتبر نیست یا منقضی شده است.';
@@ -492,18 +427,18 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
       setState(() {
         _errorMessage = error.message;
       });
-    } catch (error) {
-
-      if (!mounted) {
-        return;
-      }
-
+    } on FunctionException catch (error) {
+      if (!mounted) return;
+      final details = error.details;
       setState(() {
-        _errorMessage =
-            error.toString().replaceFirst(
-              'Exception: ',
-              '',
-            );
+        _errorMessage = details is Map && details['error'] is String
+            ? details['error'] as String
+            : 'فعال‌سازی حساب انجام نشد. دوباره تلاش کنید.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = error.toString().replaceFirst('Exception: ', '');
       });
     } finally {
       if (mounted) {
@@ -593,8 +528,6 @@ class _InviteAcceptancePageState extends State<InviteAcceptancePage> {
 
   @override
   void dispose() {
-    _authSubscription?.cancel();
-
     _passwordController.dispose();
 
     _confirmPasswordController.dispose();

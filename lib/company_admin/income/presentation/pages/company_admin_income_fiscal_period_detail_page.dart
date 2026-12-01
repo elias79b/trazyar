@@ -1043,21 +1043,20 @@ class _CompanyAdminIncomeFiscalPeriodDetailPageState
     setState(() => _acting = true);
 
     try {
-      // وضعیت و تاریخچه در یک تابع دیتابیس و به‌صورت اتمیک ثبت می‌شوند.
-      final result = await _supabase.rpc(
-        'transition_income_fiscal_period',
-        params: {
-          'p_period_id': widget.periodId,
-          'p_to_status': toStatus,
-          'p_note': note,
-        },
-      );
-
-      if (result is Map && result['success'] == false) {
-        throw Exception(
-          result['message']?.toString() ?? 'تغییر وضعیت انجام نشد.',
-        );
-      }
+      // تغییر وضعیت و ثبت تاریخچه از همان مسیر آزموده‌شده انجام می‌شود.
+      final action = switch (toStatus) {
+        'submitted_to_company_admin' => 'submit_to_company_admin',
+        'submitted_to_consultant' => 'approve_and_send_to_consultant',
+        'closed' => 'close',
+        'open' when _status == 'closed' => 'reopen',
+        'open' => 'return_to_accountant',
+        _ => throw StateError('وضعیت دوره معتبر نیست.'),
+      };
+      await _supabase.rpc('process_income_fiscal_period', params: {
+        'p_period_id': widget.periodId,
+        'p_action': action,
+        'p_note': note,
+      });
 
       if (!mounted) return;
       _showMessage(successMessage);

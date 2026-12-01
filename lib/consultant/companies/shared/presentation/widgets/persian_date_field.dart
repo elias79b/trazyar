@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
 class PersianDateField extends StatefulWidget {
@@ -240,7 +241,7 @@ class _PersianDatePickerState extends State<_PersianDatePicker> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 17,
-                            color: Color(0xFF1B4332),
+                            color: Brand.navy,
                           ),
                         ),
                       ),
@@ -359,7 +360,7 @@ class _PersianDatePickerState extends State<_PersianDatePicker> {
                     Expanded(
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1B4332),
+                          backgroundColor: Brand.navy,
                         ),
                         onPressed: () {
                           Navigator.of(context).pop(_selected);
@@ -409,7 +410,7 @@ class _PersianDatePickerState extends State<_PersianDatePicker> {
           child: Container(
             margin: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFF1B4332) : Colors.transparent,
+              color: selected ? Brand.navy : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Center(

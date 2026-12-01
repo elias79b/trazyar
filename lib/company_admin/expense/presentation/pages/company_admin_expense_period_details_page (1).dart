@@ -222,20 +222,10 @@ class _CompanyAdminExpensePeriodDetailsPageState
 
     setState(() => _busy = true);
     try {
-      final userId = _db.auth.currentUser!.id;
-      final nextStatus = isSend ? 'submitted_to_consultant' : 'open';
-      await _db.from('expense_fiscal_periods').update({
-        'status': nextStatus,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', widget.periodId).eq('company_id', _companyId!);
-
-      await _db.from('expense_fiscal_period_workflow').insert({
-        'period_id': widget.periodId,
-        'company_id': _companyId,
-        'from_status': status,
-        'to_status': nextStatus,
-        'acted_by': userId,
-        'note': note.isEmpty ? null : note,
+      await _db.rpc('process_expense_fiscal_period', params: {
+        'p_period_id': widget.periodId,
+        'p_action': isSend ? 'approve_and_send_to_consultant' : 'return_to_accountant',
+        'p_note': note.trim().isEmpty ? null : note.trim(),
       });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 class CompanyFinancialIndicator extends StatelessWidget {
   const CompanyFinancialIndicator({super.key});
@@ -85,7 +86,7 @@ class _IndicatorRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
 
             decoration: BoxDecoration(
-              color: const Color(0xFF1B4332).withOpacity(.12),
+              color: Brand.navy.withOpacity(.12),
 
               borderRadius: BorderRadius.circular(20),
             ),
@@ -96,7 +97,7 @@ class _IndicatorRow extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 10,
 
-                color: Color(0xFF1B4332),
+                color: Brand.navy,
 
                 fontWeight: FontWeight.bold,
               ),

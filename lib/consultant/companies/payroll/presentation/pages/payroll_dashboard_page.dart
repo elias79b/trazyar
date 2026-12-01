@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -456,7 +457,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE5E9E8)),
+          border: Border.all(color: Brand.line),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -661,7 +662,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
               value: _employeeCount.toString(),
               unit: 'نفر',
               icon: Icons.groups_rounded,
-              iconColor: const Color(0xFF116149),
+              iconColor: Brand.navy,
             ),
             _KpiCard(
               title: 'جمع حقوق و مزایای ناخالص',
@@ -788,7 +789,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
                           decoration: BoxDecoration(
                             color:
                                 step.done
-                                    ? const Color(0xFF116149)
+                                    ? Brand.navy
                                     : step.active
                                     ? const Color(0xFFEAF4F0)
                                     : const Color(0xFFF0F2F3),
@@ -803,7 +804,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
                                 step.done
                                     ? Colors.white
                                     : step.active
-                                    ? const Color(0xFF116149)
+                                    ? Brand.navy
                                     : Colors.grey,
                           ),
                         ),
@@ -838,7 +839,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
                         height: 2,
                         color:
                             step.done
-                                ? const Color(0xFF116149)
+                                ? Brand.navy
                                 : const Color(0xFFE2E5E5),
                       ),
                     ),
@@ -1023,7 +1024,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
                 title: 'حقوق و تعداد کارمندان',
                 subtitle: 'روند دوره‌های ثبت‌شده',
                 legend: const [
-                  _ChartLegend(label: 'حقوق', color: Color(0xFF116149)),
+                  _ChartLegend(label: 'حقوق', color: Brand.navy),
                   _ChartLegend(label: 'تعداد پرسنل', color: Color(0xFFE17B31)),
                 ],
                 child: _SalaryChart(points: salary),
@@ -1150,7 +1151,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE5E9E8)),
+                          border: Border.all(color: Brand.line),
                         ),
                         child: Row(
                           children: [
@@ -1163,7 +1164,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
                               ),
                               child: Icon(
                                 item.icon,
-                                color: const Color(0xFF116149),
+                                color: Brand.navy,
                                 size: 21,
                               ),
                             ),
@@ -1193,7 +1194,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
                             ),
                             const Icon(
                               Icons.arrow_back_rounded,
-                              color: Color(0xFF116149),
+                              color: Brand.navy,
                               size: 18,
                             ),
                           ],
@@ -1528,7 +1529,7 @@ class _DashboardPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E9E8)),
+        border: Border.all(color: Brand.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1578,7 +1579,7 @@ class _KpiCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE5E9E8)),
+        border: Border.all(color: Brand.line),
       ),
       child: Row(
         children: [
@@ -1666,7 +1667,7 @@ class _ChartCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E9E8)),
+        border: Border.all(color: Brand.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2039,7 +2040,7 @@ class _SalaryPainter extends _ChartPainter {
       }
     }
 
-    final barPaint = Paint()..color = const Color(0xFF116149);
+    final barPaint = Paint()..color = Brand.navy;
 
     final linePaint =
         Paint()
@@ -2591,7 +2592,7 @@ class _HorizontalPainter extends _ChartPainter {
 
     final rowHeight = (size.height - top - bottom) / points.length.toDouble();
 
-    final paint = Paint()..color = const Color(0xFF116149);
+    final paint = Paint()..color = Brand.navy;
 
     for (int i = 0; i < points.length; i++) {
       final item = points[i];
@@ -2630,7 +2631,7 @@ class _HorizontalPainter extends _ChartPainter {
         valueText,
         fontSize: 7,
         weight: FontWeight.w800,
-        color: const Color(0xFF116149),
+        color: Brand.navy,
       );
 
       valuePainter.layout();

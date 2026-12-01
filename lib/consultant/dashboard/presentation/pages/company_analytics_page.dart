@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 import '../widgets/company_scaffold.dart';
 
@@ -64,7 +65,7 @@ class _Header extends StatelessWidget {
 
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1B4332), Color(0xFF40916C)],
+          colors: [Brand.navy, Color(0xFF40916C)],
         ),
 
         borderRadius: BorderRadius.circular(24),

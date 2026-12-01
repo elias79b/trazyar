@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 
@@ -235,7 +236,7 @@ class _Header extends StatelessWidget {
 
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1B4332), Color(0xFF2D6A4F)],
+          colors: [Brand.navy, Brand.navy],
         ),
 
         borderRadius: BorderRadius.circular(18),
@@ -256,7 +257,7 @@ class _Header extends StatelessWidget {
             child: const Icon(
               Icons.people_alt_rounded,
 
-              color: Color(0xFF1B4332),
+              color: Brand.navy,
 
               size: 25,
             ),
@@ -300,7 +301,7 @@ class _Header extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
 
-              foregroundColor: const Color(0xFF1B4332),
+              foregroundColor: Brand.navy,
             ),
 
             icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -445,7 +446,7 @@ class _EmployeesTable extends StatelessWidget {
 
                                 size: 18,
 
-                                color: Color(0xFF2D6A4F),
+                                color: Brand.navy,
                               ),
                             ),
 

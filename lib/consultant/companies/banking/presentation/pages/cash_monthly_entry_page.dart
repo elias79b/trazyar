@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -339,7 +340,7 @@ class _CashMonthlyEntryPageState extends State<CashMonthlyEntryPage> {
     }
 
     return Container(
-      color: const Color(0xfff5f7f6),
+      color: Brand.canvas,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 1000;
@@ -943,7 +944,7 @@ class _CashMonthlyEntryPageState extends State<CashMonthlyEntryPage> {
         color: background ?? Colors.white,
         border: Border(
           bottom: BorderSide(
-            color: const Color(0xffe7ece9),
+            color: Brand.line,
           ),
         ),
       ),
@@ -1153,7 +1154,7 @@ class _CashMonthlyEntryPageState extends State<CashMonthlyEntryPage> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xfffafcfb),
+        color: Brand.canvas,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: const Color(0xffe1e9e5),
@@ -1381,7 +1382,7 @@ class _CashMonthlyEntryPageState extends State<CashMonthlyEntryPage> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 28),
       decoration: BoxDecoration(
-        color: const Color(0xfffafcfb),
+        color: Brand.canvas,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(

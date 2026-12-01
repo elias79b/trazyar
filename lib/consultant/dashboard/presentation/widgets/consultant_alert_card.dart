@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 
 class ConsultantAlertCard extends StatelessWidget {
@@ -84,7 +85,7 @@ class ConsultantAlertCard extends StatelessWidget {
               FontWeight.w900,
 
               color:
-              Color(0xFF17211D),
+              Brand.ink,
 
             ),
 

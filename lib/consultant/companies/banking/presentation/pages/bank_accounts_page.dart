@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -338,9 +339,7 @@ class _BankAccountsPageState
                         decoration:
                         BoxDecoration(
                           color:
-                          const Color(
-                            0xFFF5F7F6,
-                          ),
+                          Brand.canvas,
                           borderRadius:
                           BorderRadius
                               .circular(
@@ -418,9 +417,7 @@ class _BankAccountsPageState
                 ElevatedButton
                     .styleFrom(
                   backgroundColor:
-                  const Color(
-                    0xFF163A2B,
-                  ),
+                  Brand.ink,
                   foregroundColor:
                   Colors.white,
                   padding:
@@ -760,8 +757,8 @@ class _BankAccountsPageState
           end:
           Alignment.bottomLeft,
           colors: [
-            Color(0xFF163A2B),
-            Color(0xFF245842),
+            Brand.ink,
+            Brand.slate,
           ],
         ),
         borderRadius:
@@ -849,9 +846,7 @@ class _BankAccountsPageState
                     backgroundColor:
                     Colors.white,
                     foregroundColor:
-                    const Color(
-                      0xFF163A2B,
-                    ),
+                    Brand.ink,
                     padding:
                     const EdgeInsets
                         .symmetric(
@@ -933,9 +928,7 @@ class _BankAccountsPageState
                   backgroundColor:
                   Colors.white,
                   foregroundColor:
-                  const Color(
-                    0xFF163A2B,
-                  ),
+                  Brand.ink,
                   padding:
                   const EdgeInsets
                       .symmetric(
@@ -1093,9 +1086,7 @@ class _BankAccountsPageState
             decoration:
             BoxDecoration(
               color:
-              const Color(
-                0xFFEAF3EE,
-              ),
+              Brand.selected,
               borderRadius:
               BorderRadius.circular(
                 13,
@@ -1104,9 +1095,7 @@ class _BankAccountsPageState
             child: Icon(
               data.icon,
               color:
-              const Color(
-                0xFF163A2B,
-              ),
+              Brand.ink,
             ),
           ),
           const SizedBox(
@@ -1144,9 +1133,7 @@ class _BankAccountsPageState
                   style:
                   const TextStyle(
                     color:
-                    Color(
-                      0xFF17221D,
-                    ),
+                    Brand.ink,
                     fontSize: 14,
                     fontWeight:
                     FontWeight
@@ -1199,7 +1186,7 @@ class _BankAccountsPageState
           const Divider(
             height: 1,
             color:
-            Color(0xFFE8EDE9),
+            Brand.line,
           ),
           ..._accounts
               .asMap()
@@ -1306,9 +1293,7 @@ class _BankAccountsPageState
       BoxDecoration(
         color: index.isEven
             ? Colors.white
-            : const Color(
-          0xFFFAFBFA,
-        ),
+            : Brand.canvas,
       ),
       child: Row(
         children: [
@@ -1333,9 +1318,7 @@ class _BankAccountsPageState
               style:
               const TextStyle(
                 color:
-                Color(
-                  0xFF26332C,
-                ),
+                Brand.ink,
                 fontSize: 12,
                 fontWeight:
                 FontWeight.w800,
@@ -1397,9 +1380,7 @@ class _BankAccountsPageState
                     ? const Color(
                   0xFF9A6A00,
                 )
-                    : const Color(
-                  0xFF397254,
-                ),
+                    : Brand.slate,
                 fontSize: 11,
                 fontWeight:
                 FontWeight.w700,
@@ -1478,9 +1459,7 @@ class _BankAccountsPageState
                 decoration:
                 BoxDecoration(
                   color:
-                  const Color(
-                    0xFFEAF3EE,
-                  ),
+                  Brand.selected,
                   borderRadius:
                   BorderRadius
                       .circular(
@@ -1492,9 +1471,7 @@ class _BankAccountsPageState
                   Icons
                       .account_balance_rounded,
                   color:
-                  Color(
-                    0xFF163A2B,
-                  ),
+                  Brand.ink,
                 ),
               ),
               const SizedBox(
@@ -1572,7 +1549,7 @@ class _BankAccountsPageState
           const Divider(
             height: 1,
             color:
-            Color(0xFFE8EDE9),
+            Brand.line,
           ),
           const SizedBox(
             height: 14,
@@ -1623,9 +1600,7 @@ class _BankAccountsPageState
                       ? const Color(
                     0xFF9A6A00,
                   )
-                      : const Color(
-                    0xFF397254,
-                  ),
+                      : Brand.slate,
                 ),
               ),
             ],
@@ -1639,9 +1614,7 @@ class _BankAccountsPageState
       String title,
       String value, {
         Color color =
-        const Color(
-          0xFF26332C,
-        ),
+        Brand.ink,
       }) {
     return Column(
       crossAxisAlignment:
@@ -1702,9 +1675,7 @@ class _BankAccountsPageState
             ? const Color(
           0xFF9D3939,
         )
-            : const Color(
-          0xFF53615A,
-        ),
+            : Brand.slate,
       ),
     );
   }
@@ -1777,9 +1748,7 @@ class _BankAccountsPageState
             ElevatedButton
                 .styleFrom(
               backgroundColor:
-              const Color(
-                0xFF163A2B,
-              ),
+              Brand.ink,
               foregroundColor:
               Colors.white,
               padding:
@@ -1821,9 +1790,7 @@ class _BankAccountsPageState
               ? const Color(
             0xFF9D3939,
           )
-              : const Color(
-            0xFF397254,
-          ),
+              : Brand.slate,
         ),
       );
   }
@@ -1852,7 +1819,7 @@ class _SummaryData {
 const _headerStyle =
 TextStyle(
   color:
-  Color(0xFF69756F),
+  Brand.slate,
   fontSize: 10,
   fontWeight:
   FontWeight.w800,
@@ -1867,9 +1834,7 @@ BoxDecoration _cardDecoration() {
     ),
     border: Border.all(
       color:
-      const Color(
-        0xFFE7ECE9,
-      ),
+      Brand.line,
     ),
     boxShadow: const [
       BoxShadow(
@@ -1900,9 +1865,7 @@ InputDecoration _inputDecoration(
     ),
     filled: true,
     fillColor:
-    const Color(
-      0xFFF8FAF9,
-    ),
+    Brand.canvas,
     border:
     OutlineInputBorder(
       borderRadius:
@@ -1913,7 +1876,7 @@ InputDecoration _inputDecoration(
       borderSide:
       const BorderSide(
         color:
-        Color(0xFFE0E6E2),
+        Brand.line,
       ),
     ),
     enabledBorder:
@@ -1926,7 +1889,7 @@ InputDecoration _inputDecoration(
       borderSide:
       const BorderSide(
         color:
-        Color(0xFFE0E6E2),
+        Brand.line,
       ),
     ),
     focusedBorder:
@@ -1939,7 +1902,7 @@ InputDecoration _inputDecoration(
       borderSide:
       const BorderSide(
         color:
-        Color(0xFF397254),
+        Brand.slate,
         width: 1.5,
       ),
     ),

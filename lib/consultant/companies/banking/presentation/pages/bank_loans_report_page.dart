@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/services.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -362,7 +363,7 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
         final mobile = constraints.maxWidth < 650;
 
         return Container(
-          color: const Color(0xfff5f7f6),
+          color: Brand.canvas,
           child: SingleChildScrollView(
             padding: EdgeInsets.all(mobile ? 14 : 26),
             child: Column(
@@ -401,7 +402,7 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
         gradient: const LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [Color(0xff163a2b), Color(0xff245842)],
+          colors: [Brand.ink, Brand.slate],
         ),
         borderRadius: BorderRadius.circular(21),
       ),
@@ -501,7 +502,7 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
       onPressed: _saving ? null : () => _openLoanDialog(),
       style: FilledButton.styleFrom(
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xff163a2b),
+        foregroundColor: Brand.ink,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       ),
       icon: const Icon(Icons.add_rounded),
@@ -519,7 +520,7 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
         onPressed: _saving ? null : () => _openLoanDialog(),
         style: FilledButton.styleFrom(
           backgroundColor: Colors.white,
-          foregroundColor: const Color(0xff163a2b),
+          foregroundColor: Brand.ink,
           padding: const EdgeInsets.symmetric(vertical: 13),
         ),
         icon: const Icon(Icons.add_rounded),
@@ -617,10 +618,10 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
             width: 45,
             height: 45,
             decoration: BoxDecoration(
-              color: const Color(0xffeaf3ee),
+              color: Brand.selected,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(item.icon, color: const Color(0xff163a2b)),
+            child: Icon(item.icon, color: Brand.ink),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -809,12 +810,12 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: const Color(0xffeaf3ee),
+                  color: Brand.selected,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
                   Icons.account_balance_rounded,
-                  color: Color(0xff163a2b),
+                  color: Brand.ink,
                 ),
               ),
               const SizedBox(width: 12),
@@ -856,7 +857,7 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
             ],
           ),
           const SizedBox(height: 15),
-          const Divider(height: 1, color: Color(0xffe8ede9)),
+          const Divider(height: 1, color: Brand.line),
           const SizedBox(height: 14),
           _loanValueRow('اصل تسهیلات', '${_money(principal)} ریال'),
           _loanValueRow('مانده بدهی', '${_money(remaining)} ریال', bold: true),
@@ -878,7 +879,7 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 8,
-              backgroundColor: const Color(0xffe8ede9),
+              backgroundColor: Brand.line,
               valueColor: AlwaysStoppedAnimation<Color>(
                 const Color(0xff176044),
               ),
@@ -2002,7 +2003,7 @@ BoxDecoration _cardDecoration() {
 }
 
 const _headerStyle = TextStyle(
-  color: Color(0xff69756f),
+  color: Brand.slate,
   fontSize: 10,
   fontWeight: FontWeight.w800,
 );

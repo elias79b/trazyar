@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:tarazyar/consultant/companies/payroll/presentation/widgets/payroll_cost_center_record_form_dialog.dart';
@@ -1058,10 +1059,10 @@ class _SummaryCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFF1B4332).withOpacity(.08),
+              color: Brand.navy.withOpacity(.08),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, color: const Color(0xFF1B4332)),
+            child: Icon(icon, color: Brand.navy),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -1120,7 +1121,7 @@ class _MiniSummaryCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF1B4332)),
+          Icon(icon, color: Brand.navy),
           const SizedBox(width: 10),
           Text(
             title,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 
 class CompanyFinancialChart extends StatelessWidget {
@@ -128,9 +129,7 @@ class CompanyFinancialChart extends StatelessWidget {
                     BoxDecoration(
 
                       color:
-                      const Color(
-                        0xFF2D6A4F,
-                      ),
+                      Brand.navy,
 
 
                       borderRadius:

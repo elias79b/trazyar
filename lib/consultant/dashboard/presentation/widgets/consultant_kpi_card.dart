@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 class ConsultantKpiCard extends StatelessWidget {
   const ConsultantKpiCard({
@@ -34,7 +35,7 @@ class ConsultantKpiCard extends StatelessWidget {
             width: 54,
             height: 54,
             decoration: BoxDecoration(
-              color: const Color(0xFF1B4332)
+              color: Brand.navy
                   .withOpacity(.10),
               borderRadius:
               BorderRadius.circular(16),
@@ -42,7 +43,7 @@ class ConsultantKpiCard extends StatelessWidget {
 
             child: Icon(
               icon,
-              color: const Color(0xFF1B4332),
+              color: Brand.navy,
               size: 28,
             ),
           ),
@@ -63,7 +64,7 @@ class ConsultantKpiCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF17211D),
+                    color: Brand.ink,
                   ),
                 ),
 

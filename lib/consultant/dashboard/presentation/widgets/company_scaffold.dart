@@ -1,4 +1,5 @@
 import 'package:tarazyar/shared/presentation/widgets/workspace_navigation.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/workspace_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,195 +35,52 @@ class CompanyScaffold extends ConsumerWidget {
   }
 }
 
-class _CompanyAlertBell extends ConsumerStatefulWidget {
+class _CompanyAlertBell extends ConsumerWidget {
   const _CompanyAlertBell({required this.companyId});
 
   final String companyId;
 
   @override
-  ConsumerState<_CompanyAlertBell> createState() => _CompanyAlertBellState();
-}
-
-class _CompanyAlertBellState extends ConsumerState<_CompanyAlertBell> {
-  OverlayEntry? _overlayEntry;
-
-  bool get _isOpen => _overlayEntry != null;
-
-  @override
-  void dispose() {
-    _removeOverlay(updateState: false);
-    super.dispose();
-  }
-
-  void _toggle() {
-    if (!mounted) {
-      return;
-    }
-
-    if (_isOpen) {
-      _removeOverlay();
-    } else {
-      _showOverlay();
-    }
-  }
-
-  void _showOverlay() {
-    if (!mounted) {
-      return;
-    }
-
-    final overlay = Overlay.of(context);
-
-    final renderObject = context.findRenderObject();
-
-    if (renderObject is! RenderBox) {
-      return;
-    }
-
-    final renderBox = renderObject;
-
-    if (!renderBox.hasSize) {
-      return;
-    }
-
-    final overlayRenderObject = overlay.context.findRenderObject();
-
-    if (overlayRenderObject is! RenderBox) {
-      return;
-    }
-
-    final position = renderBox.localToGlobal(
-      Offset.zero,
-      ancestor: overlayRenderObject,
-    );
-
-    final size = renderBox.size;
-
-    _overlayEntry = OverlayEntry(
-      builder: (overlayContext) {
-        final screenWidth = MediaQuery.sizeOf(overlayContext).width;
-
-        const popupWidth = 380.0;
-
-        final desiredRight = screenWidth - (position.dx + size.width);
-
-        final right = desiredRight.clamp(10.0, screenWidth - popupWidth - 10.0);
-
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _removeOverlay,
-                child: const SizedBox.expand(),
-              ),
-            ),
-            Positioned(
-              top: position.dy + size.height + 8,
-              right: right,
-              child: _AlertPopup(
-                companyId: widget.companyId,
-                onClose: _removeOverlay,
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    final entry = _overlayEntry;
-
-    if (entry == null) {
-      return;
-    }
-
-    overlay.insert(entry);
-
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  void _removeOverlay({bool updateState = true}) {
-    final entry = _overlayEntry;
-
-    _overlayEntry = null;
-
-    if (entry != null) {
-      try {
-        entry.remove();
-      } catch (_) {}
-    }
-
-    if (updateState && mounted) {
-      setState(() {});
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final alertsAsync = ref.watch(companyAlertsProvider(widget.companyId));
-
-    final alertCount = alertsAsync.maybeWhen(
-      data: (alerts) => alerts.length,
-      orElse: () => 0,
-    );
-
-    return Tooltip(
-      message: 'هشدارهای شرکت',
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          IconButton(
-            onPressed: _toggle,
-            tooltip: 'هشدارهای شرکت',
-            icon: Icon(
-              _isOpen
-                  ? Icons.notifications_rounded
-                  : Icons.notifications_none_rounded,
-              color: const Color(0xFF1B4332),
-              size: 24,
-            ),
-          ),
-          if (alertCount > 0)
-            Positioned(
-              right: 3,
-              top: 3,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade700,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-                child: Center(
-                  child: Text(
-                    alertCount > 99 ? '99+' : alertCount.toString(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w900,
-                    ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count =
+        ref.watch(companyAlertsProvider(companyId)).valueOrNull?.length ?? 0;
+    return IconButton(
+      tooltip: count > 0 ? '$count هشدار شرکت' : 'هشدارهای شرکت',
+      onPressed:
+          () => showDialog<void>(
+            context: context,
+            builder:
+                (dialogContext) => Dialog(
+                  insetPadding: const EdgeInsets.all(16),
+                  child: _AlertPopup(
+                    companyId: companyId,
+                    onClose: () => Navigator.pop(dialogContext),
+                    onNavigate: (path) {
+                      Navigator.pop(dialogContext);
+                      if (context.mounted) context.go(path);
+                    },
                   ),
                 ),
-              ),
-            ),
-        ],
+          ),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '۹۹+' : '$count'),
+        child: const Icon(Icons.warning_amber_outlined, color: Brand.navy),
       ),
     );
   }
 }
 
-// ============================================================
-// ALERT POPUP
-// ============================================================
-
 class _AlertPopup extends ConsumerWidget {
-  const _AlertPopup({required this.companyId, required this.onClose});
+  const _AlertPopup({
+    required this.companyId,
+    required this.onClose,
+    required this.onNavigate,
+  });
 
   final String companyId;
   final VoidCallback onClose;
+  final ValueChanged<String> onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -303,7 +161,7 @@ class _AlertPopup extends ConsumerWidget {
                           children: [
                             Icon(
                               Icons.verified_rounded,
-                              color: Color(0xFF2D6A4F),
+                              color: Brand.navy,
                               size: 42,
                             ),
                             SizedBox(height: 10),
@@ -335,10 +193,7 @@ class _AlertPopup extends ConsumerWidget {
                         for (var i = 0; i < alerts.length; i++) ...[
                           _AlertItem(
                             alert: alerts[i],
-                            onTap: () {
-                              onClose();
-                              context.go(alerts[i].route);
-                            },
+                            onTap: () => onNavigate(alerts[i].route),
                           ),
                           if (i != alerts.length - 1) const SizedBox(height: 8),
                         ],
@@ -354,10 +209,10 @@ class _AlertPopup extends ConsumerWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    onClose();
-                    context.go('/consultant/companies/$companyId/banking');
-                  },
+                  onPressed:
+                      () => onNavigate(
+                        '/consultant/companies/$companyId/banking',
+                      ),
                   icon: const Icon(Icons.account_balance_rounded, size: 18),
                   label: const Text('مشاهده داشبورد بانک و نقد'),
                 ),

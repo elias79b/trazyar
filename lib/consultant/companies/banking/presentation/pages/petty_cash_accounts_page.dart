@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -225,7 +226,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F7F6),
+                          color: Brand.canvas,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Row(
@@ -271,7 +272,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
                   Navigator.pop(dialogContext, true);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF163A2B),
+                  backgroundColor: Brand.ink,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
@@ -492,7 +493,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
         gradient: const LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [Color(0xFF163A2B), Color(0xFF245842)],
+          colors: [Brand.ink, Brand.slate],
         ),
         borderRadius: BorderRadius.circular(21),
       ),
@@ -590,7 +591,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
       label: const Text('افزودن تنخواه'),
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF163A2B),
+        foregroundColor: Brand.ink,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -667,10 +668,10 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
             width: 45,
             height: 45,
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF3EE),
+              color: Brand.selected,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(data.icon, color: const Color(0xFF163A2B)),
+            child: Icon(data.icon, color: Brand.ink),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -691,7 +692,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF17221D),
+                    color: Brand.ink,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
@@ -728,7 +729,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
       child: Column(
         children: [
           _tableHeader(),
-          const Divider(height: 1, color: Color(0xFFE8EDE9)),
+          const Divider(height: 1, color: Brand.line),
           ..._accounts.asMap().entries.map(
             (entry) => _tableRow(entry.value, entry.key),
           ),
@@ -767,7 +768,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       decoration: BoxDecoration(
-        color: index.isEven ? Colors.white : const Color(0xFFFAFBFA),
+        color: index.isEven ? Colors.white : Brand.canvas,
       ),
       child: Row(
         children: [
@@ -783,7 +784,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
             child: Text(
               account.name,
               style: const TextStyle(
-                color: Color(0xFF26332C),
+                color: Brand.ink,
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
               ),
@@ -814,7 +815,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
                 color:
                     hasDiscrepancy
                         ? const Color(0xFF9A6A00)
-                        : const Color(0xFF397254),
+                        : Brand.slate,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
@@ -865,12 +866,12 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
                 width: 45,
                 height: 45,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF3EE),
+                  color: Brand.selected,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
                   Icons.payments_rounded,
-                  color: Color(0xFF163A2B),
+                  color: Brand.ink,
                 ),
               ),
               const SizedBox(width: 12),
@@ -911,7 +912,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
             ],
           ),
           const SizedBox(height: 16),
-          const Divider(height: 1, color: Color(0xFFE8EDE9)),
+          const Divider(height: 1, color: Brand.line),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -931,7 +932,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
                   color:
                       hasDiscrepancy
                           ? const Color(0xFF9A6A00)
-                          : const Color(0xFF397254),
+                          : Brand.slate,
                 ),
               ),
             ],
@@ -944,7 +945,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
   Widget _mobileValue(
     String title,
     String value, {
-    Color color = const Color(0xFF26332C),
+    Color color = Brand.ink,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1003,7 +1004,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
       icon: Icon(
         icon,
         size: 19,
-        color: danger ? const Color(0xFF9D3939) : const Color(0xFF53615A),
+        color: danger ? const Color(0xFF9D3939) : Brand.slate,
       ),
     );
   }
@@ -1040,7 +1041,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
             icon: const Icon(Icons.add_rounded),
             label: const Text('ثبت تنخواه'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF163A2B),
+              backgroundColor: Brand.ink,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
             ),
@@ -1063,7 +1064,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
         SnackBar(
           content: Text(message, textDirection: TextDirection.rtl),
           backgroundColor:
-              error ? const Color(0xFF9D3939) : const Color(0xFF397254),
+              error ? const Color(0xFF9D3939) : Brand.slate,
         ),
       );
   }
@@ -1090,7 +1091,7 @@ class _SummaryData {
 // ============================================================
 
 const _headerStyle = TextStyle(
-  color: Color(0xFF69756F),
+  color: Brand.slate,
   fontSize: 10,
   fontWeight: FontWeight.w800,
 );
@@ -1099,7 +1100,7 @@ BoxDecoration _cardDecoration() {
   return BoxDecoration(
     color: Colors.white,
     borderRadius: BorderRadius.circular(18),
-    border: Border.all(color: const Color(0xFFE7ECE9)),
+    border: Border.all(color: Brand.line),
     boxShadow: const [
       BoxShadow(color: Color(0x09000000), blurRadius: 18, offset: Offset(0, 7)),
     ],
@@ -1111,18 +1112,18 @@ InputDecoration _inputDecoration(String label, IconData icon) {
     labelText: label,
     prefixIcon: Icon(icon, size: 20),
     filled: true,
-    fillColor: const Color(0xFFF8FAF9),
+    fillColor: Brand.canvas,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFE0E6E2)),
+      borderSide: const BorderSide(color: Brand.line),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFE0E6E2)),
+      borderSide: const BorderSide(color: Brand.line),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFF397254), width: 1.5),
+      borderSide: const BorderSide(color: Brand.slate, width: 1.5),
     ),
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 class CompanyDocumentCard extends StatelessWidget {
   const CompanyDocumentCard({
@@ -44,7 +45,7 @@ class CompanyDocumentCard extends StatelessWidget {
             height: 50,
 
             decoration: BoxDecoration(
-              color: const Color(0xFF1B4332).withOpacity(.10),
+              color: Brand.navy.withOpacity(.10),
 
               borderRadius: BorderRadius.circular(15),
             ),
@@ -52,7 +53,7 @@ class CompanyDocumentCard extends StatelessWidget {
             child: const Icon(
               Icons.folder_open_rounded,
 
-              color: Color(0xFF1B4332),
+              color: Brand.navy,
             ),
           ),
 
@@ -112,7 +113,7 @@ class CompanyDocumentCard extends StatelessWidget {
 
   Color _statusColor() {
     if (status == 'تایید شده') {
-      return const Color(0xFF2D6A4F);
+      return Brand.navy;
     }
 
     if (status == 'در انتظار') {

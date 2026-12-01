@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_period_decision.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -153,7 +154,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
       return;
     }
 
-    if (period['status']?.toString() == 'closed') {
+    if (period['status']?.toString() != 'open') {
       _showMessage(
         'این دوره بسته شده و امکان ویرایش درآمد وجود ندارد.',
         isError: true,
@@ -438,7 +439,9 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
     required List<Map<String, dynamic>> categories,
     required List<Map<String, dynamic>> recognitions,
   }) {
-    final isClosed = period['status']?.toString() == 'closed';
+    final status = period['status']?.toString();
+    final isClosed = status == 'closed';
+    final canEdit = status == 'open' && !_saving;
 
     final operational = _totalByType(categories, 'operational');
 
@@ -482,7 +485,13 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
           32,
         ),
         children: [
-          _buildHeader(context, period: period, isClosed: isClosed),
+          _buildHeader(context, period: period),
+          if (status == 'submitted_to_consultant')
+            ConsultantPeriodDecision(
+              periodId: widget.periodId,
+              rpc: 'process_income_fiscal_period',
+              onChanged: () => ref.invalidate(incomeFiscalPeriodProvider(widget.periodId)),
+            ),
           const SizedBox(height: 18),
           _buildSummary(
             total: _total,
@@ -498,7 +507,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
             subtitle: 'مبالغ درآمد ماهانه را به تفکیک دسته‌بندی ثبت کنید.',
             icon: Icons.trending_up_rounded,
             categories: operationalCategories,
-            enabled: !isClosed && !_saving,
+            enabled: canEdit,
           ),
           const SizedBox(height: 20),
           _buildSection(
@@ -507,14 +516,14 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
             subtitle: 'درآمدهای بانکی، فروش دارایی و سایر درآمدهای غیرعملیاتی.',
             icon: Icons.account_balance_wallet_rounded,
             categories: nonOperationalCategories,
-            enabled: !isClosed && !_saving,
+            enabled: canEdit,
           ),
           const SizedBox(height: 24),
           _buildBottomActions(
             context,
             categories: categories,
             recognitions: recognitions,
-            isClosed: isClosed,
+            isClosed: status != 'open',
           ),
         ],
       ),
@@ -524,7 +533,6 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
   Widget _buildHeader(
     BuildContext context, {
     required Map<String, dynamic> period,
-    required bool isClosed,
   }) {
     final periodTitle = period['title']?.toString() ?? 'دوره درآمد';
 
@@ -586,7 +594,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
             ),
           ),
           const SizedBox(width: 12),
-          _StatusChip(closed: isClosed),
+          _StatusChip(status: period['status'] as String?),
         ],
       ),
     );
@@ -1092,12 +1100,13 @@ class _SummaryItem extends StatelessWidget {
 }
 
 class _StatusChip extends StatelessWidget {
-  final bool closed;
+  final String? status;
 
-  const _StatusChip({required this.closed});
+  const _StatusChip({required this.status});
 
   @override
   Widget build(BuildContext context) {
+    final closed = status == 'closed';
     final color =
         closed
             ? Theme.of(context).colorScheme.error
@@ -1119,7 +1128,7 @@ class _StatusChip extends StatelessWidget {
           ),
           const SizedBox(width: 5),
           Text(
-            closed ? 'بسته' : 'باز',
+            consultantPeriodStatusTitle(status),
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: color,
               fontWeight: FontWeight.w800,

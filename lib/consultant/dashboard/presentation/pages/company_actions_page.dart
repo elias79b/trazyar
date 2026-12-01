@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 import '../widgets/company_scaffold.dart';
 
@@ -175,7 +176,7 @@ class _Badge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
 
       decoration: BoxDecoration(
-        color: const Color(0xFF1B4332).withOpacity(.12),
+        color: Brand.navy.withOpacity(.12),
 
         borderRadius: BorderRadius.circular(20),
       ),
@@ -186,7 +187,7 @@ class _Badge extends StatelessWidget {
         style: const TextStyle(
           fontSize: 11,
 
-          color: Color(0xFF1B4332),
+          color: Brand.navy,
 
           fontWeight: FontWeight.bold,
         ),

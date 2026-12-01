@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
@@ -31,7 +33,7 @@ class CompanyOverviewPage extends ConsumerWidget {
           );
         },
         data: (data) {
-          return _CompanyOverviewBody(data: data);
+          return _CompanyOverviewBody(data: data, companyId: companyId);
         },
       ),
     );
@@ -58,7 +60,7 @@ class CompanyOverviewRepository {
     final results = await Future.wait([
       _loadCompany(companyId),
       _safeRows(
-        () => _supabase.from('employees').select().eq('company_id', companyId),
+        () => _supabase.from('employees').select('status').eq('company_id', companyId),
       ),
       _safeRows(
         () => _supabase
@@ -72,18 +74,10 @@ class CompanyOverviewRepository {
       _safeRows(
         () => _supabase
             .from('payroll_records')
-            .select()
+            .select('gross_salary,net_salary,payroll_periods(period_year,period_month)')
             .eq('company_id', companyId),
       ),
-      _safeRows(
-        () => _supabase
-            .from('bank_accounts')
-            .select()
-            .eq('company_id', companyId),
-      ),
-      _safeRows(
-        () => _supabase.from('cash_boxes').select().eq('company_id', companyId),
-      ),
+      _loadLiquidity(companyId),
     ]);
 
     final company = results[0] as Map<String, dynamic>;
@@ -96,15 +90,11 @@ class CompanyOverviewRepository {
 
     final payrolls = results[4] as List<Map<String, dynamic>>;
 
-    final banks = results[5] as List<Map<String, dynamic>>;
-
-    final cashBoxes = results[6] as List<Map<String, dynamic>>;
-
-    final now = DateTime.now();
-
-    final currentMonthStart = DateTime(now.year, now.month, 1);
-
-    final nextMonthStart = DateTime(now.year, now.month + 1, 1);
+    final liquidity = results[5] as ({double bank, double cash});
+    final now = Jalali.now();
+    final currentMonthStart = _monthStart(now, 0).toDateTime();
+    final nextMonthStart = _monthStart(now, 1).toDateTime();
+    final activeEmployees = employees.where((row) => row['status'] == 'active').length;
 
     /* -----------------------------
        درآمد ماه جاری
@@ -152,18 +142,10 @@ class CompanyOverviewRepository {
 
     final currentMonthPayroll =
         payrolls.where((row) {
-          final date = _readDate(row, const ['created_at', 'date']);
-
-          if (date != null) {
-            return !date.isBefore(currentMonthStart) &&
-                date.isBefore(nextMonthStart);
-          }
-
-          final year = _readInt(row, const ['period_year']);
-
-          final month = _readInt(row, const ['period_month']);
-
-          return year == now.year && month == now.month;
+          final period = row['payroll_periods'];
+          return period is Map &&
+              period['period_year'] == now.year &&
+              period['period_month'] == now.month;
         }).toList();
 
     final monthlyIncome = _sumAmount(currentMonthIncomes, const [
@@ -187,22 +169,13 @@ class CompanyOverviewRepository {
        بانک
        ----------------------------- */
 
-    final bankBalance = _sumAmount(banks, const [
-      'balance',
-      'current_balance',
-      'available_balance',
-      'account_balance',
-    ]);
+    final bankBalance = liquidity.bank;
 
     /* -----------------------------
        صندوق
        ----------------------------- */
 
-    final cashBalance = _sumAmount(cashBoxes, const [
-      'balance',
-      'current_balance',
-      'cash_balance',
-    ]);
+    final cashBalance = liquidity.cash;
 
     final totalLiquidity = bankBalance + cashBalance;
 
@@ -251,7 +224,7 @@ class CompanyOverviewRepository {
        ----------------------------- */
 
     final alerts = _buildAlerts(
-      employeeCount: employees.length,
+      employeeCount: activeEmployees,
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       monthlyPayroll: monthlyPayroll,
@@ -260,7 +233,7 @@ class CompanyOverviewRepository {
 
     return CompanyOverviewData(
       company: company,
-      employeeCount: employees.length,
+      employeeCount: activeEmployees,
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       monthlyPayroll: monthlyPayroll,
@@ -274,6 +247,32 @@ class CompanyOverviewRepository {
       recentExpenses: recentExpenses,
       alerts: alerts,
     );
+  }
+
+  Future<({double bank, double cash})> _loadLiquidity(String companyId) async {
+    final periods = await _safeRows(() => _supabase
+        .from('cash_fiscal_periods')
+        .select('id')
+        .eq('company_id', companyId)
+        .inFilter('status', ['approved', 'closed'])
+        .order('year', ascending: false)
+        .order('month', ascending: false)
+        .limit(1));
+    if (periods.isEmpty) return (bank: 0.0, cash: 0.0);
+    final period = periods.first['id'] as String;
+    final rows = await Future.wait([
+      for (final table in ['bank_account_periods', 'cash_box_periods', 'petty_cash_periods'])
+        _safeRows(() => _supabase.from(table).select('closing_balance').eq('company_id', companyId).eq('period_id', period)),
+    ]);
+    return (
+      bank: _sumAmount(rows[0], const ['closing_balance']),
+      cash: _sumAmount([...rows[1], ...rows[2]], const ['closing_balance']),
+    );
+  }
+
+  Jalali _monthStart(Jalali date, int offset) {
+    final month = date.month - 1 + offset;
+    return Jalali(date.year + (month / 12).floor(), month % 12 + 1, 1);
   }
 
   Future<Map<String, dynamic>> _loadCompany(String companyId) async {
@@ -313,14 +312,14 @@ class CompanyOverviewRepository {
     required List<Map<String, dynamic>> incomes,
     required List<Map<String, dynamic>> expenses,
   }) {
-    final now = DateTime.now();
+    final now = Jalali.now();
 
     final points = <MonthlyFinancialPoint>[];
 
     for (int index = 5; index >= 0; index--) {
-      final monthDate = DateTime(now.year, now.month - index, 1);
-
-      final nextMonth = DateTime(monthDate.year, monthDate.month + 1, 1);
+      final jalali = _monthStart(now, -index);
+      final monthDate = jalali.toDateTime();
+      final nextMonth = _monthStart(now, 1 - index).toDateTime();
 
       final incomeRows =
           incomes.where((row) {
@@ -361,8 +360,6 @@ class CompanyOverviewRepository {
       ]);
 
       final profit = income - expense;
-
-      final jalali = Jalali.fromDateTime(monthDate);
 
       points.add(
         MonthlyFinancialPoint(
@@ -575,13 +572,13 @@ class CompanyAlert {
    ============================================================ */
 
 class _Colors {
-  static const background = Color(0xFFF5F8F7);
+  static const background = Brand.canvas;
 
   static const card = Colors.white;
 
-  static const primary = Color(0xFF176B50);
+  static const primary = Brand.navy;
 
-  static const primaryDark = Color(0xFF0F513D);
+  static const primaryDark = Brand.ink;
 
   static const income = Color(0xFF1683E8);
 
@@ -599,9 +596,9 @@ class _Colors {
 
   static const muted = Color(0xFF718096);
 
-  static const border = Color(0xFFE1E8E5);
+  static const border = Brand.line;
 
-  static const grid = Color(0xFFE9EFEC);
+  static const grid = Brand.line;
 }
 
 /* ============================================================
@@ -609,9 +606,10 @@ class _Colors {
    ============================================================ */
 
 class _CompanyOverviewBody extends StatelessWidget {
-  const _CompanyOverviewBody({required this.data});
+  const _CompanyOverviewBody({required this.data, required this.companyId});
 
   final CompanyOverviewData data;
+  final String companyId;
 
   @override
   Widget build(BuildContext context) {
@@ -629,7 +627,25 @@ class _CompanyOverviewBody extends StatelessWidget {
               children: [
                 _CompanyHeader(data: data),
 
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (label, icon, path) in const [
+                      ('نقد و بانک', Icons.account_balance_outlined, 'banking'),
+                      ('درآمد', Icons.trending_up, 'income'),
+                      ('هزینه', Icons.receipt_long_outlined, 'expenses'),
+                      ('حقوق و دستمزد', Icons.groups_outlined, 'payroll'),
+                    ])
+                      OutlinedButton.icon(
+                        onPressed: () => context.go('/consultant/companies/$companyId/$path'),
+                        icon: Icon(icon, size: 18),
+                        label: Text(label),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
 
                 _KpiGrid(data: data),
 
@@ -749,7 +765,7 @@ class _CompanyIdentity extends StatelessWidget {
                 'نمای کلی شرکت',
                 style: TextStyle(
                   color: Colors.white70,
-                  fontSize: 9,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -760,14 +776,14 @@ class _CompanyIdentity extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 17,
+                  fontSize: 23,
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 3),
               Text(
                 'کد شرکت: ${_persianDigits(data.companyCode)}',
-                style: const TextStyle(color: Colors.white70, fontSize: 8),
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
             ],
           ),
@@ -796,7 +812,7 @@ class _LiquidityBadge extends StatelessWidget {
         children: [
           const Text(
             'نقدینگی شرکت',
-            style: TextStyle(color: Colors.white70, fontSize: 8),
+            style: TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 2),
           FittedBox(
@@ -805,7 +821,7 @@ class _LiquidityBadge extends StatelessWidget {
               '${_formatAmount(amount)} ریال',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 13,
+                fontSize: 19,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -847,7 +863,7 @@ class _KpiGrid extends StatelessWidget {
           _CompactKpiCard(
             title: 'موجودی بانک و نقد',
             value: '${_formatAmount(data.totalLiquidity)} ریال',
-            subtitle: 'بانک + صندوق',
+            subtitle: 'آخرین دورهٔ تأییدشده',
             icon: Icons.account_balance_rounded,
             color: _Colors.primary,
           ),
@@ -878,7 +894,7 @@ class _KpiGrid extends StatelessWidget {
           _CompactKpiCard(
             title: 'پرسنل فعال',
             value: '${_persianDigits(data.employeeCount.toString())} نفر',
-            subtitle: 'پرسنل ثبت‌شده',
+            subtitle: 'وضعیت همکاری فعال',
             icon: Icons.people_alt_rounded,
             color: _Colors.payroll,
           ),
@@ -903,7 +919,7 @@ class _KpiGrid extends StatelessWidget {
             // مهم:
             // به جای childAspectRatio
             // ارتفاع ثابت داریم.
-            mainAxisExtent: columns == 1 ? 88 : 96,
+            mainAxisExtent: columns == 1 ? 96 : 104,
           ),
           itemBuilder: (context, index) {
             return cards[index];
@@ -961,20 +977,20 @@ class _CompactKpiCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: _Colors.muted,
-                    fontSize: 8,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     value,
                     maxLines: 1,
                     style: const TextStyle(
                       color: _Colors.text,
-                      fontSize: 12,
+                      fontSize: 17,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -984,7 +1000,7 @@ class _CompactKpiCard extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _Colors.muted, fontSize: 7),
+                  style: const TextStyle(color: _Colors.muted, fontSize: 11),
                 ),
               ],
             ),
@@ -1519,7 +1535,7 @@ class _BalanceRow extends StatelessWidget {
           child: LinearProgressIndicator(
             minHeight: 6,
             value: share.clamp(0.0, 1.0),
-            backgroundColor: const Color(0xFFEFF3F1),
+            backgroundColor: Brand.selected,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
@@ -1789,7 +1805,7 @@ class _TransactionRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAFCFB),
+        color: Brand.canvas,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -2192,32 +2208,6 @@ double _readAmount(Map<String, dynamic> row, List<String> keys) {
   }
 
   return 0.0;
-}
-
-int? _readInt(Map<String, dynamic> row, List<String> keys) {
-  for (final key in keys) {
-    final value = row[key];
-
-    if (value == null) {
-      continue;
-    }
-
-    if (value is int) {
-      return value;
-    }
-
-    if (value is num) {
-      return value.toInt();
-    }
-
-    final parsed = int.tryParse(value.toString());
-
-    if (parsed != null) {
-      return parsed;
-    }
-  }
-
-  return null;
 }
 
 String _readString(

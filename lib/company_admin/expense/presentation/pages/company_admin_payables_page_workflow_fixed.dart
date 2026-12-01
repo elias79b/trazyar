@@ -6,7 +6,9 @@ import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_ad
 /// گردش کار دوره: open -> submitted_to_company_admin ->
 /// submitted_to_consultant یا بازگشت به open.
 class CompanyAdminPayablesPage extends StatefulWidget {
-  const CompanyAdminPayablesPage({super.key});
+  const CompanyAdminPayablesPage({super.key, this.focusPeriodId});
+
+  final String? focusPeriodId;
 
   @override
   State<CompanyAdminPayablesPage> createState() => _CompanyAdminPayablesPageState();
@@ -19,6 +21,7 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
   String? _error;
   String? _companyId;
   String? _selectedYearId;
+  String? _focusedPeriod;
   List<Map<String, dynamic>> _years = [];
   List<Map<String, dynamic>> _periods = [];
   List<Map<String, dynamic>> _payables = [];
@@ -62,7 +65,12 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
           .eq('company_id', companyId)
           .order('year', ascending: false);
       final years = List<Map<String, dynamic>>.from(yearRows);
-      String? chosen = yearId ?? _selectedYearId;
+      final focus = widget.focusPeriodId;
+      final pendingFocus = focus != null && focus != _focusedPeriod;
+      final target = pendingFocus
+          ? await _db.from('payable_fiscal_periods').select('fiscal_year_id').eq('company_id', companyId).eq('id', focus).maybeSingle()
+          : null;
+      String? chosen = target?['fiscal_year_id'] as String? ?? yearId ?? _selectedYearId;
       if (chosen == null || !years.any((y) => y['id'].toString() == chosen)) {
         chosen = years.isEmpty ? null : years.first['id'].toString();
       }
@@ -98,6 +106,15 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
         _payables = payables;
         _loading = false;
       });
+      if (pendingFocus) {
+        _focusedPeriod = focus;
+        final period = _periods.where((item) => item['id'] == focus).firstOrNull;
+        if (period != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _showPeriodDetails(period);
+          });
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -201,22 +218,12 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
       return;
     }
     final periodId = period['id'].toString();
-    final nextStatus = approve ? 'submitted_to_consultant' : 'open';
     setState(() => _busy = true);
     try {
-      await _db.from('payable_fiscal_periods').update({
-        'status': nextStatus,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', periodId).eq('company_id', companyId)
-          .eq('status', 'submitted_to_company_admin');
-
-      await _db.from('payable_fiscal_period_workflow').insert({
-        'period_id': periodId,
-        'company_id': companyId,
-        'from_status': 'submitted_to_company_admin',
-        'to_status': nextStatus,
-        'acted_by': user.id,
-        'note': note.isEmpty ? (approve ? 'تأیید مدیرعامل و ارسال به مشاور' : null) : note,
+      await _db.rpc('process_payable_fiscal_period', params: {
+        'p_period_id': periodId,
+        'p_action': approve ? 'approve_and_send_to_consultant' : 'return_to_accountant',
+        'p_note': note.trim().isEmpty ? null : note.trim(),
       });
       if (!mounted) return;
       _message(approve ? 'دوره برای مشاور ارسال شد.' : 'دوره برای اصلاح به حسابدار برگشت.');

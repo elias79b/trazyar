@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 import '../widgets/company_scaffold.dart';
 
@@ -117,7 +118,7 @@ class _ReportCard extends StatelessWidget {
             height: 52,
 
             decoration: BoxDecoration(
-              color: const Color(0xFF1B4332).withOpacity(.1),
+              color: Brand.navy.withOpacity(.1),
 
               borderRadius: BorderRadius.circular(15),
             ),
@@ -125,7 +126,7 @@ class _ReportCard extends StatelessWidget {
             child: const Icon(
               Icons.description_rounded,
 
-              color: Color(0xFF1B4332),
+              color: Brand.navy,
             ),
           ),
 
@@ -161,7 +162,7 @@ class _ReportCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
 
             decoration: BoxDecoration(
-              color: const Color(0xFF2D6A4F).withOpacity(.12),
+              color: Brand.navy.withOpacity(.12),
 
               borderRadius: BorderRadius.circular(20),
             ),
@@ -174,7 +175,7 @@ class _ReportCard extends StatelessWidget {
 
                 fontWeight: FontWeight.bold,
 
-                color: Color(0xFF2D6A4F),
+                color: Brand.navy,
               ),
             ),
           ),

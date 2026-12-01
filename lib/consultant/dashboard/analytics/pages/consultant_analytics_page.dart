@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/consultant/dashboard/analytics/application/financial_analysis_provider.dart';
@@ -137,12 +138,12 @@ class _Header extends StatelessWidget {
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: const Color(0xFF1B4332).withOpacity(.10),
+              color: Brand.navy.withOpacity(.10),
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
               Icons.analytics_rounded,
-              color: Color(0xFF1B4332),
+              color: Brand.navy,
               size: 26,
             ),
           ),
@@ -448,7 +449,7 @@ class _LiquidityItem extends StatelessWidget {
       decoration: BoxDecoration(
         color:
         emphasized
-            ? const Color(0xFF1B4332).withOpacity(.07)
+            ? Brand.navy.withOpacity(.07)
             : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(13),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 
 class ConsultantChartCard extends StatelessWidget {
@@ -65,7 +66,7 @@ class ConsultantChartCard extends StatelessWidget {
               FontWeight.w900,
 
               color:
-              Color(0xFF17211D),
+              Brand.ink,
 
             ),
 
@@ -152,9 +153,7 @@ class ConsultantChartCard extends StatelessWidget {
                             BoxDecoration(
 
                               color:
-                              const Color(
-                                0xFF2D6A4F,
-                              ),
+                              Brand.navy,
 
 
                               borderRadius:

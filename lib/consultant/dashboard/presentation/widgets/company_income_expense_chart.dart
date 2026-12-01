@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 class CompanyIncomeExpenseChart extends StatelessWidget {
   const CompanyIncomeExpenseChart({super.key});
@@ -38,7 +39,7 @@ class CompanyIncomeExpenseChart extends StatelessWidget {
 
           Row(
             children: [
-              _Legend(color: const Color(0xFF2D6A4F), title: 'درآمد'),
+              _Legend(color: Brand.navy, title: 'درآمد'),
 
               const SizedBox(width: 18),
 
@@ -69,7 +70,7 @@ class CompanyIncomeExpenseChart extends StatelessWidget {
                           height: income[index] / 2,
 
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2D6A4F),
+                            color: Brand.navy,
 
                             borderRadius: BorderRadius.circular(6),
                           ),

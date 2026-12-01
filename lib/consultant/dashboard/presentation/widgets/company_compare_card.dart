@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 
 class CompanyCompareCard extends StatelessWidget {
@@ -70,7 +71,7 @@ class CompanyCompareCard extends StatelessWidget {
               FontWeight.w900,
 
               color:
-              Color(0xFF17211D),
+              Brand.ink,
 
             ),
 
@@ -282,9 +283,7 @@ class _CompanyProgressItem extends StatelessWidget {
 
     if (value >= .85) {
 
-      return const Color(
-        0xFF2D6A4F,
-      );
+      return Brand.navy;
 
     }
 

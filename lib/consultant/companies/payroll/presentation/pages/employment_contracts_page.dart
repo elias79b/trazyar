@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -141,7 +142,7 @@ class _EmploymentContractsPageState
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1B4332), Color(0xFF40916C)],
+          colors: [Brand.navy, Color(0xFF40916C)],
         ),
         borderRadius: BorderRadius.circular(18),
       ),
@@ -157,7 +158,7 @@ class _EmploymentContractsPageState
             child: const Icon(
               Icons.description_rounded,
               size: 28,
-              color: Color(0xFF1B4332),
+              color: Brand.navy,
             ),
           ),
           const SizedBox(width: 14),
@@ -185,7 +186,7 @@ class _EmploymentContractsPageState
             onPressed: _openCreateDialog,
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF1B4332),
+              foregroundColor: Brand.navy,
             ),
             icon: const Icon(Icons.add_rounded),
             label: const Text('ثبت قرارداد'),
@@ -452,15 +453,13 @@ class _EmploymentContractsPageState
                                   width: 38,
                                   height: 38,
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF2D6A4F,
-                                    ).withOpacity(.08),
+                                    color: Brand.navy.withOpacity(.08),
                                     borderRadius: BorderRadius.circular(11),
                                   ),
                                   child: const Icon(
                                     Icons.person_rounded,
                                     size: 19,
-                                    color: Color(0xFF2D6A4F),
+                                    color: Brand.navy,
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -596,15 +595,13 @@ class _EmploymentContractsPageState
                                   width: 30,
                                   height: 30,
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      0xFF2D6A4F,
-                                    ).withOpacity(.07),
+                                    color: Brand.navy.withOpacity(.07),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: const Icon(
                                     Icons.account_tree_rounded,
                                     size: 16,
-                                    color: Color(0xFF2D6A4F),
+                                    color: Brand.navy,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -697,7 +694,7 @@ class _EmploymentContractsPageState
                                 icon: const Icon(
                                   Icons.edit_rounded,
                                   size: 18,
-                                  color: Color(0xFF2D6A4F),
+                                  color: Brand.navy,
                                 ),
                               ),
                               IconButton(
@@ -1008,7 +1005,7 @@ class _RemainingDaysChip extends StatelessWidget {
     if (endDate == null) {
       return const _SimpleInfoChip(
         label: 'بدون پایان',
-        color: Color(0xFF2D6A4F),
+        color: Brand.navy,
       );
     }
 

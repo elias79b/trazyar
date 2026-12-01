@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/accountant/payroll/application/accountant_payroll_records_provider.dart';
+import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
+import 'package:tarazyar/core/constants/brand.dart';
+import 'package:tarazyar/shared/application/workspace_providers.dart';
+
+class ConsultantPayrollReviewPage extends ConsumerStatefulWidget {
+  const ConsultantPayrollReviewPage({
+    super.key,
+    required this.companyId,
+    required this.periodId,
+  });
+  final String companyId;
+  final String periodId;
+
+  @override
+  ConsumerState<ConsultantPayrollReviewPage> createState() =>
+      _ConsultantPayrollReviewPageState();
+}
+
+class _ConsultantPayrollReviewPageState
+    extends ConsumerState<ConsultantPayrollReviewPage> {
+  bool _saving = false;
+
+  Future<void> _recordDecision({required bool approve}) async {
+    final note = await showDialog<String>(
+      context: context,
+      builder: (context) => _DecisionDialog(approve: approve),
+    );
+    if (!mounted || note == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(workspaceClientProvider)
+          .rpc(
+            'process_payroll_period',
+            params: {
+              'p_period_id': widget.periodId,
+              'p_action':
+                  approve ? 'approve_by_consultant' : 'return_by_consultant',
+              'p_note': note.isEmpty ? null : note,
+            },
+          );
+      if (!mounted) return;
+      ref.invalidate(accountantPayrollRecordsProvider(widget.periodId));
+      ref.invalidate(workspaceNotificationsProvider);
+      _message(
+        approve
+            ? 'تأیید نهایی حقوق ثبت شد.'
+            : 'دورهٔ حقوق برای اصلاح برگردانده شد.',
+      );
+    } on PostgrestException catch (error) {
+      if (mounted) _message(error.message);
+    } on Exception {
+      if (mounted) _message('ثبت نتیجه انجام نشد. دوباره تلاش کنید.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _message(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = accountantPayrollRecordsProvider(widget.periodId);
+    final state = ref.watch(provider);
+    return CompanyScaffold(
+      companyId: widget.companyId,
+      currentRoute: '/consultant/companies/${widget.companyId}/payroll/periods',
+      title: 'بررسی دورهٔ حقوق',
+      body: state.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error:
+            (_, _) => Center(
+              child: OutlinedButton.icon(
+                onPressed: () => ref.invalidate(provider),
+                icon: const Icon(Icons.refresh),
+                label: const Text('دریافت دوبارهٔ دوره'),
+              ),
+            ),
+        data:
+            (data) =>
+                data.period.companyId == widget.companyId
+                    ? _buildPeriod(context, data)
+                    : const Center(child: Text('دوره در این شرکت پیدا نشد.')),
+      ),
+    );
+  }
+
+  Widget _buildPeriod(BuildContext context, AccountantPayrollRecordsData data) {
+    final period = data.period;
+    final status = switch (period.normalizedStatus) {
+      'pending_consultant' => 'ارسال‌شده برای بررسی',
+      'consultant_approved' => 'تأیید نهایی شده',
+      'draft' => 'پیش‌نویس',
+      'paid' => 'پرداخت شده',
+      'pending_ceo' => 'در انتظار مدیرعامل',
+      'ceo_approved' => 'تأیید مدیرعامل',
+      'cancelled' => 'لغو شده',
+      'rejected' => 'برگشت داده شده',
+      _ => 'وضعیت دوره',
+    };
+    final money = NumberFormat.decimalPattern('fa');
+    final count = NumberFormat('0', 'fa');
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: data.records.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Card(
+            margin: const EdgeInsets.only(bottom: 14),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'حقوق ${period.monthTitle} ${count.format(period.year)}',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(status, style: const TextStyle(color: Brand.slate)),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 22,
+                    runSpacing: 8,
+                    children: [
+                      Text('${count.format(data.records.length)} سند حقوق'),
+                      Text(
+                        'جمع خالص ${money.format(data.totalNetSalary)} ریال',
+                      ),
+                    ],
+                  ),
+                  if (period.normalizedStatus == 'pending_consultant') ...[
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed:
+                              _saving
+                                  ? null
+                                  : () => _recordDecision(approve: true),
+                          icon: const Icon(Icons.verified_outlined),
+                          label: const Text('تأیید نهایی'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed:
+                              _saving
+                                  ? null
+                                  : () => _recordDecision(approve: false),
+                          icon: const Icon(Icons.undo),
+                          label: const Text('برگشت برای اصلاح'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        final record = data.records[index - 1];
+        final employee = data.employeeById(record.employeeId);
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: Text(employee?.fullName ?? 'رکورد حقوق'),
+            subtitle: Text('خالص حقوق ${money.format(record.netSalary)} ریال'),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DecisionDialog extends StatefulWidget {
+  const _DecisionDialog({required this.approve});
+  final bool approve;
+
+  @override
+  State<_DecisionDialog> createState() => _DecisionDialogState();
+}
+
+class _DecisionDialogState extends State<_DecisionDialog> {
+  final _form = GlobalKey<FormState>();
+  String _note = '';
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.approve ? 'تأیید نهایی حقوق' : 'برگشت حقوق برای اصلاح'),
+    content: Form(
+      key: _form,
+      child: TextFormField(
+        autofocus: !widget.approve,
+        maxLength: 500,
+        maxLines: 3,
+        decoration: InputDecoration(
+          labelText: widget.approve ? 'یادداشت اختیاری' : 'دلیل برگشت',
+        ),
+        onChanged: (value) => _note = value.trim(),
+        validator:
+            (_) =>
+                !widget.approve && _note.isEmpty
+                    ? 'دلیل برگشت را بنویسید.'
+                    : null,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('انصراف'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (_form.currentState!.validate()) Navigator.pop(context, _note);
+        },
+        child: const Text('ثبت نتیجه'),
+      ),
+    ],
+  );
+}

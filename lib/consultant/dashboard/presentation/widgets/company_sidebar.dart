@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -503,7 +504,7 @@ class _CompanySidebarState extends ConsumerState<CompanySidebar> {
 
     return Container(
       width: 250,
-      color: const Color(0xFF163A2B),
+      color: Brand.ink,
       child: SafeArea(
         child: Column(
           children: [
@@ -522,7 +523,7 @@ class _CompanySidebarState extends ConsumerState<CompanySidebar> {
               ),
               child: const Icon(
                 Icons.business_rounded,
-                color: Color(0xFF1B4332),
+                color: Brand.navy,
                 size: 38,
               ),
             ),

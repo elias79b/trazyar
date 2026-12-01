@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -421,7 +422,7 @@ class _PayrollCostCenterRecordFormDialogState
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF1B4332).withOpacity(.07),
+              color: Brand.navy.withOpacity(.07),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(

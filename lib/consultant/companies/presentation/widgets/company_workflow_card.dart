@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 class CompanyWorkflowCard extends StatelessWidget {
   const CompanyWorkflowCard({super.key});
@@ -22,7 +23,7 @@ class CompanyWorkflowCard extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Icon(Icons.account_tree_rounded, color: Color(0xFF1B4332)),
+              Icon(Icons.account_tree_rounded, color: Brand.navy),
 
               SizedBox(width: 10),
 

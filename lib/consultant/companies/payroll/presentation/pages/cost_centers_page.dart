@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -374,7 +375,7 @@ class _CostCentersPageState extends ConsumerState<CostCentersPage> {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 21, color: const Color(0xFF1B4332)),
+          Icon(icon, size: 21, color: Brand.navy),
 
           const SizedBox(width: 10),
 
@@ -498,7 +499,7 @@ class _CostCentersPageState extends ConsumerState<CostCentersPage> {
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1B4332), Color(0xFF40916C)],
+          colors: [Brand.navy, Color(0xFF40916C)],
         ),
         borderRadius: BorderRadius.circular(18),
       ),
@@ -513,7 +514,7 @@ class _CostCentersPageState extends ConsumerState<CostCentersPage> {
             ),
             child: const Icon(
               Icons.account_tree_rounded,
-              color: Color(0xFF1B4332),
+              color: Brand.navy,
               size: 28,
             ),
           ),
@@ -548,7 +549,7 @@ class _CostCentersPageState extends ConsumerState<CostCentersPage> {
 
             style: FilledButton.styleFrom(
               backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF1B4332),
+              foregroundColor: Brand.navy,
             ),
 
             icon: const Icon(Icons.add_rounded),
@@ -718,7 +719,7 @@ class _CostCentersPageState extends ConsumerState<CostCentersPage> {
                                 icon: const Icon(
                                   Icons.edit_rounded,
                                   size: 18,
-                                  color: Color(0xFF2D6A4F),
+                                  color: Brand.navy,
                                 ),
                               ),
 

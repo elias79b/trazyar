@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -92,7 +93,7 @@ class _FiscalYearCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.calendar_month_outlined, color: Color(0xFF176B50)),
+              const Icon(Icons.calendar_month_outlined, color: Brand.navy),
               const SizedBox(width: 10),
               Expanded(child: Text(title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold))),
               _StatusPill(label: year['status']?.toString() == 'closed' ? 'بسته' : 'باز'),
@@ -162,7 +163,7 @@ class _FiscalYearCard extends ConsumerWidget {
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.calendar_today_outlined, size: 21, color: exists ? const Color(0xFF176B50) : Colors.grey),
+                                Icon(Icons.calendar_today_outlined, size: 21, color: exists ? Brand.navy : Colors.grey),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
@@ -175,7 +176,7 @@ class _FiscalYearCard extends ConsumerWidget {
                                     ],
                                   ),
                                 ),
-                                Icon(exists ? Icons.chevron_left : Icons.lock_outline, size: 20, color: exists ? const Color(0xFF176B50) : Colors.grey),
+                                Icon(exists ? Icons.chevron_left : Icons.lock_outline, size: 20, color: exists ? Brand.navy : Colors.grey),
                               ],
                             ),
                           ),
@@ -201,7 +202,7 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
     decoration: BoxDecoration(color: const Color(0xFFDDEBE2), borderRadius: BorderRadius.circular(20)),
-    child: Text(label, style: const TextStyle(color: Color(0xFF176B50), fontSize: 12, fontWeight: FontWeight.w600)),
+    child: Text(label, style: const TextStyle(color: Brand.navy, fontSize: 12, fontWeight: FontWeight.w600)),
   );
 }
 
@@ -223,7 +224,7 @@ class _StateMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 46, color: const Color(0xFF176B50)),
+            Icon(icon, size: 46, color: Brand.navy),
             const SizedBox(height: 14),
             Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
             if (detail != null) ...[

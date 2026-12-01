@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 import '../widgets/company_scaffold.dart';
 
@@ -184,7 +185,7 @@ class _StepCard extends StatelessWidget {
   Color _color(StepStateType state) {
     switch (state) {
       case StepStateType.done:
-        return const Color(0xFF2D6A4F);
+        return Brand.navy;
 
       case StepStateType.active:
         return Colors.blue;

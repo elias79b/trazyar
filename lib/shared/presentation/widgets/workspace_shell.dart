@@ -35,7 +35,7 @@ class WorkspaceShell extends ConsumerWidget {
             : ref
                     .watch(workspaceNotificationsProvider)
                     .valueOrNull
-                    ?.where((item) => item.isUnread(preferences?.readAt))
+                    ?.where((item) => item.isUnread(preferences?.readAt, preferences?.readIds ?? const {}))
                     .length ??
                 0;
     return Directionality(

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
@@ -1035,7 +1036,7 @@ class _PayslipHeader
       decoration:
       BoxDecoration(
         color:
-        const Color(0xFF1B4332),
+        Brand.navy,
         borderRadius:
         BorderRadius.circular(16),
       ),
@@ -1057,7 +1058,7 @@ class _PayslipHeader
               Icons
                   .account_balance_wallet_rounded,
               color:
-              Color(0xFF1B4332),
+              Brand.navy,
               size: 30,
             ),
           ),
@@ -1386,14 +1387,14 @@ class _NetSalaryCard
       decoration:
       BoxDecoration(
         color:
-        const Color(0xFF1B4332)
+        Brand.navy
             .withOpacity(.08),
         borderRadius:
         BorderRadius.circular(15),
         border:
         Border.all(
           color:
-          const Color(0xFF1B4332)
+          Brand.navy
               .withOpacity(.20),
         ),
       ),
@@ -1405,7 +1406,7 @@ class _NetSalaryCard
             decoration:
             BoxDecoration(
               color:
-              const Color(0xFF1B4332),
+              Brand.navy,
               borderRadius:
               BorderRadius.circular(
                 12,
@@ -1440,7 +1441,7 @@ class _NetSalaryCard
             style:
             const TextStyle(
               color:
-              Color(0xFF1B4332),
+              Brand.navy,
               fontSize: 18,
               fontWeight:
               FontWeight.w900,
@@ -1496,9 +1497,7 @@ class _Section
                 icon,
                 size: 19,
                 color:
-                const Color(
-                  0xFF1B4332,
-                ),
+                Brand.navy,
               ),
 
               const SizedBox(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
@@ -166,7 +168,7 @@ class _CashFiscalPeriodsPageState extends State<CashFiscalPeriodsPage> {
         .toList();
   }
 
-  void _openPeriod(Map<String, dynamic> period) {
+  Future<void> _openPeriod(Map<String, dynamic> period) async {
     final periodId = period['id']?.toString();
 
     if (periodId == null || periodId.isEmpty) {
@@ -174,7 +176,12 @@ class _CashFiscalPeriodsPageState extends State<CashFiscalPeriodsPage> {
       return;
     }
 
-    Navigator.of(context).push(
+    if (period['status'] != 'open') {
+      await context.push('/consultant/companies/${widget.companyId}/banking/consultant-review/$periodId');
+      if (mounted) await _loadYears();
+      return;
+    }
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder:
             (_) => CashMonthlyEntryPage(
@@ -209,9 +216,14 @@ class _CashFiscalPeriodsPageState extends State<CashFiscalPeriodsPage> {
   }
 
   String _statusTitle(String? status) {
-    if (status == 'open') return 'باز';
-    if (status == 'closed') return 'بسته';
-    return status ?? 'نامشخص';
+    return switch (status) {
+      'open' => 'باز',
+      'submitted_to_company_admin' => 'در انتظار مدیرعامل',
+      'submitted_to_consultant' => 'ارسال‌شده برای بررسی',
+      'approved' => 'تأیید نهایی',
+      'closed' => 'بسته',
+      _ => 'نامشخص',
+    };
   }
 
   Color _statusColor(String? status) {
@@ -711,7 +723,7 @@ class _FiscalYearCardState extends State<_FiscalYearCard> {
         width: double.infinity,
         padding: const EdgeInsets.all(25),
         decoration: BoxDecoration(
-          color: const Color(0xfffafcfb),
+          color: Brand.canvas,
           borderRadius: BorderRadius.circular(13),
         ),
         child: const Center(
@@ -771,7 +783,7 @@ class _FiscalYearCardState extends State<_FiscalYearCard> {
           constraints: const BoxConstraints(minHeight: 82),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
-            color: const Color(0xfffafcfb),
+            color: Brand.canvas,
             borderRadius: BorderRadius.circular(13),
             border: Border.all(color: const Color(0xffe2ebe6)),
           ),

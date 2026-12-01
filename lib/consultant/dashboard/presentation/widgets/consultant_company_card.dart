@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 
 class ConsultantCompanyCard extends StatelessWidget {
@@ -94,7 +95,7 @@ class ConsultantCompanyCard extends StatelessWidget {
                   BoxDecoration(
 
                     color:
-                    const Color(0xFF1B4332)
+                    Brand.navy
                         .withOpacity(.10),
 
 
@@ -110,7 +111,7 @@ class ConsultantCompanyCard extends StatelessWidget {
                     Icons.business_rounded,
 
                     color:
-                    Color(0xFF1B4332),
+                    Brand.navy,
 
                   ),
 

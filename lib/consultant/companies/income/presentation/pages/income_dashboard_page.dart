@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,9 +9,9 @@ import 'package:tarazyar/consultant/companies/income/application/income_access_p
 import 'package:tarazyar/consultant/companies/income/application/income_dashboard_provider.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 
-const Color _projectColor = Color(0xFF163A2B);
-const Color _projectColorLight = Color(0xFF245B45);
-const Color _projectColorSoft = Color(0xFFEAF2EE);
+const Color _projectColor = Brand.ink;
+const Color _projectColorLight = Brand.navy;
+const Color _projectColorSoft = Brand.selected;
 
 class IncomeDashboardPage extends ConsumerWidget {
   final String companyId;
@@ -402,7 +403,7 @@ class _MonthlyBars extends StatelessWidget {
                             gradient: const LinearGradient(
                               begin: Alignment.bottomCenter,
                               end: Alignment.topCenter,
-                              colors: [Color(0xFF245B45), Color(0xFF4D9272)],
+                              colors: [Brand.navy, Color(0xFF4D9272)],
                             ),
                             borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(5),
@@ -666,7 +667,7 @@ class _ComparisonBars extends StatelessWidget {
         const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _LegendDot(color: Color(0xFF245B45), text: 'درآمد'),
+            _LegendDot(color: Brand.navy, text: 'درآمد'),
             SizedBox(width: 18),
             _LegendDot(color: Color(0xFF78909C), text: 'دریافتنی'),
           ],
@@ -702,7 +703,7 @@ class _ComparisonGroup extends StatelessWidget {
               _SmallBar(
                 value: income,
                 maxValue: maxValue,
-                color: const Color(0xFF245B45),
+                color: Brand.navy,
               ),
               const SizedBox(width: 8),
               _SmallBar(
@@ -1258,7 +1259,7 @@ class _ErrorView extends StatelessWidget {
 }
 
 const _chartColors = [
-  Color(0xFF245B45),
+  Brand.navy,
   Color(0xFF4D9272),
   Color(0xFF78909C),
   Color(0xFF26A69A),

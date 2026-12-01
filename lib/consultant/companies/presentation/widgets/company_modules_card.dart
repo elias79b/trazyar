@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:go_router/go_router.dart';
 
 class CompanyModulesCard extends StatelessWidget {
@@ -124,7 +125,7 @@ class CompanyModulesCard extends StatelessWidget {
 
                             size: 32,
 
-                            color: const Color(0xFF1B4332),
+                            color: Brand.navy,
                           ),
 
                           const SizedBox(height: 10),

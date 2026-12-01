@@ -173,23 +173,22 @@ class _CashConsultantReviewPageState
 
   String _statusText() {
     switch (_period?['status']?.toString()) {
-      case 'pending_consultant':
+      case 'submitted_to_consultant':
         return 'در انتظار تأیید مشاور';
 
-      case 'consultant_approved':
+      case 'approved':
         return 'تأیید نهایی';
 
       case 'rejected':
         return 'برگشت داده شده';
 
-      case 'pending_ceo':
+      case 'submitted_to_company_admin':
         return 'در انتظار مدیرعامل';
 
-      case 'ceo_approved':
-        return 'تأیید مدیرعامل';
-
-      case 'draft':
-        return 'پیش‌نویس';
+      case 'open':
+        return 'باز برای ثبت یا اصلاح';
+      case 'closed':
+        return 'بسته‌شده';
 
       default:
         return _period?['status']?.toString() ?? '-';
@@ -198,20 +197,17 @@ class _CashConsultantReviewPageState
 
   Color _statusColor() {
     switch (_period?['status']?.toString()) {
-      case 'pending_consultant':
+      case 'submitted_to_consultant':
         return Colors.orange;
 
-      case 'consultant_approved':
+      case 'approved':
         return Colors.green;
 
       case 'rejected':
         return Colors.red;
 
-      case 'pending_ceo':
+      case 'submitted_to_company_admin':
         return Colors.amber;
-
-      case 'ceo_approved':
-        return Colors.indigo;
 
       default:
         return Colors.grey;
@@ -283,7 +279,7 @@ class _CashConsultantReviewPageState
   }
 
   Future<void> _approveFinal() async {
-    if (_period?['status'] != 'pending_consultant') {
+    if (_period?['status'] != 'submitted_to_consultant') {
       return;
     }
 
@@ -292,33 +288,12 @@ class _CashConsultantReviewPageState
     });
 
     try {
-      await _supabase
-          .from('cash_fiscal_periods')
-          .update({
-        'status': 'consultant_approved',
-        'consultant_reviewed_by':
-        _supabase.auth.currentUser?.id,
-        'consultant_reviewed_at':
-        DateTime.now().toIso8601String(),
-        'rejection_reason': null,
-      })
-          .eq('id', periodId)
-          .eq('company_id', companyId);
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        if (_period != null) {
-          _period = {
-            ..._period!,
-            'status': 'consultant_approved',
-            'rejection_reason': null,
-          };
-        }
+      await _supabase.rpc('submit_cash_fiscal_period', params: {
+        'p_period_id': periodId,
+        'p_target_status': 'approved',
       });
-
+      if (!mounted) return;
+      await _load();
       _message(
         'دوره با موفقیت تأیید نهایی شد و قفل گردید',
       );
@@ -341,7 +316,7 @@ class _CashConsultantReviewPageState
   }
 
   Future<void> _reject() async {
-    if (_period?['status'] != 'pending_consultant') {
+    if (_period?['status'] != 'submitted_to_consultant') {
       return;
     }
 
@@ -396,7 +371,7 @@ class _CashConsultantReviewPageState
 
     controller.dispose();
 
-    if (reason == null || reason.trim().isEmpty) {
+    if (!mounted || reason == null || reason.trim().isEmpty) {
       return;
     }
 
@@ -405,33 +380,13 @@ class _CashConsultantReviewPageState
     });
 
     try {
-      await _supabase
-          .from('cash_fiscal_periods')
-          .update({
-        'status': 'rejected',
-        'rejection_reason': reason.trim(),
-        'consultant_reviewed_by':
-        _supabase.auth.currentUser?.id,
-        'consultant_reviewed_at':
-        DateTime.now().toIso8601String(),
-      })
-          .eq('id', periodId)
-          .eq('company_id', companyId);
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        if (_period != null) {
-          _period = {
-            ..._period!,
-            'status': 'rejected',
-            'rejection_reason': reason.trim(),
-          };
-        }
+      await _supabase.rpc('submit_cash_fiscal_period', params: {
+        'p_period_id': periodId,
+        'p_target_status': 'open',
+        'p_note': reason.trim(),
       });
-
+      if (!mounted) return;
+      await _load();
       _message(
         'دوره برای اصلاح برگشت داده شد',
       );
@@ -747,7 +702,7 @@ class _CashConsultantReviewPageState
 
   Widget _actions() {
     if (_period?['status'] !=
-        'pending_consultant') {
+        'submitted_to_consultant') {
       return const SizedBox.shrink();
     }
 

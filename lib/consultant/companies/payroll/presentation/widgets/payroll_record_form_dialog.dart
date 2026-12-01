@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -492,12 +493,12 @@ class _PayrollRecordFormDialogState
       margin: const EdgeInsets.only(top: 4, bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B4332).withOpacity(.06),
+        color: Brand.navy.withOpacity(.06),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 19, color: const Color(0xFF1B4332)),
+          Icon(icon, size: 19, color: Brand.navy),
 
           const SizedBox(width: 8),
 
@@ -595,13 +596,13 @@ class _PayrollRecordFormDialogState
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B4332).withOpacity(.07),
+        color: Brand.navy.withOpacity(.07),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF1B4332).withOpacity(.14)),
+        border: Border.all(color: Brand.navy.withOpacity(.14)),
       ),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF1B4332)),
+          Icon(icon, color: Brand.navy),
 
           const SizedBox(width: 10),
 

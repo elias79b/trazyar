@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_period_decision.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -390,6 +391,15 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
         ),
         children: [
           _Header(period: period, isClosed: isClosed),
+          if (period['status'] == 'submitted_to_consultant')
+            ConsultantPeriodDecision(
+              periodId: widget.periodId,
+              rpc: 'process_income_receivable_fiscal_period',
+              onChanged: () {
+                ref.invalidate(incomeReceivableFiscalPeriodProvider(widget.periodId));
+                ref.invalidate(incomeReceivablesProvider(widget.periodId));
+              },
+            ),
           const SizedBox(height: 18),
           _SummarySection(
             recognizedTotal: recognizedTotal,

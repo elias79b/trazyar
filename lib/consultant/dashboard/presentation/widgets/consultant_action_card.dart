@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 
 class ConsultantActionCard extends StatelessWidget {
@@ -87,7 +88,7 @@ class ConsultantActionCard extends StatelessWidget {
               FontWeight.w900,
 
               color:
-              Color(0xFF17211D),
+              Brand.ink,
 
             ),
 
@@ -159,7 +160,7 @@ class _ActionRow extends StatelessWidget {
       BoxDecoration(
 
         color:
-        const Color(0xFFF8FAF9),
+        Brand.canvas,
 
 
         borderRadius:
@@ -363,7 +364,7 @@ class _ActionRow extends StatelessWidget {
         return Colors.orange;
 
       case ActionPriority.done:
-        return const Color(0xFF2D6A4F);
+        return Brand.navy;
 
     }
 

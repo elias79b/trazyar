@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 class ConsultantWorkflowCard extends StatelessWidget {
   const ConsultantWorkflowCard({super.key});
@@ -58,7 +59,7 @@ class ConsultantWorkflowCard extends StatelessWidget {
 
               fontWeight: FontWeight.w900,
 
-              color: Color(0xFF17211D),
+              color: Brand.ink,
             ),
           ),
 
@@ -86,7 +87,7 @@ class _WorkflowRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
 
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAF9),
+        color: Brand.canvas,
 
         borderRadius: BorderRadius.circular(15),
       ),
@@ -152,7 +153,7 @@ class _WorkflowRow extends StatelessWidget {
         return Colors.orange;
 
       case WorkflowStatus.done:
-        return const Color(0xFF2D6A4F);
+        return Brand.navy;
 
       case WorkflowStatus.warning:
         return Colors.red;
