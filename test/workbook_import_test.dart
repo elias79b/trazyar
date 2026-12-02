@@ -7,18 +7,28 @@ import 'package:tarazyar/shared/domain/workbook_import.dart';
 import 'package:tarazyar/shared/domain/workbook_table.dart';
 
 void main() {
-  test('uses the bank statement closing value to calculate reconciliation', () {
+  test('calculates ledger and discrepancy from decimal bank inputs', () {
     final workbook = _xlsx([
       WorkbookImport.bankHeaders,
-      ['بانک آزمایشی', '۰۰۲۳', '10', '100', '30', '60', '70', '-10'],
+      [
+        'بانک آزمایشی',
+        '۰۰۲۳',
+        '۱۰٫۲۵',
+        '100.50',
+        '30.25',
+        '60.75',
+        '70',
+        '-10',
+      ],
     ]);
     final result = WorkbookImport.bank(
       WorkbookTable.read(workbook),
       accounts: const [(id: 'bank', label: 'بانک آزمایشی', code: '0023')],
     );
     expect(result.errors, isEmpty);
-    expect(result.values.single['closing'], 60);
-    expect(result.values.single['discrepancy'], -10);
+    expect(result.values.single['closing'], 60.75);
+    expect(result.values.single['ledger'], 80.50);
+    expect(result.values.single['discrepancy'], -19.75);
   });
 
   test(

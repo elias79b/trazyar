@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/consultant/companies/payroll/data/payroll_cost_center_record_model.dart';
 
 final accountantPayrollPeriodsProvider =
     FutureProvider.family<AccountantPayrollPeriodsData, String>((
@@ -23,6 +24,8 @@ class AccountantPayrollPeriod {
   final double totalGrossSalary;
   final double totalDeductions;
   final double totalNetSalary;
+  final double? totalUnitCost;
+  final int unitCount;
 
   const AccountantPayrollPeriod({
     required this.id,
@@ -37,6 +40,8 @@ class AccountantPayrollPeriod {
     this.totalGrossSalary = 0,
     this.totalDeductions = 0,
     this.totalNetSalary = 0,
+    this.totalUnitCost,
+    this.unitCount = 0,
   });
 
   String get normalizedStatus => status.trim().toLowerCase();
@@ -135,6 +140,10 @@ class AccountantPayrollPeriodsRepository {
             'other_deductions, advance_amount, net_salary',
           )
           .eq('company_id', companyId),
+      _supabase
+          .from('payroll_cost_center_records')
+          .select()
+          .eq('company_id', companyId),
     ]);
 
     final periodRows = List<Map<String, dynamic>>.from(results[0] as List);
@@ -170,6 +179,14 @@ class AccountantPayrollPeriodsRepository {
       stat.totalNetSalary += _toDouble(row['net_salary']);
     }
 
+    final unitStats = <String, (int, int, double)>{};
+    for (final row in List<Map<String, dynamic>>.from(results[2] as List)) {
+      final unit = PayrollCostCenterRecordModel.fromMap(row);
+      final (units, employees, cost) = unitStats[unit.payrollPeriodId] ?? (0, 0, 0.0);
+      unitStats[unit.payrollPeriodId] = (units + 1,
+          employees + unit.employeeCount, cost + unit.totalPayrollCost);
+    }
+
     final periods =
         periodRows.map((row) {
           final id = row['id'].toString();
@@ -184,7 +201,9 @@ class AccountantPayrollPeriodsRepository {
             notes: row['notes']?.toString(),
             createdAt: _toDateTime(row['created_at']),
             updatedAt: _toDateTime(row['updated_at']),
-            employeeCount: stat?.employeeIds.length ?? 0,
+            employeeCount: unitStats[id]?.$2 ?? stat?.employeeIds.length ?? 0,
+            totalUnitCost: unitStats[id]?.$3,
+            unitCount: unitStats[id]?.$1 ?? 0,
             totalGrossSalary: stat?.totalGrossSalary ?? 0,
             totalDeductions: stat?.totalDeductions ?? 0,
             totalNetSalary: stat?.totalNetSalary ?? 0,

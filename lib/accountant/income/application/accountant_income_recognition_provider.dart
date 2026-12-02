@@ -180,6 +180,7 @@ class AccountantIncomeRecognition {
   final String fiscalPeriodId;
   final String categoryId;
   final double amount;
+  final Map<String, double> breakdown;
   final String? description;
   final String? createdBy;
   final DateTime? createdAt;
@@ -191,6 +192,7 @@ class AccountantIncomeRecognition {
     required this.fiscalPeriodId,
     required this.categoryId,
     required this.amount,
+    this.breakdown = const {},
     required this.description,
     required this.createdBy,
     required this.createdAt,
@@ -327,6 +329,7 @@ class AccountantIncomeRecognitionRepository {
           fiscal_period_id,
           category_id,
           amount,
+          breakdown,
           description,
           created_by,
           created_at,
@@ -352,6 +355,10 @@ class AccountantIncomeRecognitionRepository {
         categoryId:
         row['category_id'].toString(),
         amount: _toDouble(row['amount']),
+        breakdown: {
+          for (final item in (row['breakdown'] as List? ?? const []))
+            item['subcategory_id'].toString(): _toDouble(item['amount']),
+        },
         description:
         row['description']?.toString(),
         createdBy:
@@ -369,6 +376,7 @@ class AccountantIncomeRecognitionRepository {
     required String companyId,
     required String categoryId,
     required double amount,
+    Map<String, double> breakdown = const {},
     String? description,
   }) async {
     await _ensureEditable(periodId);
@@ -381,46 +389,19 @@ class AccountantIncomeRecognitionRepository {
       );
     }
 
-    final existing = await _client
-        .from('income_recognitions')
-        .select('id')
-        .eq(
-      'fiscal_period_id',
-      periodId,
-    )
-        .eq(
-      'category_id',
-      categoryId,
-    )
-        .maybeSingle();
-
-    if (existing == null) {
-      await _client
-          .from('income_recognitions')
-          .insert({
-        'company_id': companyId,
-        'fiscal_period_id': periodId,
-        'category_id': categoryId,
-        'amount': amount,
-        'description':
-        _cleanText(description),
-        'created_by': user.id,
-      });
-    } else {
-      await _client
-          .from('income_recognitions')
-          .update({
-        'amount': amount,
-        'description':
-        _cleanText(description),
-        'updated_at':
-        DateTime.now().toIso8601String(),
-      })
-          .eq(
-        'id',
-        existing['id'].toString(),
-      );
-    }
+    await _client.from('income_recognitions').upsert({
+      'company_id': companyId,
+      'fiscal_period_id': periodId,
+      'category_id': categoryId,
+      'amount': amount,
+      'description': _cleanText(description),
+      'created_by': user.id,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'breakdown': breakdown.isEmpty ? null : [
+        for (final entry in breakdown.entries)
+          {'subcategory_id': entry.key, 'amount': entry.value},
+      ],
+    }, onConflict: 'fiscal_period_id,category_id');
   }
 
   static Future<void> deleteRecognition({

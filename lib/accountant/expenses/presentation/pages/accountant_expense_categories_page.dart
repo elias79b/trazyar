@@ -598,6 +598,9 @@ color: theme.colorScheme.onSurfaceVariant,
 ],
 ),
 ),
+if (category.isPayroll)
+const Tooltip(message: 'خودکار از حقوق و دستمزد', child: Icon(Icons.lock_outline))
+else
 PopupMenuButton<String>(
 tooltip: 'عملیات',
 onSelected: (value) {

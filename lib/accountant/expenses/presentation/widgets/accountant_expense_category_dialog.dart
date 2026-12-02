@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/payroll_expense.dart';
 import 'package:flutter/material.dart';
 
 import 'package:tarazyar/accountant/expenses/application/accountant_expense_categories_provider.dart';
@@ -60,6 +61,11 @@ class _AccountantExpenseCategoryDialogState
 
     if (_expenseType != 'operational' && _expenseType != 'non_operational') {
       _showError('نوع هزینه را انتخاب کنید.');
+      return;
+    }
+
+    if (isPayrollExpenseCategory(_codeController.text, name)) {
+      _showError('حقوق و دستمزد به‌صورت خودکار از ماژول حقوق ثبت می‌شود.');
       return;
     }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ============================================================
@@ -53,6 +54,7 @@ import 'package:tarazyar/accountant/payroll/pages/accountant_payroll_dashboard_p
 import 'package:tarazyar/accountant/payroll/pages/accountant_payroll_employees_page.dart';
 import 'package:tarazyar/accountant/payroll/pages/accountant_payroll_contracts_page.dart';
 import 'package:tarazyar/accountant/payroll/pages/accountant_payroll_periods_page.dart';
+import 'package:tarazyar/accountant/payroll/pages/accountant_payroll_units_page.dart';
 import 'package:tarazyar/accountant/payroll/pages/accountant_payroll_records_page.dart';
 import 'package:tarazyar/accountant/payroll/pages/accountant_cost_centers_page.dart';
 
@@ -630,7 +632,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             );
           }
 
-          return AccountantPayrollRecordsPage(
+          return AccountantPayrollUnitsPage(
             periodId: periodId,
           );
         },
@@ -2546,6 +2548,43 @@ class _AccountantReceivablePeriodsPageState
         _AccountantReceivablePeriodsPage> {
   late Future<
       List<Map<String, dynamic>>> _future;
+  bool _creatingYear = false;
+
+  Future<void> _createYear() async {
+    final year = await showDialog<int>(
+      context: context,
+      builder: (_) => const _ReceivableYearDialog(),
+    );
+    if (!mounted || year == null || _creatingYear) return;
+    setState(() => _creatingYear = true);
+    try {
+      await Supabase.instance.client.rpc('create_income_receivable_fiscal_year', params: {
+        'p_company_id': widget.companyId,
+        'p_year': year,
+      });
+      if (!mounted) return;
+      await _refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ماه‌های سال مالی مطالبات آماده شد.')),
+      );
+    } on PostgrestException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } on Exception {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ایجاد دورهٔ مطالبات انجام نشد. دوباره تلاش کنید.')),
+      );
+    } finally {
+      if (mounted) setState(() => _creatingYear = false);
+    }
+  }
+
+  Widget _createYearButton() => FilledButton.icon(
+    onPressed: _creatingYear ? null : _createYear,
+    icon: const Icon(Icons.calendar_month_outlined),
+    label: Text(_creatingYear ? 'در حال ایجاد ماه‌ها' : 'ایجاد سال و ماه‌های دریافتنی'),
+  );
 
   @override
   void initState() {
@@ -2698,11 +2737,7 @@ class _AccountantReceivablePeriodsPageState
                   const SizedBox(
                     height: 8,
                   ),
-                  const Text(
-                    'این صفحه فقط ماه‌های مستقل مطالبات را نمایش می‌دهد.',
-                    textAlign:
-                    TextAlign.center,
-                  ),
+                  _createYearButton(),
                 ],
               ),
             );
@@ -2743,12 +2778,16 @@ class _AccountantReceivablePeriodsPageState
               const EdgeInsets.all(
                 24,
               ),
-              itemCount:
-              years.length,
+              itemCount: years.length + 1,
               itemBuilder:
                   (context, index) {
-                final year =
-                years[index];
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Align(alignment: AlignmentDirectional.centerStart, child: _createYearButton()),
+                  );
+                }
+                final year = years[index - 1];
 
                 final yearPeriods =
                     grouped[year] ?? [];
@@ -2765,6 +2804,56 @@ class _AccountantReceivablePeriodsPageState
       ),
     );
   }
+}
+
+class _ReceivableYearDialog extends StatefulWidget {
+  const _ReceivableYearDialog();
+
+  @override
+  State<_ReceivableYearDialog> createState() => _ReceivableYearDialogState();
+}
+
+class _ReceivableYearDialogState extends State<_ReceivableYearDialog> {
+  final _form = GlobalKey<FormState>();
+  late final _year = TextEditingController(text: Jalali.now().year.toString());
+
+  int? get _parsed => int.tryParse(_year.text.trim().replaceAllMapped(
+    RegExp('[۰-۹٠-٩]'),
+    (match) => (match[0]!.codeUnitAt(0) % 16).toString(),
+  ));
+
+  @override
+  void dispose() {
+    _year.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('سال مالی دریافتنی'),
+    content: Form(
+      key: _form,
+      child: TextFormField(
+        autofocus: true,
+        controller: _year,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(labelText: 'سال شمسی'),
+        validator: (_) {
+          final year = _parsed;
+          return year != null && year >= 1300 && year <= 1600 ? null : 'سال شمسی معتبر وارد کنید.';
+        },
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+      FilledButton(
+        onPressed: () {
+          if (_form.currentState!.validate()) Navigator.pop(context, _parsed);
+        },
+        child: const Text('ایجاد یا تکمیل ۱۲ ماه'),
+      ),
+    ],
+  );
 }
 
 // ============================================================

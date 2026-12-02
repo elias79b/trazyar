@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/payroll_expense.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -269,6 +270,8 @@ class AccountantExpenseCategory {
   final String? createdBy;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  bool get isPayroll => isPayrollExpenseCategory(code, name);
 
   bool get isOperational {
     return expenseType == 'operational';

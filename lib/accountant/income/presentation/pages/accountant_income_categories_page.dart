@@ -1,3 +1,4 @@
+import 'income_subcategories_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -972,6 +973,18 @@ class _CategoryTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: _CodeBadge(code: code),
             ),
+          IconButton(
+            tooltip: 'مدیریت زیرسرفصل‌ها',
+            icon: const Icon(Icons.account_tree_outlined),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => IncomeSubcategoriesDialog(
+                companyId: category['company_id'].toString(),
+                parentId: category['id'].toString(),
+                parentName: name,
+              ),
+            ),
+          ),
           if (!isSystem)
             PopupMenuButton<String>(
               tooltip: 'عملیات',

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/accountant/banking/application/accountant_fiscal_period_entry_provider.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_scaffold.dart';
 import 'package:tarazyar/shared/domain/workbook_import.dart';
@@ -69,32 +71,22 @@ class _AccountantFiscalPeriodEntryPageState
   }
 
   double _parse(String value) {
-    return double.tryParse(_plainNumber(value)) ?? 0;
+    return parseAccountingAmount(value) ?? 0;
   }
 
-  String _plainNumber(String value) =>
-      value
-          .replaceAllMapped(
-            RegExp('[۰-۹٠-٩]'),
-            (match) => (match[0]!.codeUnitAt(0) % 16).toString(),
-          )
-          .replaceAll(RegExp('[,٬]'), '')
-          .trim();
-
   String _money(double value) {
-    final rounded = value.round();
-    final text = rounded.toString();
+    return NumberFormat('#,##0.##', 'fa').format(value);
+  }
 
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < text.length; i++) {
-      if (i > 0 && (text.length - i) % 3 == 0) {
-        buffer.write(',');
-      }
-      buffer.write(text[i]);
-    }
-
-    return buffer.toString();
+  void _recalculateBank(Map<String, TextEditingController> fields) {
+    final ledger = bankLedgerBalance(
+      _parse(fields['opening']!.text),
+      _parse(fields['debit']!.text),
+      _parse(fields['credit']!.text),
+    );
+    fields['ledger']!.text = accountingAmountText(ledger);
+    fields['discrepancy']!.text = accountingAmountText(bankDiscrepancy(_parse(fields['closing']!.text), ledger));
+    setState(() {});
   }
 
   void _recalculateDiscrepancy(Map<String, TextEditingController> fields) {
@@ -116,14 +108,11 @@ class _AccountantFiscalPeriodEntryPageState
     ]) {
       for (final fields in group.values) {
         for (final entry in fields.entries) {
-          if (entry.key == 'discrepancy') continue;
-          final text = _plainNumber(entry.value.text);
+          if (entry.key == 'discrepancy' || group == _bankControllers && entry.key == 'ledger') continue;
+          final text = entry.value.text.trim();
           if (text.isEmpty) continue;
-          final amount = double.tryParse(text);
-          if (amount == null ||
-              !amount.isFinite ||
-              amount.abs() > 9007199254740991) {
-            _showError('مبلغ‌های نامعتبر را در فرم دوره اصلاح کنید.');
+          if (parseAccountingAmount(text) == null) {
+            _showError('مبلغ را به صورت عدد با حداکثر دو رقم اعشار وارد کنید.');
             return;
           }
         }
@@ -140,8 +129,8 @@ class _AccountantFiscalPeriodEntryPageState
         final debit = _parse(fields['debit']!.text);
         final credit = _parse(fields['credit']!.text);
         final closing = _parse(fields['closing']!.text);
-        final ledger = _parse(fields['ledger']!.text);
-        final discrepancy = closing - ledger;
+        final ledger = bankLedgerBalance(opening, debit, credit);
+        final discrepancy = bankDiscrepancy(closing, ledger);
 
         await AccountantFiscalPeriodEntryRepository.saveBankAccount(
           periodId: data.period.id,
@@ -575,10 +564,14 @@ class _AccountantFiscalPeriodEntryPageState
                           text: _formatNumber(item.closingBalance),
                         ),
                         'ledger': TextEditingController(
-                          text: _formatNumber(item.ledgerBalance),
+                          text: data.period.canEdit
+                              ? accountingAmountText(bankLedgerBalance(item.openingBalance, item.debitTurnover, item.creditTurnover))
+                              : _formatNumber(item.ledgerBalance),
                         ),
                         'discrepancy': TextEditingController(
-                          text: _formatNumber(item.discrepancy),
+                          text: data.period.canEdit
+                              ? accountingAmountText(bankDiscrepancy(item.closingBalance, bankLedgerBalance(item.openingBalance, item.debitTurnover, item.creditTurnover)))
+                              : _formatNumber(item.discrepancy),
                         ),
                       },
                     );
@@ -590,6 +583,13 @@ class _AccountantFiscalPeriodEntryPageState
                       compact: compact,
                     );
                   }),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'جمع مانده دفاتر · ${_money(_bankControllers.values.fold<double>(0, (total, fields) => total + (double.tryParse(fields['ledger']!.text) ?? 0)))} ریال',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
                 ],
               ),
     );
@@ -600,7 +600,7 @@ class _AccountantFiscalPeriodEntryPageState
   ) => WorkbookImportButton(
     headers: WorkbookImport.bankHeaders,
     instructions:
-        'فایل مربوط به همین دوره را انتخاب کنید. شماره حساب را در اکسل با قالب متن وارد کنید. پس از انتقال، فرم دوره را بازبینی و ذخیره کنید.',
+        'شماره حساب را در اکسل با قالب متن وارد کنید. ماندهٔ دفاتر و مغایرت از گردش‌ها دوباره محاسبه می‌شوند. پس از انتقال، فرم دوره را بازبینی و ذخیره کنید.',
     confirmLabel: 'انتقال به فرم',
     successLabel: (count) => '$count ردیف به فرم دوره منتقل شد.',
     validate:
@@ -619,8 +619,8 @@ class _AccountantFiscalPeriodEntryPageState
       final account = data.bankAccounts.firstWhere(
         (account) => account.bankAccountId == row['account_id'],
       );
-      final closing = _money((row['closing'] as int).toDouble());
-      final discrepancy = _money((row['discrepancy'] as int).toDouble());
+      final closing = _money((row['closing'] as num).toDouble());
+      final discrepancy = _money((row['discrepancy'] as num).toDouble());
       return '${account.bankName} (${account.accountNumber}) — مانده $closing، مغایرت $discrepancy ریال';
     },
     save: (rows) async {
@@ -630,6 +630,7 @@ class _AccountantFiscalPeriodEntryPageState
           field.value.text = row[field.key].toString();
         }
       }
+      if (mounted) setState(() {});
     },
   );
 
@@ -790,20 +791,19 @@ class _AccountantFiscalPeriodEntryPageState
       icon: Icons.account_balance_rounded,
       enabled: enabled,
       children: [
-        _field(fields['opening']!, 'مانده افتتاحیه', enabled),
-        _field(fields['debit']!, 'گردش بدهکار', enabled),
-        _field(fields['credit']!, 'گردش بستانکار', enabled),
+        _field(fields['opening']!, 'مانده افتتاحیه', enabled, onChanged: (_) => _recalculateBank(fields)),
+        _field(fields['debit']!, 'گردش بدهکار', enabled, onChanged: (_) => _recalculateBank(fields)),
+        _field(fields['credit']!, 'گردش بستانکار', enabled, onChanged: (_) => _recalculateBank(fields)),
         _field(
           fields['closing']!,
           'مانده پایان',
           enabled,
-          onChanged: (_) => _recalculateDiscrepancy(fields),
+          onChanged: (_) => _recalculateBank(fields),
         ),
         _field(
           fields['ledger']!,
-          'مانده دفتر',
-          enabled,
-          onChanged: (_) => _recalculateDiscrepancy(fields),
+          'مانده دفاتر (محاسبه‌شده)',
+          false,
         ),
         _field(fields['discrepancy']!, 'مغایرت', false),
       ],
@@ -969,7 +969,7 @@ class _AccountantFiscalPeriodEntryPageState
     return TextFormField(
       controller: controller,
       enabled: enabled,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
       textDirection: TextDirection.ltr,
       onChanged: onChanged,
       decoration: InputDecoration(

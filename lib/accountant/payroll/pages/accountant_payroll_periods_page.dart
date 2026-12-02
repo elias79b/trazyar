@@ -605,14 +605,16 @@ class _MonthCard extends StatelessWidget {
                     ),
                     Expanded(
                       child: _MonthMetric(
-                        title: 'ناخالص',
-                        value: _money(period!.totalGrossSalary),
+                        title: period!.unitCount > 0 ? 'واحد' : 'ناخالص',
+                        value: period!.unitCount > 0
+                            ? _number(period!.unitCount)
+                            : _money(period!.totalGrossSalary),
                       ),
                     ),
                     Expanded(
                       child: _MonthMetric(
-                        title: 'خالص',
-                        value: _money(period!.totalNetSalary),
+                        title: period!.totalUnitCost != null ? 'هزینهٔ حقوق' : 'خالص',
+                        value: _money(period!.totalUnitCost ?? period!.totalNetSalary),
                       ),
                     ),
                   ],

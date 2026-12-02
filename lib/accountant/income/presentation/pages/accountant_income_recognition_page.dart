@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/finance_workbook_import.dart';
-import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+
+import '../../application/income_subcategories_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_scaffold.dart';
@@ -29,7 +32,28 @@ class AccountantIncomeRecognitionPage extends ConsumerWidget {
                   ref.invalidate(accountantIncomeRecognitionProvider(periodId));
                 },
               ),
-          data: (data) => _RecognitionContent(data: data, periodId: periodId),
+          data: (data) {
+            final subcategories = incomeSubcategoriesProvider(
+              data.period.companyId,
+            );
+            return ref
+                .watch(subcategories)
+                .when(
+                  loading:
+                      () => const Center(child: CircularProgressIndicator()),
+                  error:
+                      (error, _) => _ErrorView(
+                        message: error.toString(),
+                        onRetry: () => ref.invalidate(subcategories),
+                      ),
+                  data:
+                      (items) => _RecognitionContent(
+                        data: data,
+                        periodId: periodId,
+                        subcategories: items,
+                      ),
+                );
+          },
         ),
       ),
     );
@@ -40,7 +64,13 @@ class _RecognitionContent extends ConsumerWidget {
   final AccountantIncomeRecognitionData data;
   final String periodId;
 
-  const _RecognitionContent({required this.data, required this.periodId});
+  const _RecognitionContent({
+    required this.data,
+    required this.periodId,
+    required this.subcategories,
+  });
+
+  final List<IncomeSubcategory> subcategories;
 
   Future<void> _save(
     BuildContext context,
@@ -52,7 +82,21 @@ class _RecognitionContent extends ConsumerWidget {
     final result = await showDialog<_IncomeResult>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _IncomeDialog(category: category, existing: existing),
+      builder:
+          (_) => _IncomeDialog(
+            category: category,
+            existing: existing,
+            children:
+                subcategories
+                    .where(
+                      (item) =>
+                          item.parentId == category.id &&
+                          (item.isActive ||
+                              (existing?.breakdown.containsKey(item.id) ??
+                                  false)),
+                    )
+                    .toList(),
+          ),
     );
 
     if (result == null) return;
@@ -63,6 +107,7 @@ class _RecognitionContent extends ConsumerWidget {
         companyId: data.period.companyId,
         categoryId: category.id,
         amount: result.amount,
+        breakdown: result.breakdown,
         description: result.description,
       );
 
@@ -233,14 +278,32 @@ class _RecognitionContent extends ConsumerWidget {
                     year: data.period.year,
                     month: data.period.month,
                     categories: [
-                      for (final category in data.categories)
+                      for (final category in data.categories.where(
+                        (category) =>
+                            !subcategories.any(
+                              (item) =>
+                                  item.parentId == category.id && item.isActive,
+                            ) &&
+                            (data
+                                    .recognitionForCategory(category.id)
+                                    ?.breakdown
+                                    .isEmpty ??
+                                true),
+                      ))
                         if (category.isActive)
                           (
-                            item: (id: category.id, label: category.name, code: category.code),
+                            item: (
+                              id: category.id,
+                              label: category.name,
+                              code: category.code,
+                            ),
                             operational: category.isOperational,
                           ),
                     ],
-                    onSaved: () => ref.invalidate(accountantIncomeRecognitionProvider(periodId)),
+                    onSaved:
+                        () => ref.invalidate(
+                          accountantIncomeRecognitionProvider(periodId),
+                        ),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -252,6 +315,7 @@ class _RecognitionContent extends ConsumerWidget {
                   icon: Icons.trending_up_rounded,
                   categories: operational,
                   data: data,
+                  subcategories: subcategories,
                   mobile: mobile,
                   onSave: (category) => _save(context, ref, category),
                   onDelete: (recognition) => _delete(context, ref, recognition),
@@ -263,6 +327,7 @@ class _RecognitionContent extends ConsumerWidget {
                   icon: Icons.account_balance_rounded,
                   categories: nonOperational,
                   data: data,
+                  subcategories: subcategories,
                   mobile: mobile,
                   onSave: (category) => _save(context, ref, category),
                   onDelete: (recognition) => _delete(context, ref, recognition),
@@ -454,6 +519,7 @@ class _Section extends StatelessWidget {
   final IconData icon;
   final List<AccountantIncomeCategory> categories;
   final AccountantIncomeRecognitionData data;
+  final List<IncomeSubcategory> subcategories;
   final bool mobile;
   final Future<void> Function(AccountantIncomeCategory) onSave;
   final Future<void> Function(AccountantIncomeRecognition) onDelete;
@@ -464,6 +530,7 @@ class _Section extends StatelessWidget {
     required this.icon,
     required this.categories,
     required this.data,
+    required this.subcategories,
     required this.mobile,
     required this.onSave,
     required this.onDelete,
@@ -527,6 +594,14 @@ class _Section extends StatelessWidget {
               return _RecognitionTile(
                 category: category,
                 recognition: recognition,
+                subcategories:
+                    subcategories
+                        .where(
+                          (item) =>
+                              recognition?.breakdown.containsKey(item.id) ??
+                              false,
+                        )
+                        .toList(),
                 editable: data.period.canAccountantEdit,
                 mobile: mobile,
                 onSave: () => onSave(category),
@@ -543,6 +618,7 @@ class _Section extends StatelessWidget {
 class _RecognitionTile extends StatelessWidget {
   final AccountantIncomeCategory category;
   final AccountantIncomeRecognition? recognition;
+  final List<IncomeSubcategory> subcategories;
   final bool editable;
   final bool mobile;
   final VoidCallback onSave;
@@ -551,6 +627,7 @@ class _RecognitionTile extends StatelessWidget {
   const _RecognitionTile({
     required this.category,
     required this.recognition,
+    required this.subcategories,
     required this.editable,
     required this.mobile,
     required this.onSave,
@@ -598,6 +675,21 @@ class _RecognitionTile extends StatelessWidget {
                   fontWeight: recognition == null ? null : FontWeight.w700,
                 ),
               ),
+              if (subcategories.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      for (final item in subcategories)
+                        Text(
+                          '${item.name} · ${_money(recognition!.breakdown[item.id]!)} ریال',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -644,154 +736,163 @@ class _RecognitionTile extends StatelessWidget {
 class _IncomeDialog extends StatefulWidget {
   final AccountantIncomeCategory category;
   final AccountantIncomeRecognition? existing;
+  final List<IncomeSubcategory> children;
 
-  const _IncomeDialog({required this.category, required this.existing});
+  const _IncomeDialog({
+    required this.category,
+    required this.existing,
+    required this.children,
+  });
 
   @override
   State<_IncomeDialog> createState() => _IncomeDialogState();
 }
 
 class _IncomeDialogState extends State<_IncomeDialog> {
-  late final TextEditingController _amountController;
-
-  late final TextEditingController _descriptionController;
-
-  final _formKey = GlobalKey<FormState>();
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _amount;
+  late final TextEditingController _description;
+  late final Map<String, TextEditingController> _children;
+  final _money = NumberFormat('#,##0.##', 'fa');
 
   @override
   void initState() {
     super.initState();
-
-    _amountController = TextEditingController(
-      text:
-          widget.existing == null
-              ? ''
-              : widget.existing!.amount.round().toString(),
+    final existing = widget.existing;
+    _amount = TextEditingController(
+      text: existing == null ? '' : accountingAmountText(existing.amount),
     );
-
-    _descriptionController = TextEditingController(
-      text: widget.existing?.description ?? '',
-    );
+    _description = TextEditingController(text: existing?.description ?? '');
+    _children = {
+      for (final item in widget.children)
+        item.id: TextEditingController(
+          text: _initialAmount(existing?.breakdown[item.id]),
+        ),
+    };
   }
+
+  String _initialAmount(double? value) =>
+      value == null ? '' : accountingAmountText(value);
 
   @override
   void dispose() {
-    _amountController.dispose();
-    _descriptionController.dispose();
+    _amount.dispose();
+    _description.dispose();
+    for (final field in _children.values) {
+      field.dispose();
+    }
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+  Map<String, double> get _breakdown => {
+    for (final entry in _children.entries)
+      entry.key: parseAccountingAmount(entry.value.text) ?? 0,
+  };
 
-    final amount = double.tryParse(
-      _amountController.text.replaceAll(',', '').trim(),
-    );
+  double get _total =>
+      _breakdown.values.fold<int>(
+        0,
+        (sum, value) => sum + accountingCents(value),
+      ) /
+      100;
 
-    if (amount == null) return;
-
-    Navigator.of(context).pop(
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(
+      context,
       _IncomeResult(
-        amount: amount,
-        description:
-            _descriptionController.text.trim().isEmpty
-                ? null
-                : _descriptionController.text.trim(),
+        amount:
+            _children.isEmpty ? parseAccountingAmount(_amount.text)! : _total,
+        description: _description.text.trim(),
+        breakdown: _breakdown,
+      ),
+    );
+  }
+
+  Widget _amountField(
+    TextEditingController field,
+    String label, {
+    bool mandatory = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: field,
+        onChanged: (_) => setState(() {}),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: label, suffixText: 'ریال'),
+        validator: (text) {
+          if (!mandatory && (text ?? '').trim().isEmpty) return null;
+          final value = parseAccountingAmount(text ?? '');
+          return value == null || value < 0 ? 'مبلغ معتبر وارد کنید.' : null;
+        },
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: AlertDialog(
-        title: Text(widget.existing == null ? 'ثبت درآمد' : 'ویرایش درآمد'),
-        content: SizedBox(
-          width: 500,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.category.name),
+    scrollable: true,
+    content: SizedBox(
+      width: 480,
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_children.isEmpty)
+              _amountField(_amount, 'مبلغ درآمد', mandatory: true)
+            else ...[
+              if (widget.existing != null && widget.existing!.breakdown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
-                    widget.category.name,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    'مبلغ قبلی ${_money.format(widget.existing!.amount)} ریال بود. پس از ذخیره، جمع مقادیر زیر جایگزین آن می‌شود.',
                   ),
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _amountController,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9,.]')),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'مبلغ درآمد',
-                    suffixText: 'ریال',
-                    prefixIcon: Icon(Icons.payments_outlined),
-                  ),
-                  validator: (value) {
-                    final text = value?.replaceAll(',', '').trim();
-
-                    if (text == null || text.isEmpty) {
-                      return 'مبلغ الزامی است.';
-                    }
-
-                    final amount = double.tryParse(text);
-
-                    if (amount == null || amount < 0) {
-                      return 'مبلغ معتبر نیست.';
-                    }
-
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _descriptionController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'توضیحات',
-                    hintText: 'اختیاری',
-                    prefixIcon: Icon(Icons.notes_outlined),
-                    alignLabelWithHint: true,
-                  ),
-                ),
-              ],
+              for (final item in widget.children)
+                _amountField(_children[item.id]!, item.name),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text('جمع سرفصل ${_money.format(_total)} ریال'),
+              ),
+            ],
+            TextFormField(
+              controller: _description,
+              maxLines: 2,
+              maxLength: 2000,
+              decoration: const InputDecoration(labelText: 'توضیحات اختیاری'),
             ),
-          ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('انصراف'),
-          ),
-          FilledButton.icon(
-            onPressed: _submit,
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('ذخیره'),
-          ),
-        ],
       ),
-    );
-  }
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('انصراف'),
+      ),
+      FilledButton.icon(
+        onPressed: _save,
+        icon: const Icon(Icons.save_outlined),
+        label: const Text('ذخیرهٔ درآمد'),
+      ),
+    ],
+  );
 }
 
 class _IncomeResult {
-  final double amount;
-  final String? description;
+  const _IncomeResult({
+    required this.amount,
+    required this.description,
+    required this.breakdown,
+  });
 
-  const _IncomeResult({required this.amount, required this.description});
+  final double amount;
+  final String description;
+  final Map<String, double> breakdown;
 }
 
 class _StatusChip extends StatelessWidget {
@@ -883,16 +984,6 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-String _money(double value) {
-  final text = value.round().toString();
-  final buffer = StringBuffer();
+final _incomeMoneyFormat = NumberFormat('#,##0.##', 'fa');
 
-  for (var i = 0; i < text.length; i++) {
-    if (i > 0 && (text.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-    buffer.write(text[i]);
-  }
-
-  return buffer.toString();
-}
+String _money(double value) => _incomeMoneyFormat.format(value);

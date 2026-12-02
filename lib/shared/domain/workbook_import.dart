@@ -1,4 +1,5 @@
 import 'package:shamsi_date/shamsi_date.dart';
+import 'accounting_amount.dart';
 
 import 'workbook_table.dart';
 
@@ -82,7 +83,7 @@ class WorkbookImport {
         for (final (index, label) in bankHeaders.indexed)
           [label, if (index == 1) 'شماره حساب'],
       ],
-      requiredColumns: const {0, 1, 2, 3, 4, 5, 6},
+      requiredColumns: const {0, 1, 2, 3, 4, 5},
       convert: (read) {
         final bankName = _normalize(_required(read(0), 'بانک'));
         final account = _catalog(read(1), [
@@ -90,35 +91,19 @@ class WorkbookImport {
             if (_normalize(account.label) == bankName)
               (id: account.id, label: account.code ?? '', code: null),
         ], 'شماره حساب');
-        const max = 4500000000000000;
-        final opening = _integer(
-          read(2),
-          bankHeaders[2],
-          max: max,
-          signed: true,
-        );
-        final debit = _integer(read(3), bankHeaders[3], max: max);
-        final credit = _integer(read(4), bankHeaders[4], max: max);
-        final closing = _integer(
-          read(5),
-          bankHeaders[5],
-          max: max,
-          signed: true,
-        );
-        final ledger = _integer(
-          read(6),
-          bankHeaders[6],
-          max: max,
-          signed: true,
-        );
-        final discrepancy = closing - ledger;
-        if (read(7).isNotEmpty &&
-            _integer(read(7), bankHeaders[7], max: 2 * max, signed: true) !=
-                discrepancy) {
-          throw const FormatException(
-            'مغایرت باید برابر مانده پایان ماه منهای مانده دفاتر باشد.',
-          );
+        double amountAt(int index, {bool signed = true}) {
+          final amount = parseAccountingAmount(read(index));
+          if (amount == null || (!signed && amount < 0)) {
+            throw FormatException('مبلغ «${bankHeaders[index]}» با حداکثر دو رقم اعشار وارد شود.');
+          }
+          return amount;
         }
+        final opening = amountAt(2);
+        final debit = amountAt(3, signed: false);
+        final credit = amountAt(4, signed: false);
+        final closing = amountAt(5);
+        final ledger = bankLedgerBalance(opening, debit, credit);
+        final discrepancy = bankDiscrepancy(closing, ledger);
         if (!seen.add(account)) {
           throw const FormatException('شماره حساب در همین فایل تکرار شده است.');
         }

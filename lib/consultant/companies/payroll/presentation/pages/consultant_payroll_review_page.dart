@@ -1,3 +1,5 @@
+import '../../data/payroll_cost_center_record_provider.dart';
+import '../../data/payroll_cost_center_record_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -83,16 +85,36 @@ class _ConsultantPayrollReviewPageState
                 label: const Text('دریافت دوبارهٔ دوره'),
               ),
             ),
-        data:
-            (data) =>
-                data.period.companyId == widget.companyId
-                    ? _buildPeriod(context, data)
-                    : const Center(child: Text('دوره در این شرکت پیدا نشد.')),
+        data: (data) {
+          if (data.period.companyId != widget.companyId) {
+            return const Center(child: Text('دوره در این شرکت پیدا نشد.'));
+          }
+          final unitsProvider = payrollCostCenterRecordsProvider(
+            widget.periodId,
+          );
+          return ref
+              .watch(unitsProvider)
+              .when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error:
+                    (_, _) => Center(
+                      child: OutlinedButton(
+                        onPressed: () => ref.invalidate(unitsProvider),
+                        child: const Text('دریافت دوبارهٔ ثبت حقوق واحدها'),
+                      ),
+                    ),
+                data: (units) => _buildPeriod(context, data, units),
+              );
+        },
       ),
     );
   }
 
-  Widget _buildPeriod(BuildContext context, AccountantPayrollRecordsData data) {
+  Widget _buildPeriod(
+    BuildContext context,
+    AccountantPayrollRecordsData data,
+    List<PayrollCostCenterRecordModel> units,
+  ) {
     final period = data.period;
     final status = switch (period.normalizedStatus) {
       'pending_consultant' => 'ارسال‌شده برای بررسی',
@@ -107,9 +129,13 @@ class _ConsultantPayrollReviewPageState
     };
     final money = NumberFormat.decimalPattern('fa');
     final count = NumberFormat('0', 'fa');
+    final unitTotal = units.fold<double>(
+      0,
+      (sum, unit) => sum + unit.totalPayrollCost,
+    );
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: data.records.length + 1,
+      itemCount: (units.isEmpty ? data.records.length : units.length) + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
           return Card(
@@ -130,10 +156,15 @@ class _ConsultantPayrollReviewPageState
                     spacing: 22,
                     runSpacing: 8,
                     children: [
-                      Text('${count.format(data.records.length)} سند حقوق'),
-                      Text(
-                        'جمع خالص ${money.format(data.totalNetSalary)} ریال',
-                      ),
+                      if (units.isEmpty) ...[
+                        Text('${count.format(data.records.length)} سند حقوق'),
+                        Text(
+                          'جمع خالص ${money.format(data.totalNetSalary)} ریال',
+                        ),
+                      ] else ...[
+                        Text('${count.format(units.length)} واحد'),
+                        Text('جمع هزینهٔ حقوق ${money.format(unitTotal)} ریال'),
+                      ],
                     ],
                   ),
                   if (period.normalizedStatus == 'pending_consultant') ...[
@@ -162,6 +193,18 @@ class _ConsultantPayrollReviewPageState
                     ),
                   ],
                 ],
+              ),
+            ),
+          );
+        }
+        if (units.isNotEmpty) {
+          final unit = units[index - 1];
+          return Card(
+            child: ListTile(
+              leading: const Icon(Icons.apartment_outlined),
+              title: Text(unit.costCenterName ?? 'مرکز هزینه'),
+              subtitle: Text(
+                '${count.format(unit.employeeCount)} نفر · ${money.format(unit.totalPayrollCost)} ریال',
               ),
             ),
           );

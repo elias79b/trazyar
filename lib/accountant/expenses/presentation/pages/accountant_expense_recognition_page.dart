@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/finance_workbook_import.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -25,9 +26,28 @@ class AccountantExpenseRecognitionPage extends ConsumerStatefulWidget {
 
 class _AccountantExpenseRecognitionPageState
     extends ConsumerState<AccountantExpenseRecognitionPage> {
-  final NumberFormat _numberFormat = NumberFormat('#,###');
+  final NumberFormat _numberFormat = NumberFormat('#,##0.##');
 
   final SupabaseClient _supabaseClient = Supabase.instance.client;
+
+  // مبلغ و توضیح هر سرفصل تا ذخیره یا خروج از دوره در فرم می‌ماند.
+  final _drafts = <String, (TextEditingController, TextEditingController)>{};
+  final _dirty = <String>{};
+
+  void _clearDrafts() {
+    for (final (amount, note) in _drafts.values) {
+      amount.dispose();
+      note.dispose();
+    }
+    _drafts.clear();
+    _dirty.clear();
+  }
+
+  @override
+  void dispose() {
+    _clearDrafts();
+    super.dispose();
+  }
 
   bool _busy = false;
   bool _fiscalLoading = true;
@@ -49,6 +69,7 @@ class _AccountantExpenseRecognitionPageState
 
     if (oldWidget.periodId != widget.periodId ||
         oldWidget.companyId != widget.companyId) {
+      _clearDrafts();
       ref.invalidate(accountantExpenseRecognitionProvider(widget.periodId));
 
       _loadFiscalYears();
@@ -59,6 +80,18 @@ class _AccountantExpenseRecognitionPageState
   Widget build(BuildContext context) {
     final provider = accountantExpenseRecognitionProvider(widget.periodId);
     final state = ref.watch(provider);
+    ref.listen(provider, (_, next) {
+      if (next is! AsyncData<AccountantExpenseRecognitionData>) return;
+      for (final entry in _drafts.entries) {
+        if (_dirty.contains(entry.key)) continue;
+        final saved = next.value.recognitionForCategory(entry.key);
+        final (amount, note) = entry.value;
+        final savedAmount = saved == null ? '' : accountingAmountText(saved.amount);
+        if (amount.text != savedAmount) amount.text = savedAmount;
+        final savedNote = saved?.description ?? '';
+        if (note.text != savedNote) note.text = savedNote;
+      }
+    });
 
     return AccountantScaffold(
       currentRoute: '/accountant/expenses/recognition/${widget.periodId}',
@@ -302,7 +335,7 @@ class _AccountantExpenseRecognitionPageState
                   year: data.period.year,
                   month: data.period.month,
                   categories: [
-                    for (final category in data.categories)
+                    for (final category in data.categories.where((item) => !item.isPayroll))
                       if (category.isActive)
                         (
                           item: (id: category.id, label: category.name, code: category.code),
@@ -802,15 +835,23 @@ class _AccountantExpenseRecognitionPageState
           const SizedBox(height: 6),
           Text(
             isEditable
-                ? 'برای هر سرفصل مبلغ هزینه و توضیحات را ثبت کنید.'
+                ? 'مبلغ و توضیحات را وارد کنید و برای ادامه در زمانی دیگر، ذخیرهٔ موقت را بزنید.'
                 : 'این دوره در وضعیت ${data.period.statusTitle} قرار دارد و قابل ویرایش نیست.',
             style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 18),
+          if (!data.categories.any((item) =>
+              item.isPayroll && data.recognitionForCategory(item.id) != null))
+            const ListTile(
+              leading: Icon(Icons.lock_outline),
+              title: Text('هزینهٔ حقوق و دستمزد'),
+              subtitle: Text('با تأیید نهایی حقوق، مبلغ همین ماه خودکار ثبت می‌شود.'),
+            ),
           if (data.categories.isEmpty)
             _emptyCategories()
           else
-            ...data.categories.map(
+            ...data.categories.where((item) =>
+                !item.isPayroll || data.recognitionForCategory(item.id) != null).map(
                   (category) =>
                   _categoryRow(context, data, category, isEditable, isMobile),
             ),
@@ -831,6 +872,15 @@ class _AccountantExpenseRecognitionPageState
       bool isMobile,
       ) {
     final recognition = data.recognitionForCategory(category.id);
+    if (category.isPayroll) {
+      return ListTile(
+        leading: const Icon(Icons.lock_outline),
+        title: Text(category.name),
+        subtitle: Text(recognition?.description ??
+            'مبلغ ذخیره‌شده برای حقوق و دستمزد'),
+        trailing: Text('${_formatNumber(recognition?.amount ?? 0)} ریال'),
+      );
+    }
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -978,225 +1028,138 @@ class _AccountantExpenseRecognitionPageState
     );
   }
 
-  Widget _amountField(
-      BuildContext context,
-      AccountantExpenseRecognitionData data,
-      AccountantExpenseCategory category,
-      AccountantExpenseRecognition? recognition,
-      bool editable,
-      ) {
-    final controller = TextEditingController(
-      text:
-      recognition == null || recognition.amount == 0
-          ? ''
-          : _formatNumber(recognition.amount),
-    );
+  (TextEditingController, TextEditingController) _fields(
+    AccountantExpenseCategory category,
+    AccountantExpenseRecognition? saved,
+  ) => _drafts.putIfAbsent(category.id, () => (
+    TextEditingController(
+      text: saved == null ? '' : accountingAmountText(saved.amount),
+    ),
+    TextEditingController(text: saved?.description ?? ''),
+  ));
 
+  Widget _amountField(
+    BuildContext context,
+    AccountantExpenseRecognitionData data,
+    AccountantExpenseCategory category,
+    AccountantExpenseRecognition? recognition,
+    bool editable,
+  ) {
     return TextField(
-      controller: controller,
+      key: ValueKey('expense-amount-${category.id}'),
+      controller: _fields(category, recognition).$1,
       enabled: editable && !_busy,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: 'مبلغ',
-        suffixText: 'ریال',
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 12,
-        ),
-      ),
-      onSubmitted: (_) {
-        if (editable) {
-          _saveFromControllers(
-            context: context,
-            data: data,
-            category: category,
-            amountController: controller,
-            description: recognition?.description ?? '',
-          );
-        }
-      },
-      onTapOutside: (_) {
-        if (editable && controller.text.trim().isNotEmpty) {
-          _saveFromControllers(
-            context: context,
-            data: data,
-            category: category,
-            amountController: controller,
-            description: recognition?.description ?? '',
-            showMessage: false,
-          );
-        }
-      },
+      decoration: const InputDecoration(labelText: 'مبلغ', suffixText: 'ریال'),
+      onChanged: (_) => _markDirty(category.id),
     );
   }
 
   Widget _descriptionField(
-      BuildContext context,
-      AccountantExpenseRecognitionData data,
-      AccountantExpenseCategory category,
-      AccountantExpenseRecognition? recognition,
-      bool editable,
-      ) {
-    final controller = TextEditingController(
-      text: recognition?.description ?? '',
-    );
-
+    BuildContext context,
+    AccountantExpenseRecognitionData data,
+    AccountantExpenseCategory category,
+    AccountantExpenseRecognition? recognition,
+    bool editable,
+  ) {
     return TextField(
-      controller: controller,
+      key: ValueKey('expense-note-${category.id}'),
+      controller: _fields(category, recognition).$2,
       enabled: editable && !_busy,
-      maxLines: 1,
-      decoration: InputDecoration(
-        labelText: 'توضیحات',
-        hintText: 'توضیحات اختیاری',
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 12,
-        ),
-      ),
-      onSubmitted: (_) {
-        if (editable) {
-          final amount = recognition?.amount ?? 0;
-
-          if (amount > 0) {
-            _saveRecognition(
-              context: context,
-              category: category,
-              amount: amount,
-              description: controller.text,
-              recognitionId: recognition?.id,
-            );
-          }
-        }
-      },
+      decoration: const InputDecoration(labelText: 'توضیحات'),
+      onChanged: (_) => _markDirty(category.id),
     );
   }
 
-  // ============================================================
-  // SUBMIT
-  // ============================================================
+  void _markDirty(String categoryId) {
+    if (_dirty.add(categoryId)) setState(() {});
+  }
 
   Widget _buildSubmitButton(
-      BuildContext context,
-      AccountantExpenseRecognitionData data,
-      ) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: FilledButton.icon(
-        onPressed: _busy ? null : () => _submitToCompanyAdmin(context, data),
-        icon:
-        _busy
-            ? const SizedBox(
-          width: 17,
-          height: 17,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Colors.white,
-          ),
-        )
-            : const Icon(Icons.send_outlined),
-        label: const Text('ارسال به مدیر شرکت'),
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+    BuildContext context,
+    AccountantExpenseRecognitionData data,
+  ) => Wrap(
+    spacing: 10,
+    runSpacing: 10,
+    children: [
+      OutlinedButton.icon(
+        onPressed: _busy || _dirty.isEmpty
+            ? null
+            : () => _saveChanges(context, data),
+        icon: const Icon(Icons.save_outlined),
+        label: const Text('ذخیرهٔ موقت'),
       ),
-    );
-  }
+      FilledButton.icon(
+        onPressed: _busy ? null : () => _submitToCompanyAdmin(context, data),
+        icon: const Icon(Icons.send_outlined),
+        label: const Text('ارسال به مدیر شرکت'),
+      ),
+      if (_busy)
+        const SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+    ],
+  );
 
-  // ============================================================
-  // SAVE
-  // ============================================================
-
-  Future<void> _saveFromControllers({
-    required BuildContext context,
-    required AccountantExpenseRecognitionData data,
-    required AccountantExpenseCategory category,
-    required TextEditingController amountController,
-    required String description,
-    bool showMessage = true,
+  Future<void> _saveChanges(
+    BuildContext context,
+    AccountantExpenseRecognitionData data, {
+    bool submit = false,
   }) async {
-    final amount = _parseAmount(amountController.text);
+    if (!mounted || _busy) return;
 
-    if (amount <= 0) {
-      return;
+    final values = <Map<String, dynamic>>[];
+    for (final category in data.categories.where((c) => _dirty.contains(c.id))) {
+      final (amount, note) = _fields(category, null);
+      final description = note.text.trim();
+      final value = amount.text.trim().isEmpty
+          ? 0.0
+          : parseAccountingAmount(amount.text);
+      if (value == null || value < 0 || description.length > 2000) {
+        _showMessage(context, 'مبلغ یا توضیحات «${category.name}» معتبر نیست.',
+            isError: true);
+        return;
+      }
+      values.add({
+        'category_id': category.id,
+        'amount': value,
+        'description': description.isEmpty ? null : description,
+      });
     }
 
-    await _saveRecognition(
-      context: context,
-      category: category,
-      amount: amount,
-      description: description,
-      recognitionId: data.recognitionForCategory(category.id)?.id,
-      showMessage: showMessage,
-    );
-  }
-
-  Future<void> _saveRecognition({
-    required BuildContext context,
-    required AccountantExpenseCategory category,
-    required double amount,
-    required String description,
-    String? recognitionId,
-    bool showMessage = true,
-  }) async {
-    if (_busy) {
-      return;
-    }
-
-    setState(() {
-      _busy = true;
-    });
-
+    setState(() => _busy = true);
     try {
-      final repository = AccountantExpenseRecognitionRepository(
-        _supabaseClient,
-      );
-
-      await repository.saveRecognition(
-        periodId: widget.periodId,
-        companyId: widget.companyId,
-        categoryId: category.id,
-        amount: amount,
-        description: description,
-        recognitionId: recognitionId,
-      );
-
-      ref.invalidate(accountantExpenseRecognitionProvider(widget.periodId));
-
-      if (mounted && showMessage) {
-        _showMessage(context, 'هزینه با موفقیت ثبت شد.');
+      if (values.isNotEmpty) {
+        await _supabaseClient.rpc('import_accounting_recognitions', params: {
+          'p_module': 'expense',
+          'p_period_id': data.period.id,
+          'p_values': values,
+        });
+        if (!mounted || widget.periodId != data.period.id) return;
+        _dirty.clear();
+      }
+      if (submit) {
+        await AccountantExpenseRecognitionRepository(_supabaseClient)
+            .processPeriod(
+              periodId: data.period.id,
+              action: 'submit_to_company_admin',
+            );
+      }
+      if (mounted && context.mounted && widget.periodId == data.period.id) {
+        _showMessage(context, submit
+            ? 'دوره به مدیر شرکت ارسال شد.'
+            : 'پیش‌نویس هزینه ذخیره شد.');
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && context.mounted) {
         _showMessage(context, _errorMessage(error), isError: true);
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _busy = false;
-        });
+        ref.invalidate(accountantExpenseRecognitionProvider(data.period.id));
+        setState(() => _busy = false);
       }
     }
   }
@@ -1235,39 +1198,8 @@ class _AccountantExpenseRecognitionPageState
       },
     );
 
-    if (confirmed != true || _busy) {
-      return;
-    }
-
-    setState(() {
-      _busy = true;
-    });
-
-    try {
-      final repository = AccountantExpenseRecognitionRepository(
-        _supabaseClient,
-      );
-
-      await repository.processPeriod(
-        periodId: data.period.id,
-        action: 'submit_to_company_admin',
-      );
-
-      ref.invalidate(accountantExpenseRecognitionProvider(widget.periodId));
-
-      if (mounted) {
-        _showMessage(context, 'دوره با موفقیت به مدیر شرکت ارسال شد.');
-      }
-    } catch (error) {
-      if (mounted) {
-        _showMessage(context, _errorMessage(error), isError: true);
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+    if (confirmed == true && context.mounted) {
+      await _saveChanges(context, data, submit: true);
     }
   }
 
@@ -1407,31 +1339,6 @@ class _AccountantExpenseRecognitionPageState
   // ============================================================
   // HELPERS
   // ============================================================
-
-  double _parseAmount(String value) {
-    var text = value.trim();
-
-    if (text.isEmpty) {
-      return 0;
-    }
-
-    text = text.replaceAll(',', '');
-    text = text.replaceAll('٬', '');
-    text = text.replaceAll(' ', '');
-    text = text.replaceAll('ریال', '');
-    text = text.replaceAll('تومان', '');
-
-    const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
-    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
-
-    for (var i = 0; i < 10; i++) {
-      text = text.replaceAll(persianDigits[i], i.toString());
-
-      text = text.replaceAll(arabicDigits[i], i.toString());
-    }
-
-    return double.tryParse(text) ?? 0;
-  }
 
   String _formatNumber(double value) {
     return _numberFormat.format(value.round());

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -162,7 +163,7 @@ class _PayrollCostCenterRecordFormDialogState
     }
 
     if (value is num) {
-      return TextEditingController(text: value.toDouble().round().toString());
+      return TextEditingController(text: accountingAmountText(value));
     }
 
     return TextEditingController(text: value.toString());
@@ -481,7 +482,7 @@ class _PayrollCostCenterRecordFormDialogState
       child: TextFormField(
         controller: controller,
         enabled: !_saving,
-        keyboardType: TextInputType.number,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: label,
           suffixText: 'ریال',
@@ -634,29 +635,7 @@ class _PayrollCostCenterRecordFormDialogState
   // PARSE
   // ============================================================
 
-  double? _parse(String value) {
-    var text = value.trim();
-
-    const persian = '۰۱۲۳۴۵۶۷۸۹';
-
-    const arabic = '٠١٢٣٤٥٦٧٨٩';
-
-    const english = '0123456789';
-
-    for (var i = 0; i < 10; i++) {
-      text = text.replaceAll(persian[i], english[i]);
-
-      text = text.replaceAll(arabic[i], english[i]);
-    }
-
-    text = text.replaceAll(',', '');
-
-    text = text.replaceAll('٬', '');
-
-    text = text.replaceAll(' ', '');
-
-    return double.tryParse(text);
-  }
+  double? _parse(String value) => parseAccountingAmount(value);
 
   // ============================================================
   // ERROR

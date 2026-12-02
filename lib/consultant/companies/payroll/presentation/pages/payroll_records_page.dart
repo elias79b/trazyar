@@ -110,11 +110,7 @@ class _RecordsView extends ConsumerWidget {
       (sum, record) => sum + record.totalPayrollCost,
     );
 
-    final isLocked =
-        period.status == 'ceo_approved' ||
-        period.status == 'pending_consultant' ||
-        period.status == 'consultant_approved' ||
-        period.status == 'paid';
+    final isLocked = period.status != 'draft';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
