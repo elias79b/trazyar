@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -739,24 +740,7 @@ class _ErrorView extends StatelessWidget {
 }
 
 String _money(double value) {
-  final rounded = value.round();
-
-  final negative = rounded < 0;
-  final digits = rounded.abs().toString();
-
-  final buffer = StringBuffer();
-
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(digits[i]);
-  }
-
-  final result = buffer.toString();
-
-  return '${negative ? '-' : ''}${_digits(result)}';
+  return _digits(formatAccountingAmount(value));
 }
 
 String _digits(String value) {

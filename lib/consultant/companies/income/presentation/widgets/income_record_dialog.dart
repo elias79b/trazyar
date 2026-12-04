@@ -1,5 +1,5 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,7 +48,7 @@ class _IncomeRecordDialogState extends ConsumerState<IncomeRecordDialog> {
       text: record?['title']?.toString() ?? '',
     );
 
-    _amountController = TextEditingController(
+    _amountController = RialEditingController(
       text: _formatAmountForInput(record?['amount']),
     );
 
@@ -133,29 +133,6 @@ class _IncomeRecordDialogState extends ConsumerState<IncomeRecordDialog> {
     text = text.replaceAll(' ', '');
 
     return text;
-  }
-
-  String _formatAmountLive(String value) {
-    final clean = _cleanAmount(value);
-
-    if (clean.isEmpty) return '';
-
-    final parts = clean.split('.');
-
-    final integerPart = parts.first;
-
-    final formattedInteger = integerPart.replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-          (match) => ',',
-    );
-
-    if (parts.length > 1) {
-      return _toPersianDigits(
-        '$formattedInteger.${parts.sublist(1).join('.')}',
-      );
-    }
-
-    return _toPersianDigits(formattedInteger);
   }
 
   String _formatJalaliDate(Jalali date) {
@@ -672,26 +649,8 @@ class _IncomeRecordDialogState extends ConsumerState<IncomeRecordDialog> {
                                 const TextInputType.numberWithOptions(
                                   decimal: true,
                                 ),
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9۰-۹٠-٩,.]'),
-                                  ),
-                                ],
-                                onChanged: (value) {
-                                  final formatted =
-                                  _formatAmountLive(value);
-
-                                  if (formatted != value) {
-                                    _amountController.value =
-                                        TextEditingValue(
-                                          text: formatted,
-                                          selection:
-                                          TextSelection.collapsed(
-                                            offset: formatted.length,
-                                          ),
-                                        );
-                                  }
-                                },
+                                inputFormatters: const [RialInputFormatter()],
+                                textDirection: TextDirection.ltr,
                                 decoration: _decoration(
                                   label: 'مبلغ',
                                   hint: 'مبلغ درآمد',

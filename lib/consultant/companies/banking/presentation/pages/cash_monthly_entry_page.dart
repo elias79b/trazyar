@@ -1,6 +1,7 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
@@ -985,11 +986,7 @@ class _CashMonthlyEntryPageState extends State<CashMonthlyEntryPage> {
       keyboardType: const TextInputType.numberWithOptions(
         decimal: true,
       ),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          RegExp(r'[0-9۰-۹,.-]'),
-        ),
-      ],
+      inputFormatters: const [RialInputFormatter(signed: true)],
       textAlign: TextAlign.center,
       style: const TextStyle(
         fontSize: 11,
@@ -1444,19 +1441,7 @@ class _CashMonthlyEntryPageState extends State<CashMonthlyEntryPage> {
   }
 
   String money(double value) {
-    final negative = value < 0;
-    final text = value.abs().round().toString();
-
-    final buffer = StringBuffer();
-
-    for (int i = 0; i < text.length; i++) {
-      if (i > 0 && (text.length - i) % 3 == 0) {
-        buffer.write(',');
-      }
-      buffer.write(text[i]);
-    }
-
-    return '${negative ? '-' : ''}${toPersianDigits(buffer.toString())}';
+    return toPersianDigits(formatAccountingAmount(value));
   }
 
   String toPersianDigits(String value) {
@@ -1533,12 +1518,12 @@ class EntryData {
     String receipts = '0',
     String payments = '0',
     String ledger = '0',
-  })  : opening = TextEditingController(text: opening),
-        debit = TextEditingController(text: debit),
-        credit = TextEditingController(text: credit),
-        receipts = TextEditingController(text: receipts),
-        payments = TextEditingController(text: payments),
-        ledger = TextEditingController(text: ledger);
+  })  : opening = RialEditingController(text: opening),
+        debit = RialEditingController(text: debit),
+        credit = RialEditingController(text: credit),
+        receipts = RialEditingController(text: receipts),
+        payments = RialEditingController(text: payments),
+        ledger = RialEditingController(text: ledger);
 
   factory EntryData.fromBank(Map<String, dynamic> row) {
     return EntryData(

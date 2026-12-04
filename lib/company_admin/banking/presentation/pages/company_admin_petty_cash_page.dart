@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,13 +9,7 @@ class CompanyAdminPettyCashPage extends ConsumerWidget {
   const CompanyAdminPettyCashPage({super.key});
 
   String _money(double value) {
-    return value
-        .round()
-        .toString()
-        .replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-          (match) => '${match.group(1)},',
-    );
+    return formatAccountingAmount(value);
   }
 
   @override

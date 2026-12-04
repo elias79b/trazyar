@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -934,9 +936,7 @@ class _PayrollRecordDialogState
       record?.baseSalary,
     );
 
-    overtimeHoursController = _controller(
-      record?.overtimeHours,
-    );
+    overtimeHoursController = TextEditingController(text: record?.overtimeHours.toString() ?? '');
 
     overtimeAmountController = _controller(
       record?.overtimeAmount,
@@ -982,7 +982,7 @@ class _PayrollRecordDialogState
   TextEditingController _controller(
       double? value,
       ) {
-    return TextEditingController(
+    return RialEditingController(
       text: value == null || value == 0
           ? ''
           : _plainNumber(value),
@@ -1636,6 +1636,8 @@ class _MoneyField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      inputFormatters: suffix == null ? [RialInputFormatter(decimalDigits: allowDecimal ? 2 : 0)] : null,
+      textDirection: suffix == null ? TextDirection.ltr : null,
       keyboardType: TextInputType.numberWithOptions(
         decimal: allowDecimal,
       ),
@@ -1925,18 +1927,7 @@ class _StatusChip extends StatelessWidget {
   }
 }
 String _money(double value) {
-  final text = value.round().toString();
-  final buffer = StringBuffer();
-
-  for (int i = 0; i < text.length; i++) {
-    if (i > 0 && (text.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(text[i]);
-  }
-
-  return buffer.toString();
+  return formatAccountingAmount(value);
 }
 
 String _number(int value) {

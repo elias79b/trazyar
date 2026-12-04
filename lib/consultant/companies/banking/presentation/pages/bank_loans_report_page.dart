@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/services.dart';
@@ -244,22 +246,7 @@ class _BankLoansReportPageState extends State<BankLoansReportPage> {
   }
 
   String _money(dynamic value) {
-    final number = _number(value).round();
-
-    final negative = number < 0;
-    final text = number.abs().toString();
-
-    var result = '';
-
-    for (var i = 0; i < text.length; i++) {
-      if (i > 0 && (text.length - i) % 3 == 0) {
-        result += '٬';
-      }
-
-      result += text[i];
-    }
-
-    return '${negative ? '-' : ''}${_persian(result)}';
+    return _persian(formatAccountingAmount(_number(value))).replaceAll(',', '٬');
   }
 
   String _percent(dynamic value) {
@@ -1087,11 +1074,11 @@ class _LoanDialogState extends State<_LoanDialog> {
       text: loan?['loan_type']?.toString() ?? '',
     );
 
-    _principalController = TextEditingController(
+    _principalController = RialEditingController(
       text: _formatMoney(loan?['principal_amount']),
     );
 
-    _remainingController = TextEditingController(
+    _remainingController = RialEditingController(
       text: _formatMoney(loan?['remaining_amount']),
     );
 
@@ -1099,7 +1086,7 @@ class _LoanDialogState extends State<_LoanDialog> {
       text: _formatNumber(loan?['interest_rate']),
     );
 
-    _installmentController = TextEditingController(
+    _installmentController = RialEditingController(
       text: _formatMoney(loan?['monthly_installment']),
     );
 
@@ -1126,33 +1113,7 @@ class _LoanDialogState extends State<_LoanDialog> {
   }
 
   String _formatMoney(dynamic value) {
-    if (value == null) return '';
-
-    double number;
-
-    if (value is num) {
-      number = value.toDouble();
-    } else {
-      number =
-          double.tryParse(
-            value.toString().replaceAll(',', '').replaceAll('٬', ''),
-          ) ??
-          0;
-    }
-
-    final integer = number.round().abs().toString();
-
-    var result = '';
-
-    for (int i = 0; i < integer.length; i++) {
-      if (i > 0 && (integer.length - i) % 3 == 0) {
-        result += '٬';
-      }
-
-      result += integer[i];
-    }
-
-    return _toPersianDigits(result);
+    return formatAccountingAmount(num.tryParse(value?.toString() ?? '') ?? 0).replaceAll(',', '٬');
   }
 
   String _toPersianDigits(String value) {
@@ -1858,9 +1819,7 @@ class _LoanDialogState extends State<_LoanDialog> {
       keyboardType: TextInputType.number,
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.right,
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩,٬]')),
-      ],
+      inputFormatters: const [RialInputFormatter(decimalDigits: 0)],
       onChanged: (value) {
         final formatted = _formatInputMoney(value);
 

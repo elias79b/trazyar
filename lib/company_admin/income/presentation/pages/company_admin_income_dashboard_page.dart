@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
@@ -490,20 +491,7 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
   }
 
   static String _money(num value) {
-    final rounded = value.round();
-    final raw = rounded.abs().toString();
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < raw.length; i++) {
-      buffer.write(raw[i]);
-
-      final remaining = raw.length - i - 1;
-      if (remaining > 0 && remaining % 3 == 0) {
-        buffer.write(',');
-      }
-    }
-
-    return '${rounded < 0 ? '-' : ''}$buffer';
+    return formatAccountingAmount(value);
   }
 
   static String _compactMoney(num value) {

@@ -1,3 +1,6 @@
+import 'package:tarazyar/shared/domain/payroll_expense.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_period_decision.dart';
 import 'package:tarazyar/core/constants/brand.dart';
@@ -149,6 +152,7 @@ class _ExpenseRecognitionPageState
       );
 
       for (final category in categories) {
+        if (isPayrollExpenseCategory(category.code, category.name)) continue;
         final categoryId = category.id;
 
         final amountController = _amountControllers[categoryId];
@@ -769,7 +773,7 @@ class _CategoryGroup extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: _CategoryRow(
                 category: category,
-                isClosed: isClosed,
+                isClosed: isClosed || isPayrollExpenseCategory(category.code, category.name),
                 amountController: amountController,
                 descriptionController: descriptionController,
               ),
@@ -802,7 +806,7 @@ class _CategoryGroup extends StatelessWidget {
       return existing;
     }
 
-    final controller = TextEditingController(
+    final controller = RialEditingController(
       text: _formatInitialAmount(recognition?['amount']),
     );
 
@@ -975,6 +979,7 @@ class _AmountField extends StatelessWidget {
       controller: controller,
       enabled: enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: const [RialInputFormatter()],
       textDirection: TextDirection.ltr,
       decoration: InputDecoration(
         labelText: 'مبلغ هزینه ماه',
@@ -1172,23 +1177,5 @@ class _ErrorView extends StatelessWidget {
 }
 
 String _money(double value) {
-  return _formatWithSeparator(value.round().toString());
-}
-
-String _formatWithSeparator(String value) {
-  final buffer = StringBuffer();
-
-  final negative = value.startsWith('-');
-
-  final digits = negative ? value.substring(1) : value;
-
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(digits[i]);
-  }
-
-  return negative ? '-${buffer.toString()}' : buffer.toString();
+  return formatAccountingAmount(value);
 }

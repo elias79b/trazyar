@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -792,29 +793,7 @@ label: const Text('تلاش مجدد'),
 // ============================================================
 
 String _money(double value) {
-final rounded = value.round().toString();
-
-return _persianDigits(_formatNumber(rounded));
-}
-
-String _formatNumber(String value) {
-final negative = value.startsWith('-');
-
-final raw = negative ? value.substring(1) : value;
-
-final chars = raw.split('');
-
-final result = StringBuffer();
-
-for (var i = 0; i < chars.length; i++) {
-if (i > 0 && (chars.length - i) % 3 == 0) {
-result.write(',');
-}
-
-result.write(chars[i]);
-}
-
-return negative ? '-${result.toString()}' : result.toString();
+  return _persianDigits(formatAccountingAmount(value));
 }
 
 String _persianDigits(String value) {
@@ -829,4 +808,3 @@ result = result.replaceAll(english[i], persian[i]);
 
 return result;
 }
-

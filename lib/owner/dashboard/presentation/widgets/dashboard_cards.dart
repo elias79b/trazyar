@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/core/constants/brand.dart';
@@ -52,7 +53,7 @@ class DashboardCards extends ConsumerWidget {
               ),
               DashboardStatCard(
                 title: 'اشتراک‌های پرداخت‌شده (ریال)',
-                value: _format(summary['paid_subscription_total']),
+                value: formatAccountingAmount(num.tryParse(summary['paid_subscription_total']?.toString() ?? '') ?? 0),
                 icon: Icons.receipt_long_outlined,
                 color: Brand.chart[4],
               ),

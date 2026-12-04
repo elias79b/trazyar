@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 // import 'package:flutter/material.dart';
 // import 'package:flutter_riverpod/flutter_riverpod.dart';
 // import 'package:shamsi_date/shamsi_date.dart';
@@ -803,7 +805,6 @@
 //   }
 // }
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -942,7 +943,7 @@ class _EmploymentContractFormDialogState
     // Salary
     // ----------------------------------------------------------
 
-    _baseSalaryController = TextEditingController(
+    _baseSalaryController = RialEditingController(
       text: contract == null ? '' : _formatMoney(contract.baseSalary),
     );
 
@@ -1551,7 +1552,7 @@ class _EmploymentContractFormDialogState
 
         textDirection: TextDirection.ltr,
 
-        inputFormatters: const [_ThousandsSeparatorFormatter()],
+        inputFormatters: const [RialInputFormatter()],
 
         decoration: InputDecoration(
           labelText: label,
@@ -1880,19 +1881,7 @@ class _EmploymentContractFormDialogState
   // ============================================================
 
   String _formatMoney(double value) {
-    final integer = value.round().toString();
-
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < integer.length; i++) {
-      if (i > 0 && (integer.length - i) % 3 == 0) {
-        buffer.write(',');
-      }
-
-      buffer.write(integer[i]);
-    }
-
-    return buffer.toString();
+    return formatAccountingAmount(value);
   }
 
   // ============================================================
@@ -1953,59 +1942,3 @@ class _EmploymentContractFormDialogState
 // ================================================================
 // THOUSANDS SEPARATOR
 // ================================================================
-
-class _ThousandsSeparatorFormatter extends TextInputFormatter {
-  const _ThousandsSeparatorFormatter();
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    var normalized = newValue.text;
-
-    normalized = normalized
-        .replaceAll('۰', '0')
-        .replaceAll('۱', '1')
-        .replaceAll('۲', '2')
-        .replaceAll('۳', '3')
-        .replaceAll('۴', '4')
-        .replaceAll('۵', '5')
-        .replaceAll('۶', '6')
-        .replaceAll('۷', '7')
-        .replaceAll('۸', '8')
-        .replaceAll('۹', '9')
-        .replaceAll(',', '');
-
-    if (normalized.isEmpty) {
-      return const TextEditingValue(
-        text: '',
-        selection: TextSelection.collapsed(offset: 0),
-      );
-    }
-
-    final clean = normalized.replaceAll(RegExp(r'[^0-9]'), '');
-
-    if (clean.isEmpty) {
-      return oldValue;
-    }
-
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < clean.length; i++) {
-      if (i > 0 && (clean.length - i) % 3 == 0) {
-        buffer.write(',');
-      }
-
-      buffer.write(clean[i]);
-    }
-
-    final result = buffer.toString();
-
-    return TextEditingValue(
-      text: result,
-      selection: TextSelection.collapsed(offset: result.length),
-      composing: TextRange.empty,
-    );
-  }
-}

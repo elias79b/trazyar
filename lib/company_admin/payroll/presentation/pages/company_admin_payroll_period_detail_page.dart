@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1068,6 +1069,9 @@ class _CostCenterItem extends StatelessWidget {
                     color: Color(0xff6b7280),
                   ),
                 ),
+                Text(record.netPaidAmount == null
+                    ? 'خالص پرداختی ثبت نشده'
+                    : 'خالص پرداختی ${_money(record.netPaidAmount!)}'),
               ],
             ),
           ),
@@ -1333,9 +1337,7 @@ Color _statusColor(String status) {
 }
 
 String _money(double value) {
-  final rounded = value.round().toString();
-
-  return '${_persian(rounded)} ریال';
+  return '${_persian(formatAccountingAmount(value))} ریال';
 }
 
 String _number(int value) {

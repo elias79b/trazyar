@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -1078,7 +1079,7 @@ class _ErrorView extends StatelessWidget {
 // ================================================================
 
 String _money(double value) {
-  return _formatNumber(value.round());
+  return formatAccountingAmount(value);
 }
 
 String _compactMoney(double value) {

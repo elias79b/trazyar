@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -25,9 +27,7 @@ class _CompanyAdminPaidChecksPageState
   }
 
   String _formatAmount(double value) {
-    return value
-        .toStringAsFixed(0)
-        .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+    return formatAccountingAmount(value);
   }
 
   String _formatDate(DateTime? date) {
@@ -93,7 +93,7 @@ class _CompanyAdminPaidChecksPageState
 
     final bankController = TextEditingController(text: check?.bankName ?? '');
 
-    final amountController = TextEditingController(
+    final amountController = RialEditingController(
       text: check == null ? '' : check.amount.toStringAsFixed(0),
     );
 
@@ -139,6 +139,8 @@ class _CompanyAdminPaidChecksPageState
                         TextFormField(
                           controller: amountController,
                           keyboardType: TextInputType.number,
+                          inputFormatters: const [RialInputFormatter()],
+                          textDirection: TextDirection.ltr,
                           decoration: const InputDecoration(
                             labelText: 'مبلغ',
                             suffixText: 'ریال',

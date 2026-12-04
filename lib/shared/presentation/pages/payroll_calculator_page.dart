@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/shared/domain/payroll_reference.dart';
 import 'workspace_account_page.dart';
@@ -26,7 +27,9 @@ class _PayrollCalculatorPageState extends State<PayrollCalculatorPage> {
   List<ReferenceAmount> _results = const [];
 
   TextEditingController _input(String key, String initial) =>
-      _inputs.putIfAbsent(key, () => TextEditingController(text: initial));
+      _inputs.putIfAbsent(key, () => _moneyInputs.contains(key)
+          ? RialEditingController(text: initial)
+          : TextEditingController(text: initial));
 
   @override
   void dispose() {
@@ -35,6 +38,8 @@ class _PayrollCalculatorPageState extends State<PayrollCalculatorPage> {
     }
     super.dispose();
   }
+
+  static const _moneyInputs = {'wage', 'seniority', 'benefits', 'marriage', 'housing', 'settlementHousing', 'food'};
 
   static num? _parse(String text) {
     var value = text
@@ -200,6 +205,9 @@ class _PayrollCalculatorPageState extends State<PayrollCalculatorPage> {
                                   child: TextFormField(
                                     key: ValueKey(key),
                                     controller: _input(key, initial),
+                                    inputFormatters: _moneyInputs.contains(key)
+                                        ? const [RialInputFormatter()]
+                                        : null,
                                     textDirection: TextDirection.ltr,
                                     keyboardType:
                                         TextInputType.numberWithOptions(

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -378,16 +379,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   }
 
   String _money(dynamic value) {
-    final number = _num(value).round();
-    final negative = number < 0;
-    final text = number.abs().toString();
-
-    final formatted = text.replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (match) => '${match.group(1)},',
-    );
-
-    return '${negative ? '-' : ''}${_persian(formatted)}';
+    return _persian(formatAccountingAmount(_num(value)));
   }
 
   String _moneyShort(double value) {

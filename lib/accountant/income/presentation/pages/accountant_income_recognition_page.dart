@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/finance_workbook_import.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -759,13 +760,13 @@ class _IncomeDialogState extends State<_IncomeDialog> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    _amount = TextEditingController(
+    _amount = RialEditingController(
       text: existing == null ? '' : accountingAmountText(existing.amount),
     );
     _description = TextEditingController(text: existing?.description ?? '');
     _children = {
       for (final item in widget.children)
-        item.id: TextEditingController(
+        item.id: RialEditingController(
           text: _initialAmount(existing?.breakdown[item.id]),
         ),
     };
@@ -820,6 +821,8 @@ class _IncomeDialogState extends State<_IncomeDialog> {
         controller: field,
         onChanged: (_) => setState(() {}),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: const [RialInputFormatter()],
+        textDirection: TextDirection.ltr,
         decoration: InputDecoration(labelText: label, suffixText: 'ریال'),
         validator: (text) {
           if (!mandatory && (text ?? '').trim().isEmpty) return null;

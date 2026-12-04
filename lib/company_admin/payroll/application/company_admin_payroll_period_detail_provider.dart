@@ -153,6 +153,7 @@ final companyAdminPayrollPeriodDetailProvider = FutureProvider.autoDispose
         mission_travel_cost,
         employer_insurance,
         unemployment_insurance,
+        net_paid_amount,
         created_by,
         created_at
         ''')
@@ -631,6 +632,7 @@ class CompanyAdminPayrollCostCenterRecord {
 
   final double employeeCount;
   final double baseSalary;
+  final double? netPaidAmount;
   final double senioritySalary;
   final double mealAllowance;
   final double housingAllowance;
@@ -657,6 +659,7 @@ class CompanyAdminPayrollCostCenterRecord {
     required this.costCenterId,
     required this.employeeCount,
     required this.baseSalary,
+    this.netPaidAmount,
     required this.senioritySalary,
     required this.mealAllowance,
     required this.housingAllowance,
@@ -685,6 +688,7 @@ class CompanyAdminPayrollCostCenterRecord {
       costCenterId: map['cost_center_id'].toString(),
       employeeCount: _toDouble(map['employee_count']),
       baseSalary: _toDouble(map['base_salary']),
+      netPaidAmount: map['net_paid_amount'] == null ? null : _toDouble(map['net_paid_amount']),
       senioritySalary: _toDouble(map['seniority_salary']),
       mealAllowance: _toDouble(map['meal_allowance']),
       housingAllowance: _toDouble(map['housing_allowance']),
@@ -718,6 +722,7 @@ class CompanyAdminPayrollCostCenterRecord {
       costCenterId: costCenterId,
       employeeCount: employeeCount,
       baseSalary: baseSalary,
+      netPaidAmount: netPaidAmount,
       senioritySalary: senioritySalary,
       mealAllowance: mealAllowance,
       housingAllowance: housingAllowance,

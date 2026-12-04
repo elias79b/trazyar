@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:go_router/go_router.dart';
@@ -329,26 +330,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
   }
 
   String _formatMoney(double value) {
-    final number = value.round().toString();
-
-    if (number.length <= 3) return number;
-
-    final chars = number.split('');
-    final result = <String>[];
-
-    int counter = 0;
-
-    for (int i = chars.length - 1; i >= 0; i--) {
-      result.add(chars[i]);
-      counter++;
-
-      if (counter == 3 && i != 0) {
-        result.add('٬');
-        counter = 0;
-      }
-    }
-
-    return result.reversed.join();
+    return formatAccountingAmount(value).replaceAll(',', '٬');
   }
 
   String _formatCompact(double value) {

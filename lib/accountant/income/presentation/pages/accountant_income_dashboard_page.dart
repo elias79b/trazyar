@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -1166,19 +1167,7 @@ String _shortCategoryName(String value) {
 }
 
 String _money(double value) {
-  final rounded = value.round().toString();
-
-  final buffer = StringBuffer();
-
-  for (int i = 0; i < rounded.length; i++) {
-    if (i > 0 && (rounded.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(rounded[i]);
-  }
-
-  return buffer.toString();
+  return formatAccountingAmount(value);
 }
 
 String _moneyCompact(double value) {

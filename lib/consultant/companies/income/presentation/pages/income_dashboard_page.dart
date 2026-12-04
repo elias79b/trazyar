@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1270,7 +1271,7 @@ const _chartColors = [
 ];
 
 String _money(double value) {
-  return '${_formatNumber(value.round().toString())} ریال';
+  return '${_fa(formatAccountingAmount(value))} ریال';
 }
 
 String _compactMoney(double value) {
@@ -1291,22 +1292,6 @@ String _compactMoney(double value) {
   }
 
   return _fa(value.round().toString());
-}
-
-String _formatNumber(String value) {
-  final chars = value.split('');
-
-  final buffer = StringBuffer();
-
-  for (int i = 0; i < chars.length; i++) {
-    if (i > 0 && (chars.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(chars[i]);
-  }
-
-  return _fa(buffer.toString());
 }
 
 String _shortMonth(String value) {

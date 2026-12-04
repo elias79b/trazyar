@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
@@ -204,8 +205,7 @@ class _CompanyAdminExpenseReportsPageState
   }
 
   String _money(num value) {
-    final raw = value.round().toString();
-    return raw.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    return formatAccountingAmount(value);
   }
 
   List<Map<String, dynamic>> get _visibleRecognitions {
@@ -543,4 +543,3 @@ class _CompanyAdminExpenseReportsPageState
                 label: const Text('تلاش مجدد'))
           ])));
 }
-

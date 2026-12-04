@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1211,12 +1212,7 @@ class _AccountantExpenseReportsPageState
   }
 
   String _money(double value) {
-    return _digits(
-      value.round().toString().replaceAllMapped(
-        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-            (match) => '${match.group(1)},',
-      ),
-    );
+    return _digits(formatAccountingAmount(value));
   }
 
   String _compactMoney(double value) {

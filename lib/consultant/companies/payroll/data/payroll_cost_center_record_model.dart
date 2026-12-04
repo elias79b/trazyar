@@ -6,6 +6,7 @@ class PayrollCostCenterRecordModel {
     required this.costCenterId,
     required this.employeeCount,
     required this.baseSalary,
+    this.netPaidAmount,
     required this.senioritySalary,
     required this.mealAllowance,
     required this.housingAllowance,
@@ -33,6 +34,7 @@ class PayrollCostCenterRecordModel {
   final int employeeCount;
 
   final double baseSalary;
+  final double? netPaidAmount;
   final double senioritySalary;
   final double mealAllowance;
   final double housingAllowance;
@@ -79,6 +81,7 @@ class PayrollCostCenterRecordModel {
       employeeCount: _toInt(map['employee_count']),
 
       baseSalary: _toDouble(map['base_salary']),
+      netPaidAmount: map['net_paid_amount'] == null ? null : _toDouble(map['net_paid_amount']),
       senioritySalary: _toDouble(map['seniority_salary']),
       mealAllowance: _toDouble(map['meal_allowance']),
       housingAllowance: _toDouble(map['housing_allowance']),
@@ -111,6 +114,7 @@ class PayrollCostCenterRecordModel {
       'cost_center_id': costCenterId,
       'employee_count': employeeCount,
       'base_salary': baseSalary,
+      'net_paid_amount': netPaidAmount,
       'seniority_salary': senioritySalary,
       'meal_allowance': mealAllowance,
       'housing_allowance': housingAllowance,
@@ -183,6 +187,7 @@ class PayrollCostCenterRecordModel {
       costCenterId: costCenterId ?? this.costCenterId,
       employeeCount: employeeCount ?? this.employeeCount,
       baseSalary: baseSalary ?? this.baseSalary,
+      netPaidAmount: netPaidAmount,
       senioritySalary: senioritySalary ?? this.senioritySalary,
       mealAllowance: mealAllowance ?? this.mealAllowance,
       housingAllowance: housingAllowance ?? this.housingAllowance,

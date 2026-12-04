@@ -8,10 +8,11 @@ double? parseAccountingAmount(String input) {
           )
           .replaceAll('٫', '.')
           .replaceAll('−', '-')
-      .replaceAll('٬', ',')
+          .replaceAll('٬', ',')
           .trim();
-  if (!RegExp(r'^-?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?|\.\d{1,2})$')
-      .hasMatch(normalized)) {
+  if (!RegExp(
+    r'^-?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{0,2})?|\.\d{1,2})$',
+  ).hasMatch(normalized)) {
     return null;
   }
   final amount = double.tryParse(normalized.replaceAll(',', ''));
@@ -34,4 +35,22 @@ double bankDiscrepancy(num statementClosing, num ledger) =>
 String accountingAmountText(num amount) {
   final fixed = amount.toStringAsFixed(2);
   return fixed.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+String formatAccountingAmount(num amount) =>
+    groupAccountingDigits(accountingAmountText(amount));
+
+// بخش اعشار دست‌نخورده می‌ماند. این تابع در نمایش و تایپ مبلغ مشترک است.
+String groupAccountingDigits(String number) {
+  final sign = number.startsWith('-') ? '-' : '';
+  final unsigned = number.substring(sign.length);
+  final separator = unsigned.indexOf('.');
+  final integral = separator < 0 ? unsigned : unsigned.substring(0, separator);
+  final result = StringBuffer(sign);
+  for (var index = 0; index < integral.length; index++) {
+    if (index > 0 && (integral.length - index) % 3 == 0) result.write(',');
+    result.write(integral[index]);
+  }
+  if (separator >= 0) result.write(unsigned.substring(separator));
+  return result.toString();
 }

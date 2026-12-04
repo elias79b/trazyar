@@ -1,5 +1,6 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
@@ -252,7 +253,7 @@ class _CompanyAdminExpenseRecognitionsPageState
     if (!mounted) return;
 
     final formKey = GlobalKey<FormState>();
-    final amountController = TextEditingController(
+    final amountController = RialEditingController(
       text: recognition == null ? '' : _amount(recognition['amount']).toStringAsFixed(0),
     );
     final descriptionController = TextEditingController(
@@ -326,6 +327,8 @@ class _CompanyAdminExpenseRecognitionsPageState
                     TextFormField(
                       controller: amountController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: const [RialInputFormatter()],
+                      textDirection: TextDirection.ltr,
                       decoration: const InputDecoration(
                         labelText: 'مبلغ (ریال) *',
                         border: OutlineInputBorder(),

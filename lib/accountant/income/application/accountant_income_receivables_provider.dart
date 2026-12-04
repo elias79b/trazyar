@@ -119,6 +119,7 @@ class AccountantIncomeReceivable {
   final String title;
   final double amount;
   final double receivedDocumentsAmount;
+  final bool isCarried;
   final String? description;
   final String? createdBy;
   final DateTime? createdAt;
@@ -131,6 +132,7 @@ class AccountantIncomeReceivable {
     required this.title,
     required this.amount,
     required this.receivedDocumentsAmount,
+    this.isCarried = false,
     required this.description,
     required this.createdBy,
     required this.createdAt,
@@ -204,7 +206,7 @@ class AccountantIncomeReceivablesRepository {
           'fiscal_period_id, '
           'title, '
           'amount, '
-          'received_documents_amount, '
+          'received_documents_amount, carried_from_id, '
           'description, '
           'created_by, '
           'created_at, '
@@ -227,6 +229,7 @@ class AccountantIncomeReceivablesRepository {
           row['fiscal_period_id']?.toString() ?? periodId,
           title: row['title']?.toString() ?? '',
           amount: _toDouble(row['amount']),
+          isCarried: row['carried_from_id'] != null,
           receivedDocumentsAmount:
           _toDouble(row['received_documents_amount']),
           description: row['description']?.toString(),

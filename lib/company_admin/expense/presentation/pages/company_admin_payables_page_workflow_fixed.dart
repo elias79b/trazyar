@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
@@ -140,8 +141,7 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
   }
 
   String _money(dynamic value) {
-    final n = (value as num?)?.round() ?? 0;
-    return n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+    return formatAccountingAmount(num.tryParse(value?.toString() ?? '') ?? 0);
   }
 
   String _status(String? status) {

@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -9,10 +11,7 @@ class CompanyAdminReceivedChecksPage extends ConsumerWidget {
   const CompanyAdminReceivedChecksPage({super.key});
 
   String _money(double value) {
-    return value.round().toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (match) => '${match.group(1)},',
-    );
+    return formatAccountingAmount(value);
   }
 
   String _date(DateTime? value) {
@@ -636,7 +635,7 @@ class _ReceivedCheckFormDialogState extends State<_ReceivedCheckFormDialog> {
 
     bankController = TextEditingController(text: initial?.bankName ?? '');
 
-    amountController = TextEditingController(
+    amountController = RialEditingController(
       text: initial == null ? '' : _numberText(initial.amount),
     );
 
@@ -768,6 +767,8 @@ class _ReceivedCheckFormDialogState extends State<_ReceivedCheckFormDialog> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: const [RialInputFormatter()],
+                textDirection: TextDirection.ltr,
                 decoration: const InputDecoration(
                   labelText: 'مبلغ *',
                   suffixText: 'ریال',

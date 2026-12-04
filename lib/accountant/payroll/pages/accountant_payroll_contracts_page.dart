@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -749,7 +751,7 @@ class _ContractDialogState extends ConsumerState<_ContractDialog> {
       text: contract?.contractNumber ?? '',
     );
 
-    _baseSalaryController = TextEditingController(
+    _baseSalaryController = RialEditingController(
       text: contract == null ? '' : contract.baseSalary.toString(),
     );
 
@@ -1053,6 +1055,10 @@ class _ContractDialogState extends ConsumerState<_ContractDialog> {
   }) {
     return TextFormField(
       controller: controller,
+      inputFormatters: controller is RialEditingController
+          ? const [RialInputFormatter()]
+          : null,
+      textDirection: controller is RialEditingController ? TextDirection.ltr : null,
       validator: validator,
       keyboardType: keyboardType,
       decoration: InputDecoration(
@@ -1815,19 +1821,7 @@ String _toPersianDigits(String value) {
 }
 
 String formatMoney(double value) {
-  final text = value.round().toString();
-
-  final buffer = StringBuffer();
-
-  for (var i = 0; i < text.length; i++) {
-    if (i > 0 && (text.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(text[i]);
-  }
-
-  return '${buffer.toString()} ریال';
+  return '${formatAccountingAmount(value)} ریال';
 }
 
 String contractTypeLabel(String value) {

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -57,7 +58,7 @@ class _ExpenseRecordDialogState extends ConsumerState<ExpenseRecordDialog> {
       text: expense?.description ?? '',
     );
 
-    _amountController = TextEditingController(
+    _amountController = RialEditingController(
       text: expense == null ? '' : expense.amount.round().toString(),
     );
 
@@ -271,6 +272,8 @@ class _ExpenseRecordDialogState extends ConsumerState<ExpenseRecordDialog> {
                   TextFormField(
                     controller: _amountController,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
                       labelText: 'مبلغ *',
                       suffixText: 'ریال',

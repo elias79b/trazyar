@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1214,19 +1215,7 @@ class _CompanyAdminIncomeFiscalPeriodDetailPageState
   }
 
   String _money(double value) {
-    final digits = value.round().toString();
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < digits.length; i++) {
-      buffer.write(digits[i]);
-
-      final remaining = digits.length - i - 1;
-      if (remaining > 0 && remaining % 3 == 0) {
-        buffer.write(',');
-      }
-    }
-
-    return '${buffer.toString()} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 
   double _toDouble(dynamic value) {

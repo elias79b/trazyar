@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -241,7 +243,7 @@ class _ChecksContent extends ConsumerWidget {
   }
 
   static String _money(double value) {
-    return '${value.toStringAsFixed(0)} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 }
 
@@ -582,7 +584,7 @@ class _CheckDialogState extends State<_CheckDialog> {
 
     _bankNameController = TextEditingController(text: check?.bankName ?? '');
 
-    _amountController = TextEditingController(
+    _amountController = RialEditingController(
       text: check == null ? '' : check.amount.toStringAsFixed(0),
     );
 
@@ -648,6 +650,8 @@ class _CheckDialogState extends State<_CheckDialog> {
                   TextFormField(
                     controller: _amountController,
                     keyboardType: TextInputType.number,
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
                       labelText: 'مبلغ',
                       suffixText: 'ریال',

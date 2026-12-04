@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -590,17 +591,5 @@ class _ErrorView extends StatelessWidget {
 }
 
 String _formatAmount(double value) {
-  final rounded = value.round();
-  final text = rounded.toString();
-  final buffer = StringBuffer();
-
-  for (int i = 0; i < text.length; i++) {
-    if (i > 0 && (text.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(text[i]);
-  }
-
-  return '${buffer.toString()} ریال';
+  return '${formatAccountingAmount(value)} ریال';
 }

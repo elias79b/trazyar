@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1925,36 +1926,7 @@ int _toInt(
 String _money(
     double value,
     ) {
-  final rounded =
-  value.round();
-
-  final negative =
-      rounded < 0;
-
-  final digits =
-  rounded.abs().toString();
-
-  final buffer =
-  StringBuffer();
-
-  for (
-  var i = 0;
-  i < digits.length;
-  i++
-  ) {
-    if (i > 0 &&
-        (digits.length - i) %
-            3 ==
-            0) {
-      buffer.write(',');
-    }
-
-    buffer.write(
-      digits[i],
-    );
-  }
-
-  return '${negative ? '-' : ''}${buffer.toString()} ریال';
+  return '${formatAccountingAmount(value)} ریال';
 }
 
 String _number(

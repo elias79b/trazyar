@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1209,27 +1210,7 @@ String _periodTitle(PayrollPeriodModel period) {
 }
 
 String _formatMoney(num value) {
-  final rounded = value.round().toString();
-
-  final isNegative = rounded.startsWith('-');
-
-  final digits = isNegative ? rounded.substring(1) : rounded;
-
-  final buffer = StringBuffer();
-
-  for (var i = 0; i < digits.length; i++) {
-    final position = digits.length - i;
-
-    buffer.write(digits[i]);
-
-    if (position > 1 && position % 3 == 1) {
-      buffer.write(',');
-    }
-  }
-
-  final result = '${isNegative ? '-' : ''}${buffer.toString()}';
-
-  return '${_toPersianDigits(result)} تومان';
+  return '${_toPersianDigits(formatAccountingAmount(value))} تومان';
 }
 
 String _toPersianDigits(String value) {

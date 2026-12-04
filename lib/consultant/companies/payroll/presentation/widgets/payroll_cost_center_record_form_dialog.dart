@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
@@ -35,6 +36,7 @@ class _PayrollCostCenterRecordFormDialogState
   late final TextEditingController _employeeCount;
 
   late final TextEditingController _baseSalary;
+  late final RialEditingController _netPaid;
 
   late final TextEditingController _senioritySalary;
 
@@ -78,9 +80,12 @@ class _PayrollCostCenterRecordFormDialogState
 
     _costCenterId = record?.costCenterId;
 
-    _employeeCount = _controller(record?.employeeCount);
+    _employeeCount = TextEditingController(text: (record?.employeeCount ?? 0).toString());
 
     _baseSalary = _controller(record?.baseSalary);
+    _netPaid = RialEditingController(
+      text: record?.netPaidAmount == null ? '' : accountingAmountText(record!.netPaidAmount!),
+    );
 
     _senioritySalary = _controller(record?.senioritySalary);
 
@@ -159,14 +164,14 @@ class _PayrollCostCenterRecordFormDialogState
 
   TextEditingController _controller(dynamic value) {
     if (value == null) {
-      return TextEditingController(text: '0');
+      return RialEditingController(text: '0');
     }
 
     if (value is num) {
-      return TextEditingController(text: accountingAmountText(value));
+      return RialEditingController(text: accountingAmountText(value));
     }
 
-    return TextEditingController(text: value.toString());
+    return RialEditingController(text: value.toString());
   }
 
   // ============================================================
@@ -177,6 +182,7 @@ class _PayrollCostCenterRecordFormDialogState
   void dispose() {
     _employeeCount.dispose();
     _baseSalary.dispose();
+    _netPaid.dispose();
     _senioritySalary.dispose();
     _mealAllowance.dispose();
     _housingAllowance.dispose();
@@ -334,6 +340,11 @@ class _PayrollCostCenterRecordFormDialogState
                   // EMPLOYEE COUNT
                   // ==================================================
                   _numberField(_employeeCount, 'تعداد پرسنل'),
+                  _moneyField(_netPaid, 'خالص پرداختی واحد'),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text('مبلغ پرداختی پس از کسورات را وارد کنید. همین مبلغ به ماژول هزینه منتقل می‌شود.'),
+                  ),
 
                   // ==================================================
                   // GENERAL
@@ -483,6 +494,8 @@ class _PayrollCostCenterRecordFormDialogState
         controller: controller,
         enabled: !_saving,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: const [RialInputFormatter()],
+        textDirection: TextDirection.ltr,
         decoration: InputDecoration(
           labelText: label,
           suffixText: 'ریال',
@@ -563,6 +576,7 @@ class _PayrollCostCenterRecordFormDialogState
           costCenterId: _costCenterId!,
           employeeCount: employeeCount,
           baseSalary: baseSalary,
+          netPaidAmount: _parse(_netPaid.text)!,
           senioritySalary: senioritySalary,
           mealAllowance: mealAllowance,
           housingAllowance: housingAllowance,
@@ -588,6 +602,7 @@ class _PayrollCostCenterRecordFormDialogState
           costCenterId: _costCenterId!,
           employeeCount: employeeCount,
           baseSalary: baseSalary,
+          netPaidAmount: _parse(_netPaid.text)!,
           senioritySalary: senioritySalary,
           mealAllowance: mealAllowance,
           housingAllowance: housingAllowance,

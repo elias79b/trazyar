@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -80,13 +81,7 @@ class _CashCeoReviewPageState
   }
 
   String _money(dynamic value) {
-    return _number(value)
-        .round()
-        .toString()
-        .replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-          (match) => '${match.group(1)},',
-    );
+    return formatAccountingAmount(_number(value));
   }
 
   Future<void> _load() async {

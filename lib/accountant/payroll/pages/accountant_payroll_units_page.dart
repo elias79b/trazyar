@@ -121,6 +121,10 @@ class AccountantPayrollUnitsPage extends ConsumerWidget {
       0,
       (sum, unit) => sum + unit.totalPayrollCost,
     );
+    final totalNet =
+        units.any((unit) => unit.netPaidAmount == null)
+            ? null
+            : units.fold<double>(0, (sum, unit) => sum + unit.netPaidAmount!);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -136,6 +140,12 @@ class AccountantPayrollUnitsPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Text('جمع هزینهٔ واحدها ${money.format(total)} ریال'),
+                if (units.isNotEmpty)
+                  Text(
+                    totalNet == null
+                        ? 'جمع خالص پرداختی پس از تکمیل همهٔ واحدها مشخص می‌شود.'
+                        : 'جمع خالص پرداختی ${money.format(totalNet)} ریال',
+                  ),
                 const SizedBox(height: 12),
                 if (period.isDraft)
                   FilledButton.icon(
@@ -157,8 +167,9 @@ class AccountantPayrollUnitsPage extends ConsumerWidget {
               leading: const Icon(Icons.apartment_outlined),
               title: Text(unit.costCenterName ?? 'مرکز هزینه'),
               subtitle: Text(
-                '${money.format(unit.employeeCount)} نفر · ${money.format(unit.totalPayrollCost)} ریال',
+                '${money.format(unit.employeeCount)} نفر · ${money.format(unit.totalPayrollCost)} ریال\n${unit.netPaidAmount == null ? 'خالص پرداختی ثبت نشده' : 'خالص پرداختی ${money.format(unit.netPaidAmount)} ریال'}',
               ),
+              isThreeLine: true,
               trailing:
                   period.isDraft
                       ? PopupMenuButton<String>(

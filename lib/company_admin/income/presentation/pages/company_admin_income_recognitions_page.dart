@@ -1,5 +1,6 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
@@ -169,7 +170,7 @@ class _CompanyAdminIncomeRecognitionsPageState
       return;
     }
     final formKey = GlobalKey<FormState>();
-    final amountController = TextEditingController(text: existing == null ? '' : _formatMoney(existing['amount']).replaceAll(',', ''));
+    final amountController = RialEditingController(text: existing == null ? '' : _formatMoney(existing['amount']).replaceAll(',', ''));
     final descriptionController = TextEditingController(text: (existing?['description'] ?? '').toString());
     String? selectedCategory = existing?['category_id']?.toString();
     String? selectedPeriod = existing?['fiscal_period_id']?.toString();
@@ -219,6 +220,8 @@ class _CompanyAdminIncomeRecognitionsPageState
                   TextFormField(
                     controller: amountController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(labelText: 'مبلغ شناسایی‌شده (ریال)', border: OutlineInputBorder(), prefixIcon: Icon(Icons.payments_outlined)),
                     validator: (value) {
                       final parsed = num.tryParse((value ?? '').replaceAll(',', '').trim());

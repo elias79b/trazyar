@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -1506,21 +1507,7 @@ String _monthName(int month) {
 // ============================================================
 
 String _formatAmount(num amount) {
-  final raw = amount.round().toString();
-
-  final buffer = StringBuffer();
-
-  for (int i = 0; i < raw.length; i++) {
-    buffer.write(raw[i]);
-
-    final remaining = raw.length - i - 1;
-
-    if (remaining > 0 && remaining % 3 == 0) {
-      buffer.write(',');
-    }
-  }
-
-  return _persianDigits(buffer.toString());
+  return _persianDigits(formatAccountingAmount(amount));
 }
 
 // ============================================================

@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
@@ -9,13 +11,7 @@ class CompanyAdminBankLoansPage extends ConsumerWidget {
   const CompanyAdminBankLoansPage({super.key});
 
   String _money(double value) {
-    return value
-        .round()
-        .toString()
-        .replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-          (match) => '${match.group(1)},',
-    );
+    return formatAccountingAmount(value);
   }
 
   String _date(DateTime? value) {
@@ -564,13 +560,13 @@ class _LoanFormDialogState extends State<_LoanFormDialog> {
       text: loan?.loanType ?? '',
     );
 
-    principalController = TextEditingController(
+    principalController = RialEditingController(
       text: loan == null
           ? ''
           : _numberText(loan.principalAmount),
     );
 
-    remainingController = TextEditingController(
+    remainingController = RialEditingController(
       text: loan == null
           ? ''
           : _numberText(loan.remainingAmount),
@@ -582,7 +578,7 @@ class _LoanFormDialogState extends State<_LoanFormDialog> {
           : _numberText(loan.interestRate),
     );
 
-    installmentController = TextEditingController(
+    installmentController = RialEditingController(
       text: loan == null
           ? ''
           : _numberText(loan.monthlyInstallment),
@@ -762,6 +758,8 @@ class _LoanFormDialogState extends State<_LoanFormDialog> {
                 const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: const [RialInputFormatter()],
+                textDirection: TextDirection.ltr,
                 decoration: const InputDecoration(
                   labelText: 'اصل وام *',
                   suffixText: 'ریال',
@@ -775,6 +773,8 @@ class _LoanFormDialogState extends State<_LoanFormDialog> {
                 const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: const [RialInputFormatter()],
+                textDirection: TextDirection.ltr,
                 decoration: const InputDecoration(
                   labelText: 'مانده وام *',
                   suffixText: 'ریال',
@@ -801,6 +801,8 @@ class _LoanFormDialogState extends State<_LoanFormDialog> {
                 const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: const [RialInputFormatter()],
+                textDirection: TextDirection.ltr,
                 decoration: const InputDecoration(
                   labelText: 'قسط ماهانه',
                   suffixText: 'ریال',

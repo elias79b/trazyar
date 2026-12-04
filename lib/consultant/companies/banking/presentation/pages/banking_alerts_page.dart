@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -355,12 +356,7 @@ class _BankingAlertsPageState extends State<BankingAlertsPage> {
   }
 
   String _money(dynamic value) {
-    final number = _num(value).round();
-
-    return number.toString().replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-      (match) => '${match.group(1)},',
-    );
+    return formatAccountingAmount(_num(value));
   }
 
   @override

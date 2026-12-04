@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -893,17 +894,7 @@ class _EmploymentContractsPageState
   }
 
   String _formatMoney(double value) {
-    final integer = value.round().toString();
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < integer.length; i++) {
-      if (i > 0 && (integer.length - i) % 3 == 0) {
-        buffer.write(',');
-      }
-      buffer.write(integer[i]);
-    }
-
-    return _toPersianNumber(buffer.toString());
+    return _toPersianNumber(formatAccountingAmount(value));
   }
 
   String _formatDate(DateTime? value) {

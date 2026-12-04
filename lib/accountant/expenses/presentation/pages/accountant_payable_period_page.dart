@@ -1,3 +1,6 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/prior_year_balance_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -30,7 +33,7 @@ class _AccountantPayablePeriodPageState
   TextEditingController();
 
   final _amountController =
-  TextEditingController();
+  RialEditingController();
 
   final _referenceController =
   TextEditingController();
@@ -45,6 +48,7 @@ class _AccountantPayablePeriodPageState
 
   String? _periodStatus;
   String? _periodTitle;
+  int? _periodMonth;
 
   List<Map<String, dynamic>> _payables = [];
 
@@ -97,7 +101,7 @@ class _AccountantPayablePeriodPageState
       final payables = await _supabase
           .from('payables')
           .select(
-        'id, creditor_name, title, amount, due_date, reference_number, description, status, created_at',
+        'id, creditor_name, title, amount, due_date, reference_number, description, status, carried_from_id, created_at',
       )
           .eq(
         'company_id',
@@ -117,6 +121,8 @@ class _AccountantPayablePeriodPageState
       setState(() {
         _periodStatus =
             period['status']?.toString();
+
+        _periodMonth = _toInt(period['month']);
 
         _periodTitle =
             period['title']?.toString() ??
@@ -536,6 +542,18 @@ class _AccountantPayablePeriodPageState
           mobile,
         ),
         const SizedBox(height: 14),
+        if (_canEdit && _periodMonth == 1) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PriorYearBalanceButton(
+              key: ValueKey(widget.periodId),
+              type: PriorYearBalanceType.payable,
+              periodId: widget.periodId,
+              onTransferred: _load,
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         _buildEntryForm(
           mobile,
         ),
@@ -1430,6 +1448,8 @@ class _AccountantPayablePeriodPageState
                         Color(0xFF111827),
                       ),
                     ),
+                    if (item['carried_from_id'] != null)
+                      const Text('ماندهٔ سال قبل'),
                     if (dueDate != null)
                       Text(
                         'سررسید: ${_jalaliDisplay(dueDate)}',
@@ -1536,6 +1556,10 @@ class _AccountantPayablePeriodPageState
   }) {
     return TextField(
       controller: controller,
+      inputFormatters: identical(controller, _amountController)
+          ? const [RialInputFormatter()]
+          : null,
+      textDirection: identical(controller, _amountController) ? TextDirection.ltr : null,
       keyboardType:
       keyboardType,
       maxLines: maxLines,
@@ -1839,25 +1863,7 @@ class _AccountantPayablePeriodPageState
   String _formatMoney(
       double value,
       ) {
-    final text =
-    value.round().toString();
-
-    final buffer =
-    StringBuffer();
-
-    for (var i = 0;
-    i < text.length;
-    i++) {
-      if (i > 0 &&
-          (text.length - i) % 3 ==
-              0) {
-        buffer.write(',');
-      }
-
-      buffer.write(text[i]);
-    }
-
-    return buffer.toString();
+    return formatAccountingAmount(value);
   }
 
   String _jalaliToDatabaseDate(

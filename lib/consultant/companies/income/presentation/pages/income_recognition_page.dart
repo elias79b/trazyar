@@ -1,6 +1,7 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_period_decision.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -55,7 +56,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
         continue;
       }
 
-      _amountControllers.putIfAbsent(id, () => TextEditingController());
+      _amountControllers.putIfAbsent(id, () => RialEditingController());
 
       _descriptionControllers.putIfAbsent(id, () => TextEditingController());
     }
@@ -873,14 +874,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
   }
 
   static String _formatAmount(double value) {
-    if (value == value.roundToDouble()) {
-      return value.toInt().toString().replaceAllMapped(
-        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-        (match) => '${match.group(1)},',
-      );
-    }
-
-    return value.toString();
+    return formatAccountingAmount(value);
   }
 
   static String _money(double value) {
@@ -973,9 +967,7 @@ class _CategoryIncomeRow extends StatelessWidget {
             controller: amountController,
             enabled: enabled,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩,٬.]')),
-            ],
+            inputFormatters: const [RialInputFormatter()],
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
             onChanged: (_) => onChanged(),

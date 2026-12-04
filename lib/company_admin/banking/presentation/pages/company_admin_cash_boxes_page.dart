@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
@@ -774,23 +775,7 @@ Future<void> _showDeleteDialog(
 }
 
 String _money(double value) {
-  final rounded = value.round().toString();
-
-  final chars = rounded.split('');
-
-  final buffer = StringBuffer();
-
-  for (var i = 0; i < chars.length; i++) {
-    final reverseIndex = chars.length - i;
-
-    buffer.write(chars[i]);
-
-    if (reverseIndex > 1 && reverseIndex % 3 == 1) {
-      buffer.write(',');
-    }
-  }
-
-  return '${buffer.toString()} ریال';
+  return '${formatAccountingAmount(value)} ریال';
 }
 
 String _cleanError(String error) {

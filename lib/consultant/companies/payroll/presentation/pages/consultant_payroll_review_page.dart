@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import '../../data/payroll_cost_center_record_provider.dart';
 import '../../data/payroll_cost_center_record_model.dart';
 import 'package:flutter/material.dart';
@@ -58,6 +60,83 @@ class _ConsultantPayrollReviewPageState
       if (mounted) _message(error.message);
     } on Exception {
       if (mounted) _message('ثبت نتیجه انجام نشد. دوباره تلاش کنید.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _confirmLegacyNet(PayrollCostCenterRecordModel unit) async {
+    final form = GlobalKey<FormState>();
+    String amountText = '';
+    final amount = await showDialog<double>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Text('خالص پرداختی ${unit.costCenterName ?? 'واحد'}'),
+            scrollable: true,
+            content: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'مبلغ مستند پرداختی پس از کسورات را از سند حقوق همان دوره وارد کنید.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    autofocus: true,
+                    textDirection: TextDirection.ltr,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: const [RialInputFormatter()],
+                    decoration: const InputDecoration(
+                      labelText: 'خالص پرداختی',
+                      suffixText: 'ریال',
+                    ),
+                    onChanged: (value) => amountText = value,
+                    validator: (_) {
+                      final amount = parseAccountingAmount(amountText);
+                      return amount == null || amount < 0
+                          ? 'مبلغ معتبر وارد کنید.'
+                          : null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('انصراف'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (form.currentState!.validate()) {
+                    Navigator.pop(context, parseAccountingAmount(amountText));
+                  }
+                },
+                child: const Text('تأیید مبلغ'),
+              ),
+            ],
+          ),
+    );
+    if (!mounted || amount == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(workspaceClientProvider)
+          .rpc<void>(
+            'confirm_legacy_payroll_unit_net',
+            params: {'p_unit_id': unit.id, 'p_net': amount},
+          );
+      if (!mounted) return;
+      ref.invalidate(payrollCostCenterRecordsProvider(widget.periodId));
+      _message('خالص پرداختی تأیید شد.');
+    } on PostgrestException catch (error) {
+      if (mounted) _message(error.message);
+    } on Exception {
+      if (mounted) _message('ثبت مبلغ انجام نشد. دوباره تلاش کنید.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -133,6 +212,14 @@ class _ConsultantPayrollReviewPageState
       0,
       (sum, unit) => sum + unit.totalPayrollCost,
     );
+    final net =
+        units.any((unit) => unit.netPaidAmount == null)
+            ? null
+            : units.fold<double>(0, (sum, unit) => sum + unit.netPaidAmount!);
+    final finalPayroll = const {
+      'consultant_approved',
+      'paid',
+    }.contains(period.normalizedStatus);
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: (units.isEmpty ? data.records.length : units.length) + 1,
@@ -164,6 +251,11 @@ class _ConsultantPayrollReviewPageState
                       ] else ...[
                         Text('${count.format(units.length)} واحد'),
                         Text('جمع هزینهٔ حقوق ${money.format(unitTotal)} ریال'),
+                        Text(
+                          net == null
+                              ? 'خالص پرداختی همهٔ واحدها کامل نیست.'
+                              : 'جمع خالص پرداختی ${money.format(net)} ریال',
+                        ),
                       ],
                     ],
                   ),
@@ -203,8 +295,24 @@ class _ConsultantPayrollReviewPageState
             child: ListTile(
               leading: const Icon(Icons.apartment_outlined),
               title: Text(unit.costCenterName ?? 'مرکز هزینه'),
-              subtitle: Text(
-                '${count.format(unit.employeeCount)} نفر · ${money.format(unit.totalPayrollCost)} ریال',
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${count.format(unit.employeeCount)} نفر · ${money.format(unit.totalPayrollCost)} ریال هزینهٔ حقوق',
+                  ),
+                  if (unit.netPaidAmount != null)
+                    Text(
+                      'خالص پرداختی ${money.format(unit.netPaidAmount)} ریال',
+                    )
+                  else if (finalPayroll)
+                    TextButton(
+                      onPressed: _saving ? null : () => _confirmLegacyNet(unit),
+                      child: const Text('تأیید خالص سابقه'),
+                    )
+                  else
+                    const Text('خالص پرداختی ثبت نشده'),
+                ],
               ),
             ),
           );

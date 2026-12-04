@@ -1,3 +1,6 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/prior_year_balance_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -59,6 +62,9 @@ class _AccountantIncomeReceivablesPageState
           onDelete: data.period.isOpen
               ? (item) => _deleteReceivable(item)
               : null,
+          onTransferred: () {
+            ref.invalidate(accountantIncomeReceivablesProvider(widget.periodId));
+          },
           onWorkflow: (action) =>
               _processPeriodWorkflow(data.period, action),
         );
@@ -450,6 +456,7 @@ class _PageContent extends StatelessWidget {
   final AccountantIncomeReceivablesData data;
   final Future<void> Function() onRefresh;
   final VoidCallback? onAdd;
+  final VoidCallback onTransferred;
   final void Function(AccountantIncomeReceivable item)? onEdit;
   final void Function(AccountantIncomeReceivable item)? onDelete;
   final void Function(String action) onWorkflow;
@@ -458,6 +465,7 @@ class _PageContent extends StatelessWidget {
     required this.data,
     required this.onRefresh,
     required this.onAdd,
+    required this.onTransferred,
     required this.onEdit,
     required this.onDelete,
     required this.onWorkflow,
@@ -488,6 +496,18 @@ class _PageContent extends StatelessWidget {
                     onAdd: onAdd,
                     onWorkflow: onWorkflow,
                   ),
+                  if (data.period.isOpen && data.period.month == 1) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: PriorYearBalanceButton(
+                        key: ValueKey(data.period.id),
+                        type: PriorYearBalanceType.receivable,
+                        periodId: data.period.id,
+                        onTransferred: onTransferred,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   _SummaryGrid(
                     data: data,
@@ -891,7 +911,7 @@ class _DesktopTable extends StatelessWidget {
                   SizedBox(
                     width: 240,
                     child: Text(
-                      item.title,
+                      item.isCarried ? '${item.title} · ماندهٔ سال قبل' : item.title,
                       overflow:
                       TextOverflow.ellipsis,
                     ),
@@ -980,7 +1000,7 @@ class _MobileList extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        item.title,
+                        item.isCarried ? '${item.title} · ماندهٔ سال قبل' : item.title,
                         style: Theme.of(context)
                             .textTheme
                             .titleMedium
@@ -1196,14 +1216,14 @@ class _ReceivableDialogState
         );
 
     _amountController =
-        TextEditingController(
+        RialEditingController(
           text: widget.item == null
               ? ''
               : _numberText(widget.item!.amount),
         );
 
     _receivedController =
-        TextEditingController(
+        RialEditingController(
           text: widget.item == null
               ? '0'
               : _numberText(
@@ -1271,6 +1291,8 @@ class _ReceivableDialogState
                     _amountController,
                     keyboardType:
                     TextInputType.number,
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration:
                     const InputDecoration(
                       labelText: 'مبلغ مطالبه',
@@ -1293,6 +1315,8 @@ class _ReceivableDialogState
                     _receivedController,
                     keyboardType:
                     TextInputType.number,
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration:
                     const InputDecoration(
                       labelText: 'اسناد دریافتی',
@@ -1701,14 +1725,7 @@ IconData _workflowIcon(String action) {
 }
 
 String _formatMoney(double value) {
-  final rounded = value.round();
-
-  final text = rounded.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-        (match) => ',',
-  );
-
-  return '$text ریال';
+  return '${formatAccountingAmount(value)} ریال';
 }
 
 String _formatInteger(int value) {

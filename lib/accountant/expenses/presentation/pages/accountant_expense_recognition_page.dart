@@ -1,8 +1,9 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/finance_workbook_import.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -845,7 +846,7 @@ class _AccountantExpenseRecognitionPageState
             const ListTile(
               leading: Icon(Icons.lock_outline),
               title: Text('هزینهٔ حقوق و دستمزد'),
-              subtitle: Text('با تأیید نهایی حقوق، مبلغ همین ماه خودکار ثبت می‌شود.'),
+              subtitle: Text('خالص پرداختی پس از تأیید نهایی حقوق همین ماه خودکار ثبت می‌شود.'),
             ),
           if (data.categories.isEmpty)
             _emptyCategories()
@@ -1032,7 +1033,7 @@ class _AccountantExpenseRecognitionPageState
     AccountantExpenseCategory category,
     AccountantExpenseRecognition? saved,
   ) => _drafts.putIfAbsent(category.id, () => (
-    TextEditingController(
+    RialEditingController(
       text: saved == null ? '' : accountingAmountText(saved.amount),
     ),
     TextEditingController(text: saved?.description ?? ''),
@@ -1050,6 +1051,8 @@ class _AccountantExpenseRecognitionPageState
       controller: _fields(category, recognition).$1,
       enabled: editable && !_busy,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: const [RialInputFormatter()],
+      textDirection: TextDirection.ltr,
       decoration: const InputDecoration(labelText: 'مبلغ', suffixText: 'ریال'),
       onChanged: (_) => _markDirty(category.id),
     );

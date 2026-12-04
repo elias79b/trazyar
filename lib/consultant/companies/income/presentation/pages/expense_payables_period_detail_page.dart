@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/consultant/companies/income/application/expense_payables_provider.dart';
@@ -126,7 +127,7 @@ class _PayableConsultantPeriodDetailPageState extends ConsumerState<PayableConsu
                         Text('وضعیت: ${_status(status)}'),
                         const SizedBox(height: 6),
                         Text('تعداد اسناد: ${rows.length}'),
-                        Text('جمع مبلغ: ${total.toStringAsFixed(0)} ریال'),
+                        Text('جمع مبلغ: ${formatAccountingAmount(total)} ریال'),
                       ]))),
                       const SizedBox(height: 8),
                       if (rows.isEmpty)
@@ -138,7 +139,7 @@ class _PayableConsultantPeriodDetailPageState extends ConsumerState<PayableConsu
                             Text(row['title']?.toString() ?? '', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                             const SizedBox(height: 6),
                             Text('طلبکار: ${row['creditor_name'] ?? '—'}'),
-                            Text('مبلغ: ${row['amount'] ?? 0} ریال'),
+                            Text('مبلغ: ${formatAccountingAmount(num.tryParse(row['amount']?.toString() ?? '') ?? 0)} ریال'),
                             if ((row['due_date']?.toString() ?? '').isNotEmpty) Text('سررسید: ${row['due_date']}'),
                             if ((row['reference_number']?.toString() ?? '').isNotEmpty) Text('شماره مرجع: ${row['reference_number']}'),
                             if ((row['description']?.toString() ?? '').trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(row['description'].toString())),

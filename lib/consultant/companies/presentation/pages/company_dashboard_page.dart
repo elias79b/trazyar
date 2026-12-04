@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -2253,27 +2254,7 @@ DateTime? _readDate(Map<String, dynamic> row, List<String> keys) {
    ============================================================ */
 
 String _formatAmount(num amount) {
-  final rounded = amount.round();
-
-  final negative = rounded < 0;
-
-  final raw = rounded.abs().toString();
-
-  final buffer = StringBuffer();
-
-  for (int i = 0; i < raw.length; i++) {
-    buffer.write(raw[i]);
-
-    final remaining = raw.length - i - 1;
-
-    if (remaining > 0 && remaining % 3 == 0) {
-      buffer.write(',');
-    }
-  }
-
-  final value = negative ? '-${buffer.toString()}' : buffer.toString();
-
-  return _persianDigits(value);
+  return _persianDigits(formatAccountingAmount(amount));
 }
 
 String _formatCompact(double value) {

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -551,24 +552,24 @@ class _AccountantFiscalPeriodEntryPageState
                     final fields = _bankControllers.putIfAbsent(
                       item.bankAccountId,
                       () => {
-                        'opening': TextEditingController(
+                        'opening': RialEditingController(
                           text: _formatNumber(item.openingBalance),
                         ),
-                        'debit': TextEditingController(
+                        'debit': RialEditingController(
                           text: _formatNumber(item.debitTurnover),
                         ),
-                        'credit': TextEditingController(
+                        'credit': RialEditingController(
                           text: _formatNumber(item.creditTurnover),
                         ),
-                        'closing': TextEditingController(
+                        'closing': RialEditingController(
                           text: _formatNumber(item.closingBalance),
                         ),
-                        'ledger': TextEditingController(
+                        'ledger': RialEditingController(
                           text: data.period.canEdit
                               ? accountingAmountText(bankLedgerBalance(item.openingBalance, item.debitTurnover, item.creditTurnover))
                               : _formatNumber(item.ledgerBalance),
                         ),
-                        'discrepancy': TextEditingController(
+                        'discrepancy': RialEditingController(
                           text: data.period.canEdit
                               ? accountingAmountText(bankDiscrepancy(item.closingBalance, bankLedgerBalance(item.openingBalance, item.debitTurnover, item.creditTurnover)))
                               : _formatNumber(item.discrepancy),
@@ -586,7 +587,7 @@ class _AccountantFiscalPeriodEntryPageState
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'جمع مانده دفاتر · ${_money(_bankControllers.values.fold<double>(0, (total, fields) => total + (double.tryParse(fields['ledger']!.text) ?? 0)))} ریال',
+                      'جمع مانده دفاتر · ${_money(_bankControllers.values.fold<double>(0, (total, fields) => total + (double.tryParse(fields['ledger']!.text.replaceAll(',', '')) ?? 0)))} ریال',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
@@ -648,22 +649,22 @@ class _AccountantFiscalPeriodEntryPageState
                       final fields = _cashControllers.putIfAbsent(
                         item.cashBoxId,
                         () => {
-                          'opening': TextEditingController(
+                          'opening': RialEditingController(
                             text: _formatNumber(item.openingBalance),
                           ),
-                          'receipts': TextEditingController(
+                          'receipts': RialEditingController(
                             text: _formatNumber(item.totalReceipts),
                           ),
-                          'payments': TextEditingController(
+                          'payments': RialEditingController(
                             text: _formatNumber(item.totalPayments),
                           ),
-                          'closing': TextEditingController(
+                          'closing': RialEditingController(
                             text: _formatNumber(item.closingBalance),
                           ),
-                          'ledger': TextEditingController(
+                          'ledger': RialEditingController(
                             text: _formatNumber(item.ledgerBalance),
                           ),
-                          'discrepancy': TextEditingController(
+                          'discrepancy': RialEditingController(
                             text: _formatNumber(item.discrepancy),
                           ),
                         },
@@ -697,22 +698,22 @@ class _AccountantFiscalPeriodEntryPageState
                       final fields = _pettyControllers.putIfAbsent(
                         item.pettyCashId,
                         () => {
-                          'opening': TextEditingController(
+                          'opening': RialEditingController(
                             text: _formatNumber(item.openingBalance),
                           ),
-                          'receipts': TextEditingController(
+                          'receipts': RialEditingController(
                             text: _formatNumber(item.totalReceipts),
                           ),
-                          'payments': TextEditingController(
+                          'payments': RialEditingController(
                             text: _formatNumber(item.totalPayments),
                           ),
-                          'closing': TextEditingController(
+                          'closing': RialEditingController(
                             text: _formatNumber(item.closingBalance),
                           ),
-                          'ledger': TextEditingController(
+                          'ledger': RialEditingController(
                             text: _formatNumber(item.ledgerBalance),
                           ),
-                          'discrepancy': TextEditingController(
+                          'discrepancy': RialEditingController(
                             text: _formatNumber(item.discrepancy),
                           ),
                         },
@@ -970,6 +971,7 @@ class _AccountantFiscalPeriodEntryPageState
       controller: controller,
       enabled: enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+      inputFormatters: const [RialInputFormatter(signed: true)],
       textDirection: TextDirection.ltr,
       onChanged: onChanged,
       decoration: InputDecoration(
@@ -1106,7 +1108,7 @@ class _LoanClosingDialog extends StatefulWidget {
 }
 
 class _LoanClosingDialogState extends State<_LoanClosingDialog> {
-  late final _controller = TextEditingController(
+  late final _controller = RialEditingController(
     text: widget.period.loanClosingBalance?.toString() ?? '',
   );
   String? _error;
@@ -1157,6 +1159,7 @@ class _LoanClosingDialogState extends State<_LoanClosingDialog> {
       autofocus: true,
       enabled: !_saving,
       keyboardType: TextInputType.number,
+      inputFormatters: const [RialInputFormatter(decimalDigits: 0)],
       textDirection: TextDirection.ltr,
       decoration: InputDecoration(
         labelText: 'مانده تسهیلات (ریال)',

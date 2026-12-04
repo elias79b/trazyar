@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -189,7 +190,7 @@ class _CompanyAdminEmploymentContractsPageState
     final numberController = TextEditingController(
       text: _str(contract?['contract_number']),
     );
-    final salaryController = TextEditingController(
+    final salaryController = RialEditingController(
       text: _str(contract?['base_salary'] ?? '0'),
     );
     final hoursController = TextEditingController(
@@ -387,6 +388,8 @@ class _CompanyAdminEmploymentContractsPageState
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
+                            inputFormatters: const [RialInputFormatter()],
+                            textDirection: TextDirection.ltr,
                             decoration: const InputDecoration(
                               labelText: 'حقوق پایه',
                               border: OutlineInputBorder(),

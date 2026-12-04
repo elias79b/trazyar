@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -211,7 +213,7 @@ class _SummaryRow extends StatelessWidget {
   }
 
   String _formatMoney(double value) {
-    return '${value.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 }
 
@@ -525,7 +527,7 @@ class _LoanCard extends StatelessWidget {
   }
 
   String _formatMoney(double value) {
-    return '${value.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 
   String _formatDate(DateTime? date) {
@@ -605,11 +607,11 @@ class _LoanDialogState extends State<_LoanDialog> {
 
     _typeController = TextEditingController(text: item?.loanType ?? '');
 
-    _principalController = TextEditingController(
+    _principalController = RialEditingController(
       text: item == null ? '' : _numberText(item.principalAmount),
     );
 
-    _remainingController = TextEditingController(
+    _remainingController = RialEditingController(
       text: item == null ? '' : _numberText(item.remainingAmount),
     );
 
@@ -617,7 +619,7 @@ class _LoanDialogState extends State<_LoanDialog> {
       text: item == null ? '' : _numberText(item.interestRate),
     );
 
-    _installmentController = TextEditingController(
+    _installmentController = RialEditingController(
       text: item == null ? '' : _numberText(item.monthlyInstallment),
     );
 
@@ -800,6 +802,8 @@ class _LoanDialogState extends State<_LoanDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration: _decoration(
                       'مبلغ اصل تسهیلات',
                       Icons.payments_outlined,
@@ -818,6 +822,8 @@ class _LoanDialogState extends State<_LoanDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration: _decoration(
                       'مانده تسهیلات',
                       Icons.account_balance_wallet_outlined,
@@ -847,6 +853,8 @@ class _LoanDialogState extends State<_LoanDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    inputFormatters: const [RialInputFormatter()],
+                    textDirection: TextDirection.ltr,
                     decoration: _decoration(
                       'قسط ماهانه',
                       Icons.payments_rounded,

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/consultant/companies/banking/data/models/banking_models.dart';
@@ -735,20 +736,5 @@ double _number(
 String _money(
     double value,
     ) {
-  final negative = value < 0;
-
-  final text = value.abs().round().toString();
-
-  var result = '';
-
-  for (var i = 0; i < text.length; i++) {
-    if (i > 0 &&
-        (text.length - i) % 3 == 0) {
-      result += '٬';
-    }
-
-    result += text[i];
-  }
-
-  return '${negative ? '-' : ''}$result';
+  return formatAccountingAmount(value).replaceAll(',', '٬');
 }

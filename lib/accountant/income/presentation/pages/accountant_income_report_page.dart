@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -774,20 +775,7 @@ class _MobileMonthCard extends StatelessWidget {
   }
 
   static String _formatMoney(double value) {
-    final text = value.round().toString();
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < text.length; i++) {
-      final reverseIndex = text.length - i;
-
-      buffer.write(text[i]);
-
-      if (reverseIndex > 1 && reverseIndex % 3 == 1) {
-        buffer.write(',');
-      }
-    }
-
-    return '${buffer.toString()} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 }
 
@@ -832,20 +820,7 @@ class _CategoryMobileCard extends StatelessWidget {
   }
 
   static String _formatMoney(double value) {
-    final text = value.round().toString();
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < text.length; i++) {
-      final reverseIndex = text.length - i;
-
-      buffer.write(text[i]);
-
-      if (reverseIndex > 1 && reverseIndex % 3 == 1) {
-        buffer.write(',');
-      }
-    }
-
-    return '${buffer.toString()} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 }
 
@@ -908,20 +883,7 @@ class _ReceivableRow extends StatelessWidget {
   }
 
   static String _formatMoney(double value) {
-    final text = value.round().toString();
-    final buffer = StringBuffer();
-
-    for (var i = 0; i < text.length; i++) {
-      final reverseIndex = text.length - i;
-
-      buffer.write(text[i]);
-
-      if (reverseIndex > 1 && reverseIndex % 3 == 1) {
-        buffer.write(',');
-      }
-    }
-
-    return '${buffer.toString()} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 }
 

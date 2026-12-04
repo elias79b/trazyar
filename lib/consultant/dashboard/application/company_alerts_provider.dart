@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -704,25 +705,7 @@ String _jalaliMonthName(int month) {
 // ============================================================
 
 String _money(double value) {
-  final rounded = value.round();
-
-  final isNegative = rounded < 0;
-
-  final digits = rounded.abs().toString();
-
-  final buffer = StringBuffer();
-
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-
-    buffer.write(digits[i]);
-  }
-
-  final result = buffer.toString();
-
-  return isNegative ? '-$result' : result;
+  return formatAccountingAmount(value);
 }
 
 // ============================================================

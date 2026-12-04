@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
 import 'package:flutter/material.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_period_decision.dart';
@@ -66,14 +67,7 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
   }
 
   String _formatAmount(double value) {
-    if (value == value.roundToDouble()) {
-      return value.toInt().toString().replaceAllMapped(
-        RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-            (match) => '${match.group(1)},',
-      );
-    }
-
-    return value.toString();
+    return formatAccountingAmount(value);
   }
 
   String _money(double value) {
@@ -679,10 +673,7 @@ class _ReceivablesList extends StatelessWidget {
   }
 
   String _money(double value) {
-    final text = value == value.roundToDouble()
-        ? value.toInt().toString()
-        : value.toString();
-    return '${text.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match.group(1)},')} ریال';
+    return '${formatAccountingAmount(value)} ریال';
   }
 
   String _statusLabel(String status) {
@@ -1016,4 +1007,3 @@ class _ErrorView extends StatelessWidget {
     );
   }
 }
-
