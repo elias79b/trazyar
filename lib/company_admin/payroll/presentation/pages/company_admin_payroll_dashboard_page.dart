@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
@@ -320,6 +321,13 @@ iconColor: const Color(0xff2563eb),
 ),
 _SummaryCard(
 width: width,
+title: 'خالص پرداختی',
+value: latest.netPaidAmount == null ? 'ثبت نشده' : _money(latest.netPaidAmount!),
+icon: Icons.payments_outlined,
+iconColor: const Color(0xff087f8c),
+),
+_SummaryCard(
+width: width,
 title: 'تعداد کارکنان',
 value: _number(latest.employeeCount),
 icon: Icons.groups_outlined,
@@ -478,7 +486,7 @@ class _OvertimeColumnChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FinancePeriodChart(
-    labels: monthly.map((item) => item.period.shortLabel).toList(),
+    labels: monthly.map((item) => item.period.label).toList(),
     series: [FinanceSeries('مبلغ اضافه‌کاری', Brand.chart[3],
       monthly.map((item) => item.overtimeAmount).toList())],
   );
@@ -594,7 +602,7 @@ leftFormatter: leftFormatter,
 lineBarsData: [
 LineChartBarData(
 spots: spots,
-isCurved: true,
+isCurved: false,
 barWidth: 3,
 color: color,
 isStrokeCapRound: true,
@@ -979,7 +987,7 @@ offset: const Offset(0, 4),
 // NUMBER FORMATTERS
 // ============================================================
 
-String _money(double value) => '${_formatNumber(value.round())} ریال';
+String _money(double value) => '${formatAccountingAmount(value)} ریال';
 
 String _compactMoney(double value) {
 if (!value.isFinite) return '۰';

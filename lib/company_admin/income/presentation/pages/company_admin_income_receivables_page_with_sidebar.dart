@@ -391,7 +391,7 @@ class _CompanyAdminIncomeSidebar extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 _item(context, Icons.show_chart, 'هزینه',
-                    '/company-admin/expenses'),
+                    '/company-admin/expense'),
               ],
             ),
           ),

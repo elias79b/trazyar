@@ -91,6 +91,8 @@ void main() {
     expect(report.totalReceivables, 250);
     expect(report.receivablesTrend[1].amount, 250);
     expect(report.receivablesTrend[1].secondaryAmount, 60);
+    expect(report.receivablesTrend[1].remainingAmount, 190);
+    expect(report.receivablesTrend[0].hasData, isFalse);
     expect(report.monthlyTrend[1].amount, 700);
     expect(report.monthlyTrend[1].secondaryAmount, 200);
   });

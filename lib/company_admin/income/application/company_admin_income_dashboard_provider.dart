@@ -157,7 +157,16 @@ class CompanyAdminIncomeDashboardData {
   }) {
     final fiscalYears = years.map(IncomeFiscalYearOption.fromMap).toList();
 
-    final selectedYear = fiscalYears.isEmpty ? null : fiscalYears.first.year;
+    final availableYears = [
+      ...fiscalYears.map((year) => year.year),
+      ...receivablePeriods.map((period) => _intValue(period['year'])),
+    ].where((year) => year > 0);
+    final selectedYear =
+        fiscalYears.isNotEmpty
+            ? fiscalYears.first.year
+            : (availableYears.isEmpty
+                ? null
+                : availableYears.reduce((a, b) => a > b ? a : b));
 
     final categoryById = <String, Map<String, dynamic>>{
       for (final category in categories)
@@ -186,8 +195,10 @@ class CompanyAdminIncomeDashboardData {
     final monthlyOperational = List<double>.filled(12, 0);
     final monthlyNonOperational = List<double>.filled(12, 0);
     final categoryTotals = <String, double>{};
+    final monthsWithIncome = <int>{};
 
     for (final row in yearEntries) {
+      monthsWithIncome.add(row.month);
       final category = categoryById[row.category];
       final target =
           category?['category_type'] == 'non_operational'
@@ -206,6 +217,7 @@ class CompanyAdminIncomeDashboardData {
       (index) => IncomeMonthlyPoint(
         month: index + 1,
         label: _monthName(index + 1),
+        hasData: monthsWithIncome.contains(index + 1),
         amount: monthlyOperational[index],
         secondaryAmount: monthlyNonOperational[index],
       ),
@@ -251,15 +263,20 @@ class CompanyAdminIncomeDashboardData {
 
     var totalReceivables = 0.0;
     var receivedDocuments = 0.0;
+    var outstandingReceivables = 0.0;
 
     final receivablesByMonth = <int, double>{};
     final documentsByMonth = <int, double>{};
+    final outstandingByMonth = <int, double>{};
     for (final item in yearReceivables) {
       final amount = _number(item['amount']);
       final documents = _number(item['received_documents_amount']);
+      final remaining =
+          (amount - documents).clamp(0, double.infinity).toDouble();
 
       totalReceivables += amount;
       receivedDocuments += documents;
+      outstandingReceivables += remaining;
 
       final period = receivablePeriodById[item['fiscal_period_id']?.toString()];
       final month = _intValue(period?['month']);
@@ -267,6 +284,8 @@ class CompanyAdminIncomeDashboardData {
       if (month >= 1 && month <= 12) {
         receivablesByMonth[month] = (receivablesByMonth[month] ?? 0) + amount;
         documentsByMonth[month] = (documentsByMonth[month] ?? 0) + documents;
+        outstandingByMonth[month] =
+            (outstandingByMonth[month] ?? 0) + remaining;
       }
     }
 
@@ -289,6 +308,8 @@ class CompanyAdminIncomeDashboardData {
         label: _monthName(month),
         amount: receivablesByMonth[month] ?? 0,
         secondaryAmount: documentsByMonth[month] ?? 0,
+        remainingAmount: outstandingByMonth[month] ?? 0,
+        hasData: receivablesByMonth.containsKey(month),
       );
     });
 
@@ -303,10 +324,7 @@ class CompanyAdminIncomeDashboardData {
       nonOperationalIncome: nonOperationalIncome,
       totalReceivables: totalReceivables,
       receivedDocuments: receivedDocuments,
-      outstandingReceivables: (totalReceivables - receivedDocuments).clamp(
-        0,
-        double.infinity,
-      ),
+      outstandingReceivables: outstandingReceivables,
       recognizedMonthCount: recognizedMonthCount,
       monthlyTrend: monthlyTrend,
       categoryBreakdown: categoryBreakdown,
@@ -320,7 +338,12 @@ class CompanyAdminIncomeDashboardData {
     required List<Map<String, dynamic>> recognitions,
   }) {
     final visiblePeriods = <String, (int, int)>{};
-    const reportStatuses = {'submitted_to_consultant', 'approved', 'closed'};
+    const reportStatuses = {
+      'submitted_to_company_admin',
+      'submitted_to_consultant',
+      'approved',
+      'closed',
+    };
     for (final period in periods) {
       final year = _intValue(period['year']);
       final month = _intValue(period['month']);
@@ -425,12 +448,16 @@ class IncomeMonthlyPoint {
   final String label;
   final double amount;
   final double secondaryAmount;
+  final double remainingAmount;
+  final bool hasData;
 
   const IncomeMonthlyPoint({
     required this.month,
     required this.label,
     required this.amount,
     this.secondaryAmount = 0,
+    this.remainingAmount = 0,
+    this.hasData = true,
   });
 }
 

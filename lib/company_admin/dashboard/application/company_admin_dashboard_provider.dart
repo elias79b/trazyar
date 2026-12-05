@@ -282,87 +282,25 @@ FutureProvider.autoDispose<CompanyAdminDashboardData>((ref) async {
   // PAYABLES
   // ============================================================
 
-  double pendingPayables = 0;
-  double paidPayables = 0;
-  double cancelledPayables = 0;
-
-  try {
-    final payables = await client
-        .from('payables')
-        .select('amount, status')
-        .eq('company_id', companyId);
-
-    for (final row in payables) {
-      final double amount =
-      _toDouble(row['amount']);
-
-      final String status =
-          row['status']?.toString() ?? '';
-
-      switch (status) {
-        case 'pending':
-          pendingPayables += amount;
-          break;
-
-        case 'paid':
-          paidPayables += amount;
-          break;
-
-        case 'cancelled':
-          cancelledPayables += amount;
-          break;
-
-        default:
-          break;
-      }
-    }
-  } catch (e) {
-    debugPrint(
-      '========== PAYABLES ERROR ==========',
-    );
-    debugPrint('$e');
-    debugPrint('====================================');
+  final balances = await Future.wait([
+    client.from('payables').select('id, carried_from_id, amount, status').eq('company_id', companyId),
+    client.from('income_receivables').select('id, carried_from_id, amount, received_documents_amount').eq('company_id', companyId),
+  ]);
+  final payablesByStatus = <String, double>{};
+  for (final row in _currentBalanceEntries(balances[0])) {
+    final status = row['status']?.toString();
+    if (status == null) continue;
+    payablesByStatus.update(status, (sum) => sum + _toDouble(row['amount']),
+        ifAbsent: () => _toDouble(row['amount']));
   }
+  final pendingPayables = payablesByStatus['pending'] ?? 0.0;
+  final paidPayables = payablesByStatus['paid'] ?? 0.0;
+  final cancelledPayables = payablesByStatus['cancelled'] ?? 0.0;
 
-  // ============================================================
-  // RECEIVABLES
-  // ============================================================
-
-  double receivables = 0;
-
-  try {
-    final rows = await client
-        .from('income_receivables')
-        .select(
-      'amount, received_documents_amount',
-    )
-        .eq('company_id', companyId);
-
-    for (final row in rows) {
-      final double amount =
-      _toDouble(row['amount']);
-
-      final double received =
-      _toDouble(
-        row['received_documents_amount'],
-      );
-
-      final double remaining =
-          amount - received;
-
-      if (remaining > 0) {
-        receivables += remaining;
-      }
-    }
-  } catch (e) {
-    debugPrint(
-      '========== RECEIVABLES ERROR ==========',
-    );
-    debugPrint('$e');
-    debugPrint('=======================================');
-
-    receivables = 0;
-  }
+  final receivables = _currentBalanceEntries(balances[1]).fold<double>(0, (sum, row) {
+    final remaining = _toDouble(row['amount']) - _toDouble(row['received_documents_amount']);
+    return remaining > 0 ? sum + remaining : sum;
+  });
 
   // ============================================================
   // CALCULATIONS
@@ -491,6 +429,14 @@ FutureProvider.autoDispose<CompanyAdminDashboardData>((ref) async {
 // ============================================================
 // LOAD FISCAL PERIOD
 // ============================================================
+
+// بعد از انتقال مانده، نسخهٔ فعلی هر سند تنها یک بار در جمع شرکت وارد می‌شود.
+Iterable<Map<String, dynamic>> _currentBalanceEntries(
+  List<Map<String, dynamic>> rows,
+) {
+  final carriedIds = rows.map((row) => row['carried_from_id']).whereType<String>().toSet();
+  return rows.where((row) => !carriedIds.contains(row['id']));
+}
 
 Future<Map<String, dynamic>?> _loadPeriod({
   required SupabaseClient client,

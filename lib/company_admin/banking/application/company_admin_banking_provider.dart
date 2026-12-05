@@ -76,7 +76,9 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
     'id, year, month, title, status, loan_closing_balance',
   )
       .eq('company_id', companyId)
-      .eq('status', 'approved');
+      .inFilter('status', ['approved', 'closed'])
+      .order('year', ascending: false)
+      .order('month', ascending: false);
 
   final fiscalPeriodMap =
   <String, Map<String, dynamic>>{};
@@ -147,14 +149,14 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
   // ============================================================
 
   final bankBalanceMap =
-  <String, List<double>>{};
+  <String, List<double?>>{};
 
   for (final bank in bankAccounts) {
     bankBalanceMap[
     bank['id'].toString()
-    ] = List<double>.filled(
+    ] = List<double?>.filled(
       months.length,
-      0,
+      null,
     );
   }
 
@@ -413,11 +415,20 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
   double latestBankLedgerBalance = 0;
   double latestBankDiscrepancy = 0;
 
-  final latestPeriodKey =
-      '${months.last.year}-${months.last.month}';
+  // موجودی با آخرین ماه قطعی گزارش می‌شود. باز بودن ماه جاری موجودی را صفر نمی‌کند.
+  Map<String, dynamic>? latestPeriod;
+  for (final period in fiscalPeriods) {
+    final year = _toInt(period['year']);
+    final month = _toInt(period['month']);
+    if (year < currentYear || (year == currentYear && month <= currentMonth)) {
+      latestPeriod = period;
+      break;
+    }
+  }
 
-  final latestPeriod =
-  fiscalPeriodMap[latestPeriodKey];
+  final balancePeriodLabel = latestPeriod == null
+      ? null
+      : '${_jalaliMonthName(_toInt(latestPeriod['month']))} ${latestPeriod['year']}';
 
   if (latestPeriod != null) {
     final latestPeriodId =
@@ -535,6 +546,7 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
 
     currentYear: currentYear,
     currentMonth: currentMonth,
+    balancePeriodLabel: balancePeriodLabel,
 
     months: months,
 
@@ -617,6 +629,7 @@ class CompanyAdminBankingData {
 
   final int currentYear;
   final int currentMonth;
+  final String? balancePeriodLabel;
 
   final List<BankingMonth> months;
 
@@ -663,6 +676,7 @@ class CompanyAdminBankingData {
     required this.companyId,
     required this.currentYear,
     required this.currentMonth,
+    this.balancePeriodLabel,
     required this.months,
     required this.bankBalanceSeries,
     required this.debitValues,
@@ -701,7 +715,7 @@ class BankingMonth {
 
 class BankBalanceSeries {
   final String bankName;
-  final List<double> values;
+  final List<double?> values;
 
   const BankBalanceSeries({
     required this.bankName,

@@ -282,15 +282,15 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
       child: FinancePeriodChart(
         labels: data.monthlyTrend.map((point) => point.label).toList(),
         series: [
-          FinanceSeries('درآمد عملیاتی', Brand.chart[1], data.monthlyTrend.map((point) => point.amount).toList()),
-          FinanceSeries('درآمد غیرعملیاتی', Brand.chart[4], data.monthlyTrend.map((point) => point.secondaryAmount).toList()),
-          FinanceSeries('کل درآمد', Brand.chart[2], data.monthlyTrend.map((point) => point.amount + point.secondaryAmount).toList(), line: true),
+          FinanceSeries('درآمد عملیاتی', Brand.chart[1], data.monthlyTrend.map((point) => point.hasData ? point.amount : null).toList()),
+          FinanceSeries('درآمد غیرعملیاتی', Brand.chart[4], data.monthlyTrend.map((point) => point.hasData ? point.secondaryAmount : null).toList()),
+          FinanceSeries('کل درآمد', Brand.chart[2], data.monthlyTrend.map((point) => point.hasData ? point.amount + point.secondaryAmount : null).toList(), line: true),
         ],
       ),
     );
   }
 
-  Widget _buildCategoryChart(dynamic data) {
+  Widget _buildCategoryChart(CompanyAdminIncomeDashboardData data) {
     final categories = data.categoryBreakdown;
 
     final double total = categories.fold<double>(
@@ -353,7 +353,7 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  _compactMoney(total),
+                                  '${formatAccountingAmount(total)} ریال',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: 19,
@@ -402,7 +402,7 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '${percentage.toStringAsFixed(1)}٪',
+                            '${formatAccountingAmount(category.amount)} ریال · ${percentage.toStringAsFixed(1)}٪',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -421,13 +421,14 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
   Widget _buildReceivablesChart(CompanyAdminIncomeDashboardData data) {
     return _ChartCard(
       title: 'روند حساب‌ها و اسناد دریافتنی',
-      subtitle: 'مانده به تفکیک ماه گزارش مطالبات',
+      subtitle: 'مبلغ ثبت‌شده، اسناد وصول و ماندهٔ هر ماه',
       icon: Icons.receipt_long_outlined,
       child: FinancePeriodChart(
         labels: data.receivablesTrend.map((point) => point.label).toList(),
         series: [
-          FinanceSeries('حساب‌های دریافتنی', Brand.chart[1], data.receivablesTrend.map((point) => point.amount).toList(), line: true),
-          FinanceSeries('اسناد دریافتنی', Brand.chart[4], data.receivablesTrend.map((point) => point.secondaryAmount).toList(), line: true),
+          FinanceSeries('کل مطالبات ثبت‌شده', Brand.chart[1], data.receivablesTrend.map((point) => point.hasData ? point.amount : null).toList(), line: true),
+          FinanceSeries('اسناد وصول‌شده', Brand.chart[4], data.receivablesTrend.map((point) => point.hasData ? point.secondaryAmount : null).toList(), line: true),
+          FinanceSeries('ماندهٔ دریافتنی', Brand.chart[2], data.receivablesTrend.map((point) => point.hasData ? point.remainingAmount : null).toList(), line: true),
         ],
       ),
     );

@@ -48,7 +48,7 @@ class CompanyAdminPayrollDashboardRepository {
         .from('payroll_periods')
         .select('id, company_id, period_year, period_month, status, notes')
         .eq('company_id', companyId)
-        .eq('status', 'consultant_approved')
+        .inFilter('status', ['consultant_approved', 'paid'])
         .order('period_year', ascending: true)
         .order('period_month', ascending: true);
 
@@ -127,7 +127,8 @@ class CompanyAdminPayrollDashboardRepository {
           monthly_end_service_bonus,
           mission_travel_cost,
           employer_insurance,
-          unemployment_insurance
+          unemployment_insurance,
+          net_paid_amount
           ''')
         .eq('company_id', companyId)
         .inFilter('payroll_period_id', periodIds);
@@ -163,63 +164,19 @@ class CompanyAdminPayrollDashboardRepository {
       };
     }
 
-    final monthly = <PayrollDashboardMonthlyData>[];
-
-    for (final period in visiblePeriods) {
-      final records =
-          payrollRecords
-              .where((record) => record.payrollPeriodId == period.id)
-              .toList();
-
-      final centerRecords =
-          costCenterRecords
-              .where((record) => record.payrollPeriodId == period.id)
-              .toList();
-
-      final employeeIds =
-          records.map((e) => e.employeeId).where((e) => e.isNotEmpty).toSet();
-
-      final overtimeAmount = records.fold<double>(
-        0,
-        (sum, item) => sum + item.overtimeAmount,
-      );
-
-      /*
-       * هزینه کل حقوق و دستمزد:
-       * حقوق ناخالص + بیمه سهم کارفرما
-       */
-      final totalPayrollCost = records.fold<double>(
-        0,
-        (sum, item) => sum + item.grossSalary + item.employerInsurance,
-      );
-
-      final employeeCount = employeeIds.length;
-
-      final perCapitaCost =
-          employeeCount == 0 ? 0.0 : totalPayrollCost / employeeCount;
-
-      final centerCosts = <String, double>{};
-
-      for (final record in centerRecords) {
-        final name =
-            costCenterNames[record.costCenterId] ?? 'مرکز هزینه نامشخص';
-
-        final amount = record.totalCost;
-
-        centerCosts[name] = (centerCosts[name] ?? 0) + amount;
-      }
-
-      monthly.add(
-        PayrollDashboardMonthlyData(
+    final monthly = [
+      for (final period in visiblePeriods)
+        PayrollDashboardMonthlyData.fromPeriod(
           period: period,
-          overtimeAmount: overtimeAmount,
-          employeeCount: employeeCount,
-          totalPayrollCost: totalPayrollCost,
-          perCapitaCost: perCapitaCost,
-          costCenterCosts: centerCosts,
+          records: payrollRecords.where(
+            (row) => row.payrollPeriodId == period.id,
+          ),
+          units: costCenterRecords.where(
+            (row) => row.payrollPeriodId == period.id,
+          ),
+          costCenterNames: costCenterNames,
         ),
-      );
-    }
+    ];
 
     return CompanyAdminPayrollDashboardData(
       companyId: companyId,
@@ -375,6 +332,7 @@ class PayrollCostCenterDashboardRecord {
 
   final double employeeCount;
   final double baseSalary;
+  final double? netPaidAmount;
   final double senioritySalary;
   final double mealAllowance;
   final double housingAllowance;
@@ -395,6 +353,7 @@ class PayrollCostCenterDashboardRecord {
     required this.costCenterId,
     required this.employeeCount,
     required this.baseSalary,
+    this.netPaidAmount,
     required this.senioritySalary,
     required this.mealAllowance,
     required this.housingAllowance,
@@ -417,6 +376,10 @@ class PayrollCostCenterDashboardRecord {
       costCenterId: map['cost_center_id'].toString(),
       employeeCount: _toDouble(map['employee_count']),
       baseSalary: _toDouble(map['base_salary']),
+      netPaidAmount:
+          map['net_paid_amount'] == null
+              ? null
+              : _toDouble(map['net_paid_amount']),
       senioritySalary: _toDouble(map['seniority_salary']),
       mealAllowance: _toDouble(map['meal_allowance']),
       housingAllowance: _toDouble(map['housing_allowance']),
@@ -457,6 +420,7 @@ class PayrollDashboardMonthlyData {
   final double overtimeAmount;
   final int employeeCount;
   final double totalPayrollCost;
+  final double? netPaidAmount;
   final double perCapitaCost;
 
   final Map<String, double> costCenterCosts;
@@ -466,9 +430,80 @@ class PayrollDashboardMonthlyData {
     required this.overtimeAmount,
     required this.employeeCount,
     required this.totalPayrollCost,
+    this.netPaidAmount,
     required this.perCapitaCost,
     required this.costCenterCosts,
   });
+
+  factory PayrollDashboardMonthlyData.fromPeriod({
+    required PayrollDashboardPeriod period,
+    required Iterable<PayrollDashboardRecord> records,
+    required Iterable<PayrollCostCenterDashboardRecord> units,
+    required Map<String, String> costCenterNames,
+  }) {
+    // ثبت واحدی مبنای همان دوره است. سوابق فردی دوره‌های قدیمی دوباره جمع نمی‌شوند.
+    final useUnits = units.isNotEmpty;
+    final employees =
+        useUnits
+            ? units.fold<int>(
+              0,
+              (total, unit) => total + unit.employeeCount.toInt(),
+            )
+            : records
+                .map((row) => row.employeeId)
+                .where((id) => id.isNotEmpty)
+                .toSet()
+                .length;
+    final overtime =
+        useUnits
+            ? units.fold<double>(
+              0,
+              (total, unit) => total + unit.overtimeAmount,
+            )
+            : records.fold<double>(
+              0,
+              (total, row) => total + row.overtimeAmount,
+            );
+    final cost =
+        useUnits
+            ? units.fold<double>(0, (total, unit) => total + unit.totalCost)
+            : records.fold<double>(
+              0,
+              (total, row) => total + row.grossSalary + row.employerInsurance,
+            );
+    final net =
+        useUnits
+            ? (units.any((unit) => unit.netPaidAmount == null)
+                ? null
+                : units.fold<double>(
+                  0,
+                  (total, unit) => total + unit.netPaidAmount!,
+                ))
+            : (records.isEmpty
+                ? null
+                : records.fold<double>(
+                  0,
+                  (total, row) => total + row.netSalary,
+                ));
+    final costCenterCosts = <String, double>{};
+    for (final unit in units) {
+      final name = costCenterNames[unit.costCenterId] ?? 'مرکز هزینه نامشخص';
+      costCenterCosts.update(
+        name,
+        (total) => total + unit.totalCost,
+        ifAbsent: () => unit.totalCost,
+      );
+    }
+    return PayrollDashboardMonthlyData(
+      period: period,
+      overtimeAmount: overtime,
+      employeeCount: employees,
+      totalPayrollCost: cost,
+      netPaidAmount: net,
+      perCapitaCost: employees == 0 ? 0 : cost / employees,
+      costCenterCosts: costCenterCosts,
+    );
+  }
 }
 
 double _toDouble(dynamic value) {

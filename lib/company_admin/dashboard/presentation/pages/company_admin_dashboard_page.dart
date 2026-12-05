@@ -611,7 +611,7 @@ class _PayablesCard extends StatelessWidget {
       icon: Icons.payments_rounded,
       action: 'مشاهده',
       onAction: () {
-        context.go('/company-admin/payables');
+        context.go('/company-admin/expenses/payables');
       },
       child: Column(
         children: [
@@ -650,7 +650,7 @@ class _ReceivablesCard extends StatelessWidget {
       icon: Icons.receipt_long_rounded,
       action: 'مشاهده',
       onAction: () {
-        context.go('/company-admin/receivables');
+        context.go('/company-admin/income/receivables');
       },
       child: Container(
         padding: const EdgeInsets.all(17),

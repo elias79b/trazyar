@@ -1,6 +1,6 @@
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
-import 'package:fl_chart/fl_chart.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -160,55 +160,62 @@ class _BankingDashboard
   // ============================================================
 
   Widget _buildKpis() {
-    return Row(
-      children: [
-        Expanded(
-          child: _KpiCard(
-            icon:
-            Icons.account_balance_wallet_rounded,
-            title: 'نقدینگی کل',
-            value:
-            _money(data.totalLiquidity),
-            subtitle:
-            'بانک + صندوق + تنخواه',
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _KpiCard(
-            icon:
-            Icons.account_balance_rounded,
-            title: 'موجودی بانک',
-            value:
-            _money(data.bankBalance),
-            subtitle:
-            '${data.bankAccountCount} حساب بانکی',
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _KpiCard(
-            icon:
-            Icons.account_balance_wallet_outlined,
-            title: 'موجودی صندوق',
-            value:
-            _money(data.cashBalance),
-            subtitle:
-            '${data.cashBoxCount} صندوق',
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: _KpiCard(
-            icon: Icons.payments_outlined,
-            title: 'موجودی تنخواه',
-            value:
-            _money(data.pettyCashBalance),
-            subtitle:
-            '${data.pettyCashCount} تنخواه',
-          ),
-        ),
-      ],
+    final period = data.balancePeriodLabel;
+    String balance(double amount) => period == null ? '—' : _money(amount);
+    final items = [
+      _KpiCard(
+        icon: Icons.account_balance_wallet_rounded,
+        title: 'نقدینگی کل',
+        value: balance(data.totalLiquidity),
+        subtitle: 'بانک + صندوق + تنخواه',
+      ),
+      _KpiCard(
+        icon: Icons.account_balance_rounded,
+        title: 'موجودی بانک',
+        value: balance(data.bankBalance),
+        subtitle: '${data.bankAccountCount} حساب بانکی',
+      ),
+      _KpiCard(
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'موجودی صندوق',
+        value: balance(data.cashBalance),
+        subtitle: '${data.cashBoxCount} صندوق',
+      ),
+      _KpiCard(
+        icon: Icons.payments_outlined,
+        title: 'موجودی تنخواه',
+        value: balance(data.pettyCashBalance),
+        subtitle: '${data.pettyCashCount} تنخواه',
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            constraints.maxWidth >= 860
+                ? 4
+                : constraints.maxWidth >= 470
+                ? 2
+                : 1;
+        final width = (constraints.maxWidth - 14 * (columns - 1)) / columns;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              period == null
+                  ? 'دورهٔ قطعی برای محاسبهٔ موجودی ثبت نشده است.'
+                  : 'موجودی پایان دورهٔ $period',
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                for (final card in items) SizedBox(width: width, child: card),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -217,578 +224,102 @@ class _BankingDashboard
   // ============================================================
 
   Widget _buildCharts() {
-    return LayoutBuilder(builder: (context, constraints) {
-      final width = constraints.maxWidth >= 820
-          ? (constraints.maxWidth - 16) / 2 : constraints.maxWidth;
-      return Wrap(spacing: 16, runSpacing: 16, children: [
-        for (final chart in [
-          _buildBankBalanceChart(), _buildTurnoverChart(), _buildLoanChart(), _buildChecksChart(),
-        ]) SizedBox(width: width, child: chart),
-      ]);
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width =
+            constraints.maxWidth >= 820
+                ? (constraints.maxWidth - 16) / 2
+                : constraints.maxWidth;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: [
+            for (final chart in [
+              _buildBankBalanceChart(),
+              _buildTurnoverChart(),
+              _buildLoanChart(),
+              _buildChecksChart(),
+            ])
+              SizedBox(width: width, child: chart),
+          ],
+        );
+      },
+    );
   }
 
   // CHART 1
   // روند مانده بانک‌ها
   // ============================================================
 
-  Widget _buildBankBalanceChart() {
-    final lines =
-    <LineChartBarData>[];
+  List<String> get _monthLabels => [
+    for (final month in data.months) '${month.title} ${month.year}',
+  ];
 
-    for (
-    int bankIndex = 0;
-    bankIndex <
-        data.bankBalanceSeries.length;
-    bankIndex++
-    ) {
-      final bank =
-      data.bankBalanceSeries[
-      bankIndex];
-
-      lines.add(
-        LineChartBarData(
-          spots: List.generate(
-            bank.values.length,
-                (index) {
-              return FlSpot(
-                index.toDouble(),
-                bank.values[index],
-              );
-            },
-          ),
-          isCurved: true,
-          barWidth: 2.4,
-          color:
-          _chartColor(bankIndex),
-          dotData: const FlDotData(
-            show: true,
-          ),
-          belowBarData:
-          BarAreaData(
-            show: false,
-          ),
-        ),
-      );
-    }
-
-    return _ChartCard(
-      title:
-      'روند مانده بانک‌ها (خطی)',
-      child: Column(
-        children: [
-          SizedBox(
-            height: 270,
-            child: lines.isEmpty
-                ? _emptyChart(
-              'اطلاعات مانده بانک‌ها موجود نیست',
-            )
-                : LineChart(
-              LineChartData(
-                minY: 0,
-                gridData:
-                FlGridData(
-                  show: true,
-                  drawVerticalLine:
-                  false,
-                  horizontalInterval:
-                  _interval(
-                    _maxBankValue(),
-                  ),
-                ),
-                borderData:
-                FlBorderData(
-                  show: false,
-                ),
-                titlesData:
-                FlTitlesData(
-                  topTitles:
-                  const AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: false,
-                    ),
-                  ),
-                  rightTitles:
-                  const AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: false,
-                    ),
-                  ),
-                  bottomTitles:
-                  AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: true,
-                      reservedSize: 32,
-                      interval: 1,
-                      getTitlesWidget:
-                          (value, meta) {
-                        final index =
-                        value.toInt();
-
-                        if (index <
-                            0 ||
-                            index >=
-                                data.months.length) {
-                          return const SizedBox();
-                        }
-
-                        return Padding(
-                          padding:
-                          const EdgeInsets.only(
-                            top: 7,
-                          ),
-                          child:
-                          Text(
-                            data.months[index]
-                                .title,
-                            style:
-                            const TextStyle(
-                              fontSize: 9,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  leftTitles:
-                  AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: true,
-                      reservedSize: 48,
-                      getTitlesWidget:
-                          (value, meta) {
-                        return Text(
-                          _compact(
-                            value,
-                          ),
-                          style:
-                          const TextStyle(
-                            fontSize: 9,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                lineBarsData:
-                lines,
-              ),
+  Widget _buildBankBalanceChart() => _ChartCard(
+    title: 'روند ماندهٔ صورتحساب بانک‌ها',
+    child: FinancePeriodChart(
+      labels: _monthLabels,
+      series: [
+        for (final (index, bank) in data.bankBalanceSeries.indexed)
+          if (bank.values.any((amount) => amount != null))
+            FinanceSeries(
+              bank.bankName,
+              _chartColor(index),
+              bank.values,
+              line: true,
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            alignment:
-            WrapAlignment.center,
-            spacing: 14,
-            runSpacing: 7,
-            children:
-            List.generate(
-              data.bankBalanceSeries
-                  .length,
-                  (index) {
-                return _LegendItem(
-                  color:
-                  _chartColor(index),
-                  label: data
-                      .bankBalanceSeries[
-                  index]
-                      .bankName,
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // CHART 2
-  // گردش بدهکار و بستانکار
-  // ============================================================
+      ],
+    ),
+  );
 
   Widget _buildTurnoverChart() {
-    double maxValue = 0;
-
-    for (
-    int i = 0;
-    i < data.debitValues.length;
-    i++
-    ) {
-      if (data.debitValues[i] >
-          maxValue) {
-        maxValue =
-        data.debitValues[i];
-      }
-
-      if (data.creditValues[i] >
-          maxValue) {
-        maxValue =
-        data.creditValues[i];
-      }
-    }
-
+    List<num?> reported(List<double> values) => [
+      for (final (index, value) in values.indexed)
+        data.bankBalanceSeries.any((bank) => bank.values[index] != null)
+            ? value
+            : null,
+    ];
     return _ChartCard(
-      title:
-      'گردش بدهکار و بستانکار (ستونی گروهی)',
-      child: Column(
-        children: [
-          SizedBox(
-            height: 270,
-            child: BarChart(
-              BarChartData(
-                minY: 0,
-                maxY: maxValue == 0
-                    ? 100
-                    : maxValue * 1.15,
-                gridData:
-                FlGridData(
-                  show: true,
-                  drawVerticalLine:
-                  false,
-                ),
-                borderData:
-                FlBorderData(
-                  show: false,
-                ),
-                titlesData:
-                FlTitlesData(
-                  topTitles:
-                  const AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: false,
-                    ),
-                  ),
-                  rightTitles:
-                  const AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: false,
-                    ),
-                  ),
-                  bottomTitles:
-                  AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: true,
-                      reservedSize: 32,
-                      getTitlesWidget:
-                          (value, meta) {
-                        final index =
-                        value.toInt();
-
-                        if (index <
-                            0 ||
-                            index >=
-                                data.months.length) {
-                          return const SizedBox();
-                        }
-
-                        return Padding(
-                          padding:
-                          const EdgeInsets.only(
-                            top: 7,
-                          ),
-                          child: Text(
-                            data.months[index]
-                                .title,
-                            style:
-                            const TextStyle(
-                              fontSize: 9,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  leftTitles:
-                  AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: true,
-                      reservedSize: 48,
-                      getTitlesWidget:
-                          (value, meta) {
-                        return Text(
-                          _compact(
-                            value,
-                          ),
-                          style:
-                          const TextStyle(
-                            fontSize: 9,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                barGroups:
-                List.generate(
-                  data.months.length,
-                      (index) {
-                    return BarChartGroupData(
-                      x: index,
-                      barsSpace: 4,
-                      barRods: [
-                        BarChartRodData(
-                          toY:
-                          data.debitValues[
-                          index],
-                          width: 9,
-                          color:
-                          const Color(
-                            0xFF3978D5,
-                          ),
-                          borderRadius:
-                          BorderRadius.zero,
-                        ),
-                        BarChartRodData(
-                          toY:
-                          data.creditValues[
-                          index],
-                          width: 9,
-                          color:
-                          const Color(
-                            0xFF5DAE72,
-                          ),
-                          borderRadius:
-                          BorderRadius.zero,
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Row(
-            mainAxisAlignment:
-            MainAxisAlignment.center,
-            children: [
-              _LegendItem(
-                color:
-                Color(0xFF3978D5),
-                label:
-                'گردش بدهکار',
-              ),
-              SizedBox(width: 18),
-              _LegendItem(
-                color:
-                Color(0xFF5DAE72),
-                label:
-                'گردش بستانکار',
-              ),
-            ],
+      title: 'گردش بدهکار و بستانکار',
+      child: FinancePeriodChart(
+        labels: _monthLabels,
+        series: [
+          FinanceSeries('بدهکار', Brand.chart[1], reported(data.debitValues)),
+          FinanceSeries(
+            'بستانکار',
+            Brand.chart[4],
+            reported(data.creditValues),
           ),
         ],
       ),
     );
   }
 
-  // ============================================================
-  // CHART 3
-  // روند بدهی بانکی
-  // ============================================================
+  Widget _buildLoanChart() => _ChartCard(
+    title: 'ماندهٔ تسهیلات در پایان دوره',
+    child: FinancePeriodChart(
+      labels: _monthLabels,
+      series: [
+        FinanceSeries(
+          'مانده پایان دوره',
+          Brand.chart[1],
+          data.loanBalances,
+          line: true,
+        ),
+      ],
+    ),
+  );
 
-  Widget _buildLoanChart() {
-    return _ChartCard(
-      title: 'روند مانده تسهیلات',
-      child: SizedBox(height: 310, child: FinancePeriodChart(
-        labels: data.months.map((month) => month.title).toList(),
-        series: [FinanceSeries('مانده پایان دوره', Brand.chart[1], data.loanBalances, line: true)],
-      )),
-    );
-  }
-
-  Widget _buildChecksChart() {
-    double maxValue = 0;
-
-    for (
-    int i = 0;
-    i < data.receivedCheckValues.length;
-    i++
-    ) {
-      if (data.receivedCheckValues[i] >
-          maxValue) {
-        maxValue =
-        data.receivedCheckValues[i];
-      }
-
-      if (data.paidCheckValues[i] >
-          maxValue) {
-        maxValue =
-        data.paidCheckValues[i];
-      }
-    }
-
-    return _ChartCard(
-      title:
-      'روند چک‌های دریافتی و پرداختی (ستونی گروهی)',
-      child: Column(
-        children: [
-          SizedBox(
-            height: 270,
-            child: BarChart(
-              BarChartData(
-                minY: 0,
-                maxY: maxValue == 0
-                    ? 100
-                    : maxValue * 1.15,
-                gridData:
-                FlGridData(
-                  show: true,
-                  drawVerticalLine:
-                  false,
-                ),
-                borderData:
-                FlBorderData(
-                  show: false,
-                ),
-                titlesData:
-                FlTitlesData(
-                  topTitles:
-                  const AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: false,
-                    ),
-                  ),
-                  rightTitles:
-                  const AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: false,
-                    ),
-                  ),
-                  bottomTitles:
-                  AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: true,
-                      reservedSize: 32,
-                      getTitlesWidget:
-                          (value, meta) {
-                        final index =
-                        value.toInt();
-
-                        if (index <
-                            0 ||
-                            index >=
-                                data.months.length) {
-                          return const SizedBox();
-                        }
-
-                        return Padding(
-                          padding:
-                          const EdgeInsets.only(
-                            top: 7,
-                          ),
-                          child: Text(
-                            data.months[index]
-                                .title,
-                            style:
-                            const TextStyle(
-                              fontSize: 9,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  leftTitles:
-                  AxisTitles(
-                    sideTitles:
-                    SideTitles(
-                      showTitles: true,
-                      reservedSize: 48,
-                      getTitlesWidget:
-                          (value, meta) {
-                        return Text(
-                          _compact(
-                            value,
-                          ),
-                          style:
-                          const TextStyle(
-                            fontSize: 9,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                barGroups:
-                List.generate(
-                  data.months.length,
-                      (index) {
-                    return BarChartGroupData(
-                      x: index,
-                      barsSpace: 4,
-                      barRods: [
-                        BarChartRodData(
-                          toY:
-                          data.receivedCheckValues[
-                          index],
-                          width: 9,
-                          color:
-                          const Color(
-                            0xFF3978D5,
-                          ),
-                          borderRadius:
-                          BorderRadius.zero,
-                        ),
-                        BarChartRodData(
-                          toY:
-                          data.paidCheckValues[
-                          index],
-                          width: 9,
-                          color:
-                          const Color(
-                            0xFFF39A27,
-                          ),
-                          borderRadius:
-                          BorderRadius.zero,
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Row(
-            mainAxisAlignment:
-            MainAxisAlignment.center,
-            children: [
-              _LegendItem(
-                color:
-                Color(0xFF3978D5),
-                label:
-                'چک‌های دریافتی',
-              ),
-              SizedBox(width: 18),
-              _LegendItem(
-                color:
-                Color(0xFFF39A27),
-                label:
-                'چک‌های پرداختی',
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // QUICK ACCESS
-  // ============================================================
+  Widget _buildChecksChart() => _ChartCard(
+    title: 'مبلغ چک‌های دریافتی و پرداختی بر اساس سررسید',
+    child: FinancePeriodChart(
+      labels: _monthLabels,
+      series: [
+        FinanceSeries('دریافتی', Brand.chart[1], data.receivedCheckValues),
+        FinanceSeries('پرداختی', Brand.chart[4], data.paidCheckValues),
+      ],
+    ),
+  );
 
   Widget _buildQuickAccess() {
     return Row(
@@ -831,34 +362,16 @@ class _BankingDashboard
             icon:
             Icons.bar_chart_outlined,
             title:
-            'گزارش‌های نقد و بانک',
+            'دوره‌های نقد و بانک',
             route:
-            '/company-admin/banking/reports',
+            '/company-admin/banking/fiscal-periods',
           ),
         ),
       ],
     );
   }
 
-  // ============================================================
-  // HELPERS
-  // ============================================================
 
-  double _maxBankValue() {
-    double max = 0;
-
-    for (final bank
-    in data.bankBalanceSeries) {
-      for (final value
-      in bank.values) {
-        if (value > max) {
-          max = value;
-        }
-      }
-    }
-
-    return max;
-  }
 }
 
 // ============================================================
@@ -1025,53 +538,6 @@ class _ChartCard
 // LEGEND
 // ============================================================
 
-class _LegendItem
-    extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _LegendItem({
-    required this.label,
-    required this.color,
-  });
-
-  @override
-  Widget build(
-      BuildContext context,
-      ) {
-    return Row(
-      mainAxisSize:
-      MainAxisSize.min,
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration:
-          BoxDecoration(
-            color: color,
-            borderRadius:
-            BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style:
-          const TextStyle(
-            fontSize: 10,
-            color:
-            Color(0xFF4F5C55),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ============================================================
-// QUICK ACTION
-// ============================================================
-
 class _QuickAction
     extends StatelessWidget {
   final IconData icon;
@@ -1143,25 +609,6 @@ class _QuickAction
 // ============================================================
 // EMPTY CHART
 // ============================================================
-
-Widget _emptyChart(
-    String message,
-    ) {
-  return Center(
-    child: Text(
-      message,
-      textAlign:
-      TextAlign.center,
-      style:
-      const TextStyle(
-        fontSize: 12,
-        color:
-        Color(0xFF718078),
-      ),
-    ),
-  );
-}
-
 
 class _ErrorView
     extends StatelessWidget {
@@ -1253,61 +700,4 @@ Color _chartColor(
 // FORMAT
 // ============================================================
 
-String _money(
-    double value,
-    ) {
-  return '${_number(value)} ریال';
-}
-
-String _number(
-    double value,
-    ) {
-  final raw =
-  value.round().toString();
-
-  final result =
-  StringBuffer();
-
-  for (
-  int i = 0;
-  i < raw.length;
-  i++
-  ) {
-    if (i > 0 &&
-        (raw.length - i) % 3 == 0) {
-      result.write(',');
-    }
-
-    result.write(raw[i]);
-  }
-
-  return result.toString();
-}
-
-String _compact(
-    double value,
-    ) {
-  if (value >= 1000000000) {
-    return '${(value / 1000000000).toStringAsFixed(1)}B';
-  }
-
-  if (value >= 1000000) {
-    return '${(value / 1000000).toStringAsFixed(1)}M';
-  }
-
-  if (value >= 1000) {
-    return '${(value / 1000).toStringAsFixed(0)}K';
-  }
-
-  return value.toStringAsFixed(0);
-}
-
-double _interval(
-    double max,
-    ) {
-  if (max <= 0) {
-    return 1;
-  }
-
-  return max / 4;
-}
+String _money(double value) => '${formatAccountingAmount(value)} ریال';

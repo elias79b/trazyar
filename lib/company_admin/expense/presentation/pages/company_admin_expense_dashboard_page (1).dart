@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/payroll_expense.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ class CompanyAdminExpenseDashboardPage extends StatefulWidget {
 class _CompanyAdminExpenseDashboardPageState
     extends State<CompanyAdminExpenseDashboardPage> {
   final SupabaseClient _db = Supabase.instance.client;
-  final NumberFormat _money = NumberFormat('#,##0', 'en_US');
+  final NumberFormat _money = NumberFormat('#,##0.##', 'en_US');
 
   static const Map<int, String> _months = {
     1: 'فروردین',
@@ -45,7 +46,7 @@ class _CompanyAdminExpenseDashboardPageState
   List<Map<String, dynamic>> _previousYearRecognitions = [];
   Map<String, String> _categoryNames = {};
   Map<String, String> _categoryTypes = {};
-  double _payrollTotal = 0;
+  Set<String> _payrollCategoryIds = {};
 
   @override
   void initState() {
@@ -82,17 +83,6 @@ class _CompanyAdminExpenseDashboardPageState
 
       final companyId = membership['company_id'].toString();
 
-      // حقوق و دستمزد از هزینه‌هایی محاسبه می‌شود که منبع آن‌ها payroll است.
-      final payrollRows = await _db
-          .from('expenses')
-          .select('amount')
-          .eq('company_id', companyId)
-          .eq('source_type', 'payroll');
-      final payrollTotal = List<Map<String, dynamic>>.from(payrollRows)
-          .fold<double>(
-            0,
-            (sum, row) => sum + ((row['amount'] as num?)?.toDouble() ?? 0),
-          );
       final yearRows = await _db
           .from('expense_fiscal_years')
           .select('year, title')
@@ -112,13 +102,12 @@ class _CompanyAdminExpenseDashboardPageState
         if (!mounted) return;
         setState(() {
           _companyId = companyId;
-          _payrollTotal = payrollTotal;
+          _payrollCategoryIds = {};
           _years = years;
           _selectedYear = null;
           _periods = [];
           _recognitions = [];
           _previousYearRecognitions = [];
-          _previousYearPeriodIds = [];
           _previousYearPeriodMonths = {};
           _categoryNames = {};
           _categoryTypes = {};
@@ -176,7 +165,7 @@ class _CompanyAdminExpenseDashboardPageState
 
       final categoryResponse = await _db
           .from('expense_categories')
-          .select('id, name, expense_type')
+          .select('id, name, code, expense_type')
           .eq('company_id', companyId);
       final categoryNames = <String, String>{};
       final categoryTypes = <String, String>{};
@@ -189,13 +178,16 @@ class _CompanyAdminExpenseDashboardPageState
       if (!mounted) return;
       setState(() {
         _companyId = companyId;
-        _payrollTotal = payrollTotal;
+        _payrollCategoryIds = {
+          for (final row in categoryResponse)
+            if (isPayrollExpenseCategory(row['code']?.toString(), row['name']?.toString() ?? ''))
+              row['id'].toString(),
+        };
         _years = years;
         _selectedYear = selectedYear;
         _periods = periods;
         _recognitions = recognitions;
         _previousYearRecognitions = previousYearRecognitions;
-        _previousYearPeriodIds = previousPeriodIds;
         _previousYearPeriodMonths = previousPeriodMonths;
         _categoryNames = categoryNames;
         _categoryTypes = categoryTypes;
@@ -228,6 +220,10 @@ class _CompanyAdminExpenseDashboardPageState
 
   double get _total => _recognitions.fold<double>(
       0, (sum, row) => sum + _amount(row));
+
+  double get _payrollTotal => _recognitions
+      .where((row) => _payrollCategoryIds.contains(row['category_id']?.toString()))
+      .fold<double>(0, (sum, row) => sum + _amount(row));
 
   double _totalForType(String type) {
     return _recognitions.fold<double>(0, (sum, row) {
@@ -557,37 +553,26 @@ class _CompanyAdminExpenseDashboardPageState
     );
   }
 
-  double _monthlyTotal(int month, {bool previousYear = false}) {
+  double? _monthlyTotal(int month, {bool previousYear = false}) {
     final rows = previousYear ? _previousYearRecognitions : _recognitions;
-    final periods = previousYear
-        ? const <Map<String, dynamic>>[]
-        : _periods;
-    if (!previousYear) {
-      final ids = periods
-          .where((p) => (p['month'] as num?)?.toInt() == month)
-          .map((p) => p['id'].toString())
-          .toSet();
-      return rows.where((r) => ids.contains(r['fiscal_period_id']?.toString()))
-          .fold<double>(0, (sum, r) => sum + _amount(r));
-    }
-    final prevPeriodIds = _previousYearPeriodIds;
-    final ids = prevPeriodIds
-        .where((id) => _previousYearPeriodMonths[id] == month)
-        .toSet();
-    return rows.where((r) => ids.contains(r['fiscal_period_id']?.toString()))
-        .fold<double>(0, (sum, r) => sum + _amount(r));
+    final ids = previousYear
+        ? _previousYearPeriodMonths.entries.where((entry) => entry.value == month).map((entry) => entry.key).toSet()
+        : _periods.where((period) => (period['month'] as num?)?.toInt() == month)
+            .map((period) => period['id'].toString()).toSet();
+    final entries = rows.where((row) => ids.contains(row['fiscal_period_id']?.toString()));
+    return entries.isEmpty ? null : entries.fold<double>(0, (sum, row) => sum + _amount(row));
   }
 
-  List<String> _previousYearPeriodIds = [];
   Map<String, int> _previousYearPeriodMonths = {};
 
   Widget _buildMonthlyBarChart() {
-    final amounts = List<double>.generate(12, (index) => _monthlyTotal(index + 1));
+    final amounts = List<double?>.generate(12, (index) => _monthlyTotal(index + 1));
     final growth = List<double?>.generate(12, (index) {
-      if (index == 0 || amounts[index - 1] == 0 || !_periods.any(
-        (period) => (period['month'] as num?)?.toInt() == index + 1,
-      )) return null;
-      return (amounts[index] - amounts[index - 1]) / amounts[index - 1].abs() * 100;
+      if (index == 0) return null;
+      final previous = amounts[index - 1];
+      final current = amounts[index];
+      if (previous == null || previous == 0 || current == null) return null;
+      return (current - previous) / previous.abs() * 100;
     });
     return FinancePeriodChart(
       labels: List.generate(12, (index) => _shortMonth(index + 1)),
@@ -634,36 +619,15 @@ class _CompanyAdminExpenseDashboardPageState
     ]);
   }
 
-  Widget _buildYearComparisonChart() {
-    final current = List<double>.generate(12, (i) => _monthlyTotal(i + 1));
-    final previous = List<double>.generate(12, (i) => _monthlyTotal(i + 1, previousYear: true));
-    final maxValue = [...current, ...previous].fold<double>(0, (a, b) => a > b ? a : b);
-    return LineChart(LineChartData(
-      minY: 0,
-      maxY: maxValue <= 0 ? 10 : maxValue * 1.2,
-      gridData: FlGridData(show: true, drawVerticalLine: false),
-      borderData: FlBorderData(show: false),
-      titlesData: FlTitlesData(
-        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-        leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 48,
-          getTitlesWidget: (v, meta) => Text(_compactMoney(v), style: const TextStyle(fontSize: 9)))),
-        bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 34,
-          getTitlesWidget: (v, meta) => Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_shortMonth(v.toInt() + 1), style: const TextStyle(fontSize: 9)),
-          ))),
-      ),
-      lineBarsData: [
-        LineChartBarData(spots: List.generate(12, (i) => FlSpot(i.toDouble(), current[i])),
-          isCurved: true, color: const Color(0xFF168CE0), barWidth: 3,
-          dotData: FlDotData(show: true)),
-        LineChartBarData(spots: List.generate(12, (i) => FlSpot(i.toDouble(), previous[i])),
-          isCurved: true, color: const Color(0xFF7545C4), barWidth: 3,
-          dotData: FlDotData(show: true)),
-      ],
-    ));
-  }
+  Widget _buildYearComparisonChart() => FinancePeriodChart(
+    labels: List.generate(12, (index) => _shortMonth(index + 1)),
+    series: [
+      FinanceSeries('سال $_selectedYear', Brand.chart[1],
+        List.generate(12, (index) => _monthlyTotal(index + 1)), line: true),
+      FinanceSeries('سال ${(_selectedYear ?? 0) - 1}', Brand.chart[4],
+        List.generate(12, (index) => _monthlyTotal(index + 1, previousYear: true)), line: true),
+    ],
+  );
 
   Widget _buildCategoryDonutChart() {
     final totals = <String, double>{};
@@ -673,7 +637,11 @@ class _CompanyAdminExpenseDashboardPageState
       totals[id] = (totals[id] ?? 0) + _amount(row);
     }
     final sorted = totals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final top = sorted.take(6).toList();
+    final positive = sorted.where((entry) => entry.value > 0).toList();
+    final top = positive.length <= 6 ? positive : [
+      ...positive.take(5),
+      MapEntry('', positive.skip(5).fold<double>(0, (sum, entry) => sum + entry.value)),
+    ];
     final total = top.fold<double>(0, (sum, e) => sum + e.value);
     if (total <= 0) return _chartEmpty('هنوز هزینه‌ای به دسته‌بندی‌ها متصل نشده است.');
     const colors = [
@@ -692,7 +660,7 @@ class _CompanyAdminExpenseDashboardPageState
         children: List.generate(top.length, (i) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
           child: _legendDot(colors[i % colors.length],
-            _categoryNames[top[i].key] ?? 'دسته‌بندی نامشخص', top[i].value, total),
+            top[i].key.isEmpty ? 'سایر دسته‌ها' : _categoryNames[top[i].key] ?? 'دسته‌بندی نامشخص', top[i].value, total),
         )),
       )),
     ]);
@@ -704,7 +672,7 @@ class _CompanyAdminExpenseDashboardPageState
       Container(width: 9, height: 9, margin: const EdgeInsets.only(top: 4),
         decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
       const SizedBox(width: 7),
-      Expanded(child: Text('$label  ${percent.toStringAsFixed(1)}٪',
+      Expanded(child: Text('$label · ${_money.format(value)} ریال · ${percent.toStringAsFixed(1)}٪',
         style: const TextStyle(fontSize: 11), maxLines: 2, overflow: TextOverflow.ellipsis)),
     ]);
   }
@@ -722,12 +690,7 @@ class _CompanyAdminExpenseDashboardPageState
     return month >= 1 && month <= 12 ? names[month - 1] : '';
   }
 
-  String _compactMoney(double value) {
-    if (value >= 1000000000) return '${(value / 1000000000).toStringAsFixed(0)}ب';
-    if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(0)}م';
-    if (value >= 1000) return '${(value / 1000).toStringAsFixed(0)}ه';
-    return value.toStringAsFixed(0);
-  }
+
 
   Widget _buildWorkflowSummary() {
     final items = [
