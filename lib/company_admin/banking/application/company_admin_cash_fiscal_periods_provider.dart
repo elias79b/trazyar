@@ -726,88 +726,29 @@ class CompanyAdminCashFiscalPeriodsNotifier
   Future<void> approveAndSendToConsultant({
     required String id,
     String? note,
-  }) async {
-    final period = state.periods
-        .where(
-          (item) => item.id == id,
-    )
-        .firstOrNull;
-
-    if (period == null) {
-      throw Exception(
-        'دوره مالی موردنظر پیدا نشد.',
-      );
-    }
-
-    if (period.status !=
-        'submitted_to_company_admin') {
-      throw Exception(
-        'این دوره در وضعیت «در انتظار بررسی مدیرعامل» نیست.',
-      );
-    }
-
-    try {
-      await _supabase.rpc(
-        'submit_cash_fiscal_period',
-        params: {
-          'p_period_id': id,
-          'p_target_status':
-          'submitted_to_consultant',
-          'p_note': note,
-        },
-      );
-
-      await load();
-    } catch (e) {
-      throw Exception(
-        'خطا در تأیید و ارسال دوره برای مشاور: $e',
-      );
-    }
-  }
-
-  // ==========================================================================
-  // CEO REJECT
-  // ==========================================================================
+  }) => _submitReviewDecision(id, 'submitted_to_consultant', note);
 
   Future<void> rejectPeriodByCompanyAdmin({
     required String id,
     String? note,
-  }) async {
-    final period = state.periods
-        .where(
-          (item) => item.id == id,
-    )
-        .firstOrNull;
+  }) => _submitReviewDecision(id, 'open', note);
 
-    if (period == null) {
-      throw Exception(
-        'دوره مالی موردنظر پیدا نشد.',
-      );
-    }
-
-    if (period.status !=
-        'submitted_to_company_admin') {
-      throw Exception(
-        'این دوره در وضعیت «در انتظار بررسی مدیرعامل» نیست.',
-      );
-    }
-
-    try {
-      await _supabase.rpc(
-        'submit_cash_fiscal_period',
-        params: {
-          'p_period_id': id,
-          'p_target_status': 'open',
-          'p_note': note,
-        },
-      );
-
-      await load();
-    } catch (e) {
-      throw Exception(
-        'خطا در برگشت دوره به حسابدار: $e',
-      );
-    }
+  Future<void> _submitReviewDecision(
+    String id,
+    String targetStatus,
+    String? note,
+  ) async {
+    // تغییر وضعیت در سرور و با وضعیت واقعی دوره بررسی می‌شود.
+    // ورود مستقیم از اعلان ممکن است پیش از بارگذاری فهرست باشد.
+    await _supabase.rpc(
+      'submit_cash_fiscal_period',
+      params: {
+        'p_period_id': id,
+        'p_target_status': targetStatus,
+        'p_note': note,
+      },
+    );
+    await load();
   }
 
   // ==========================================================================
@@ -1193,37 +1134,8 @@ class CompanyAdminCashFiscalPeriodsNotifier
     required String status,
     String? note,
   }) async {
-    if (status == 'submitted_to_consultant' ||
-        status == 'open') {
-      final period = state.periods
-          .where(
-            (item) => item.id == id,
-      )
-          .firstOrNull;
-
-      if (period == null) {
-        throw Exception(
-          'دوره مالی پیدا نشد.',
-        );
-      }
-
-      if (period.status !=
-          'submitted_to_company_admin') {
-        throw Exception(
-          'تغییر این وضعیت از مرحله فعلی مجاز نیست.',
-        );
-      }
-
-      await _supabase.rpc(
-        'submit_cash_fiscal_period',
-        params: {
-          'p_period_id': id,
-          'p_target_status': status,
-          'p_note': note,
-        },
-      );
-
-      await load();
+    if (status == 'submitted_to_consultant' || status == 'open') {
+      await _submitReviewDecision(id, status, note);
       return;
     }
 
