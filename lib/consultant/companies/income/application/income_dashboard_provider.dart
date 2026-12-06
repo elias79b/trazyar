@@ -8,22 +8,16 @@ FutureProvider.family<IncomeDashboardData, String>(
 
     final currentJalali = _gregorianToJalali(DateTime.now());
 
-    final fiscalYearsResponse = await client
-        .from('income_fiscal_years')
-        .select('''
-          id,
-          company_id,
-          year,
-          title,
-          status
-        ''')
-        .eq('company_id', companyId)
-        .order('year', ascending: false);
-
-    final fiscalYears =
-    List<Map<String, dynamic>>.from(
-      fiscalYearsResponse,
-    );
+    final yearLists = await Future.wait([
+      for (final table in ['income_receivable_fiscal_years', 'income_fiscal_years'])
+        client.from(table).select('id, year, status').eq('company_id', companyId),
+    ]);
+    final yearsByNumber = {
+      for (final year in yearLists.expand((rows) => rows))
+        _toInt(year['year']): year,
+    };
+    final fiscalYears = yearsByNumber.values.toList()
+      ..sort((a, b) => _toInt(b['year']).compareTo(_toInt(a['year'])));
 
     if (fiscalYears.isEmpty) {
       return const IncomeDashboardData.empty();
@@ -77,7 +71,8 @@ FutureProvider.family<IncomeDashboardData, String>(
           title,
           status
         ''')
-        .eq('fiscal_year_id', fiscalYearId)
+        .eq('company_id', companyId)
+        .eq('year', fiscalYear)
         .order('month', ascending: true);
 
     final periodRows =
@@ -123,27 +118,12 @@ FutureProvider.family<IncomeDashboardData, String>(
       );
     }
 
-    List<Map<String, dynamic>> receivableRows = [];
-
-    if (periodIds.isNotEmpty) {
-      final response = await client
-          .from('income_receivables')
-          .select('''
-            id,
-            fiscal_period_id,
-            amount,
-            received_documents_amount
-          ''')
-          .inFilter(
-        'fiscal_period_id',
-        periodIds,
-      );
-
-      receivableRows =
-      List<Map<String, dynamic>>.from(
-        response,
-      );
-    }
+    // دریافتنی‌ها دورهٔ مستقل دارند و با شناسهٔ دورهٔ درآمد قابل گروه‌بندی نیستند.
+    final receivableRows = await client
+        .from('income_receivables')
+        .select('amount, received_documents_amount, income_receivable_fiscal_periods!inner(year,month)')
+        .eq('company_id', companyId)
+        .eq('income_receivable_fiscal_periods.year', fiscalYear);
 
     final categoryIds = recognitionRows
         .map(
@@ -275,25 +255,9 @@ FutureProvider.family<IncomeDashboardData, String>(
     }
 
     for (final row in receivableRows) {
-      final periodId =
-      row['fiscal_period_id']?.toString();
-
-      if (periodId == null) {
-        continue;
-      }
-
-      final period = periodRows.firstWhere(
-            (item) =>
-        item['id']?.toString() == periodId,
-        orElse: () => <String, dynamic>{},
-      );
-
-      if (period.isEmpty) {
-        continue;
-      }
-
-      final month =
-      _toInt(period['month']);
+      final period = row['income_receivable_fiscal_periods'];
+      if (period is! Map) continue;
+      final month = _toInt(period['month']);
 
       if (month < 1 || month > 12) {
         continue;
