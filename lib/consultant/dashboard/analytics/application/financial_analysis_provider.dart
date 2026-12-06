@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/consultant/companies/data/company_financial_movements.dart';
 
 final financialAnalysisProvider = FutureProvider.family<
     FinancialAnalysisData, String>((ref, companyId) async {
@@ -20,18 +21,8 @@ final financialAnalysisProvider = FutureProvider.family<
       : periodRows.first['id']?.toString();
 
   final results = await Future.wait([
-    client
-        .from('income_records')
-        .select(
-      'id, amount, income_date, status, category_id, income_categories(id,name)',
-    )
-        .eq('company_id', companyId),
-    client
-        .from('expenses')
-        .select(
-      'id, amount, expense_date, expense_type, source_type, category_id, expense_categories(id,name)',
-    )
-        .eq('company_id', companyId),
+    loadCompanyFinancialRows(client, companyId, CompanyMovement.income),
+    loadCompanyFinancialRows(client, companyId, CompanyMovement.expense),
     if (cashPeriodId != null)
       client
           .from('bank_account_periods')
@@ -80,9 +71,12 @@ final financialAnalysisProvider = FutureProvider.family<
         .eq('company_id', companyId),
   ]);
 
+  final income = results[0] as CompanyFinancialRows;
+  final expense = results[1] as CompanyFinancialRows;
   return FinancialAnalysisData.fromRaw(
-    incomeRows: _rows(results[0]),
-    expenseRows: _rows(results[1]),
+    incomeRows: income.rows,
+    incomeSettlementRows: income.historicalRows,
+    expenseRows: expense.rows,
     bankRows: _rows(results[2]),
     cashRows: _rows(results[3]),
     pettyRows: _rows(results[4]),
@@ -168,6 +162,7 @@ class FinancialAnalysisData {
 
   factory FinancialAnalysisData.fromRaw({
     required List<Map<String, dynamic>> incomeRows,
+    required List<Map<String, dynamic>> incomeSettlementRows,
     required List<Map<String, dynamic>> expenseRows,
     required List<Map<String, dynamic>> bankRows,
     required List<Map<String, dynamic>> cashRows,
@@ -240,19 +235,20 @@ class FinancialAnalysisData {
     /*
      * درآمدها
      */
-    for (final row in incomeRows) {
-      final amount = _num(row['amount']);
-
-      totalIncome += amount;
-
+    for (final row in incomeSettlementRows) {
       final status =
           row['status']?.toString().trim().toLowerCase() ?? 'received';
 
       if (status == 'received') {
-        receivedIncome += amount;
+        receivedIncome += _num(row['amount']);
       } else if (status == 'pending') {
-        pendingIncome += amount;
+        pendingIncome += _num(row['amount']);
       }
+    }
+
+    for (final row in incomeRows) {
+      final amount = _num(row['amount']);
+      totalIncome += amount;
 
       final date = _parseDate(row['income_date']);
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/consultant/companies/data/company_financial_movements.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 
 
@@ -62,15 +63,10 @@ class CompanyOverviewRepository {
       _safeRows(
         () => _supabase.from('employees').select('status').eq('company_id', companyId),
       ),
-      _safeRows(
-        () => _supabase
-            .from('income_records')
-            .select()
-            .eq('company_id', companyId),
-      ),
-      _safeRows(
-        () => _supabase.from('expenses').select().eq('company_id', companyId),
-      ),
+      loadCompanyFinancialRows(_supabase, companyId, CompanyMovement.income)
+          .then((data) => data.rows),
+      loadCompanyFinancialRows(_supabase, companyId, CompanyMovement.expense)
+          .then((data) => data.rows),
       _safeRows(
         () => _supabase
             .from('payroll_records')
