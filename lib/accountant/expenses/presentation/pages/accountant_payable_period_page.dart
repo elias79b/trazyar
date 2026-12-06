@@ -1,3 +1,4 @@
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/opening_balance_actions.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/prior_year_balance_button.dart';
@@ -101,7 +102,7 @@ class _AccountantPayablePeriodPageState
       final payables = await _supabase
           .from('payables')
           .select(
-        'id, creditor_name, title, amount, due_date, reference_number, description, status, carried_from_id, created_at',
+        'id, creditor_name, title, amount, due_date, reference_number, description, status, carried_from_id, is_manual_opening_balance, created_at',
       )
           .eq(
         'company_id',
@@ -543,14 +544,14 @@ class _AccountantPayablePeriodPageState
         ),
         const SizedBox(height: 14),
         if (_canEdit && _periodMonth == 1) ...[
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: PriorYearBalanceButton(
-              key: ValueKey(widget.periodId),
-              type: PriorYearBalanceType.payable,
-              periodId: widget.periodId,
-              onTransferred: _load,
-            ),
+          OpeningBalanceActions(
+            key: ValueKey(widget.periodId),
+            type: PriorYearBalanceType.payable,
+            companyId: widget.companyId,
+            periodId: widget.periodId,
+            hasTransferred: _payables.any((item) => item['carried_from_id'] != null),
+            hasManual: _payables.any((item) => item['is_manual_opening_balance'] == true),
+            onSaved: _load,
           ),
           const SizedBox(height: 14),
         ],
@@ -1448,6 +1449,8 @@ class _AccountantPayablePeriodPageState
                         Color(0xFF111827),
                       ),
                     ),
+                    if (item['is_manual_opening_balance'] == true)
+                      const Text('افتتاحیهٔ دستی'),
                     if (item['carried_from_id'] != null)
                       const Text('ماندهٔ سال قبل'),
                     if (dueDate != null)

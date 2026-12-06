@@ -1,6 +1,5 @@
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1022,385 +1021,37 @@ class _FinancialChartCard extends StatelessWidget {
   final CompanyOverviewData data;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 355,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _Colors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _Colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _CardHeader(
-            title: 'روند مالی شرکت',
-            subtitle: 'مقایسه درآمد، هزینه و سود / زیان در ۶ ماه اخیر',
-            icon: Icons.show_chart_rounded,
-          ),
-          const SizedBox(height: 10),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _ChartLegend(color: _Colors.income, title: 'درآمد'),
-              SizedBox(width: 16),
-              _ChartLegend(color: _Colors.expense, title: 'هزینه'),
-              SizedBox(width: 16),
-              _ChartLegend(color: _Colors.profit, title: 'سود / زیان'),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Expanded(
-            child:
-                data.monthlySeries.isEmpty
-                    ? const _NoDataView()
-                    : _FinancialChart(points: data.monthlySeries),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FinancialChart extends StatelessWidget {
-  const _FinancialChart({required this.points});
-
-  final List<MonthlyFinancialPoint> points;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return CustomPaint(
-          painter: _FinancialChartPainter(points: points),
-          child: const SizedBox.expand(),
-        );
-      },
-    );
-  }
-}
-
-class _ChartLegend extends StatelessWidget {
-  const _ChartLegend({required this.color, required this.title});
-
-  final Color color;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: _Colors.card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _Colors.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        _CardHeader(
+          title: 'روند مالی شرکت',
+          subtitle: 'درآمد، هزینه و سود یا زیان دوره‌های اخیر',
+          icon: Icons.show_chart_rounded,
         ),
-        const SizedBox(width: 5),
-        Text(
-          title,
-          style: const TextStyle(
-            color: _Colors.muted,
-            fontSize: 8,
-            fontWeight: FontWeight.w700,
-          ),
+        const SizedBox(height: 12),
+        FinancePeriodChart(
+          labels: data.monthlySeries.map((point) => point.label).toList(),
+          series: [
+            FinanceSeries('درآمد', _Colors.income,
+              data.monthlySeries.map((point) => point.income).toList()),
+            FinanceSeries('هزینه', _Colors.expense,
+              data.monthlySeries.map((point) => point.expense).toList()),
+            FinanceSeries('سود / زیان', _Colors.profit,
+              data.monthlySeries.map((point) => point.profit).toList(), line: true),
+          ],
         ),
       ],
-    );
-  }
+    ),
+  );
 }
-
-/* ============================================================
-   FINANCIAL PAINTER
-   ============================================================ */
-
-class _FinancialChartPainter extends CustomPainter {
-  _FinancialChartPainter({required this.points});
-
-  final List<MonthlyFinancialPoint> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty || size.width <= 0 || size.height <= 0) {
-      return;
-    }
-
-    const leftPadding = 54.0;
-    const rightPadding = 14.0;
-    const topPadding = 12.0;
-    const bottomPadding = 34.0;
-
-    final chartWidth = math.max(1.0, size.width - leftPadding - rightPadding);
-
-    final chartHeight = math.max(1.0, size.height - topPadding - bottomPadding);
-
-    /*
-     * تمام مقادیر واقعی:
-     *
-     * income
-     * expense
-     * profit
-     *
-     * بدون abs()
-     */
-
-    final values = <double>[
-      for (final point in points) ...[
-        point.income,
-        point.expense,
-        point.profit,
-      ],
-    ];
-
-    double minValue = values.reduce(math.min);
-
-    double maxValue = values.reduce(math.max);
-
-    /*
-     * اگر همه مقادیر صفر باشند.
-     */
-
-    if (minValue == 0 && maxValue == 0) {
-      minValue = -1;
-      maxValue = 1;
-    } else {
-      /*
-       * Padding متناسب با مقدار واقعی.
-       */
-      final range = maxValue - minValue;
-
-      final padding = math.max(range * .12, 1.0);
-
-      minValue -= padding;
-      maxValue += padding;
-    }
-
-    /*
-     * اگر فقط مقادیر مثبت داشتیم،
-     * صفر را هم داخل نمودار نگه می‌داریم.
-     */
-    if (minValue > 0) {
-      minValue = 0;
-    }
-
-    /*
-     * اگر فقط مقادیر منفی داشتیم،
-     * صفر را هم داخل نمودار نگه می‌داریم.
-     */
-    if (maxValue < 0) {
-      maxValue = 0;
-    }
-
-    final range = math.max(maxValue - minValue, 1.0);
-
-    final gridPaint =
-        Paint()
-          ..color = _Colors.grid
-          ..strokeWidth = 1;
-
-    final zeroPaint =
-        Paint()
-          ..color = const Color(0xFFCBD5D1)
-          ..strokeWidth = 1.4;
-
-    final textPainter = TextPainter(textDirection: TextDirection.rtl);
-
-    /*
-     * GRID
-     */
-
-    for (int i = 0; i <= 4; i++) {
-      final ratio = i / 4;
-
-      final value = maxValue - range * ratio;
-
-      final y = topPadding + chartHeight * ratio;
-
-      canvas.drawLine(
-        Offset(leftPadding, y),
-        Offset(size.width - rightPadding, y),
-        gridPaint,
-      );
-
-      textPainter.text = TextSpan(
-        text: _formatCompact(value),
-        style: const TextStyle(color: _Colors.muted, fontSize: 7.5),
-      );
-
-      textPainter.layout();
-
-      textPainter.paint(canvas, Offset(0, y - textPainter.height / 2));
-    }
-
-    /*
-     * ZERO LINE
-     */
-
-    if (minValue <= 0 && maxValue >= 0) {
-      final zeroRatio = maxValue / range;
-
-      final zeroY = topPadding + chartHeight * zeroRatio;
-
-      canvas.drawLine(
-        Offset(leftPadding, zeroY),
-        Offset(size.width - rightPadding, zeroY),
-        zeroPaint,
-      );
-    }
-
-    /*
-     * X LABELS
-     */
-
-    for (int i = 0; i < points.length; i++) {
-      final x =
-          points.length == 1
-              ? leftPadding + chartWidth / 2
-              : leftPadding + chartWidth * (i / (points.length - 1));
-
-      textPainter.text = TextSpan(
-        text: points[i].label,
-        style: const TextStyle(
-          color: _Colors.muted,
-          fontSize: 7.5,
-          fontWeight: FontWeight.w600,
-        ),
-      );
-
-      textPainter.layout();
-
-      textPainter.paint(
-        canvas,
-        Offset(x - textPainter.width / 2, size.height - bottomPadding + 8),
-      );
-    }
-
-    /*
-     * SERIES
-     */
-
-    _drawSeries(
-      canvas: canvas,
-      values: points.map((item) => item.income).toList(),
-      color: _Colors.income,
-      leftPadding: leftPadding,
-      topPadding: topPadding,
-      chartWidth: chartWidth,
-      chartHeight: chartHeight,
-      minValue: minValue,
-      range: range,
-    );
-
-    _drawSeries(
-      canvas: canvas,
-      values: points.map((item) => item.expense).toList(),
-      color: _Colors.expense,
-      leftPadding: leftPadding,
-      topPadding: topPadding,
-      chartWidth: chartWidth,
-      chartHeight: chartHeight,
-      minValue: minValue,
-      range: range,
-    );
-
-    _drawSeries(
-      canvas: canvas,
-      values: points.map((item) => item.profit).toList(),
-      color: _Colors.profit,
-      leftPadding: leftPadding,
-      topPadding: topPadding,
-      chartWidth: chartWidth,
-      chartHeight: chartHeight,
-      minValue: minValue,
-      range: range,
-    );
-  }
-
-  void _drawSeries({
-    required Canvas canvas,
-    required List<double> values,
-    required Color color,
-    required double leftPadding,
-    required double topPadding,
-    required double chartWidth,
-    required double chartHeight,
-    required double minValue,
-    required double range,
-  }) {
-    if (values.isEmpty) {
-      return;
-    }
-
-    final path = Path();
-
-    final linePaint =
-        Paint()
-          ..color = color
-          ..strokeWidth = 2.4
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
-
-    final pointPaint =
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.fill;
-
-    for (int i = 0; i < values.length; i++) {
-      final x =
-          values.length == 1
-              ? leftPadding + chartWidth / 2
-              : leftPadding + chartWidth * (i / (values.length - 1));
-
-      final normalized = (values[i] - minValue) / range;
-
-      /*
-       * محدود کردن Y
-       *
-       * باعث می‌شود هیچ‌وقت
-       * نقطه از محدوده نمودار
-       * خارج نشود.
-       */
-
-      final safeNormalized = normalized.clamp(0.0, 1.0);
-
-      final y = topPadding + chartHeight * (1 - safeNormalized);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    canvas.drawPath(path, linePaint);
-
-    for (int i = 0; i < values.length; i++) {
-      final x =
-          values.length == 1
-              ? leftPadding + chartWidth / 2
-              : leftPadding + chartWidth * (i / (values.length - 1));
-
-      final normalized = (values[i] - minValue) / range;
-
-      final safeNormalized = normalized.clamp(0.0, 1.0);
-
-      final y = topPadding + chartHeight * (1 - safeNormalized);
-
-      canvas.drawCircle(Offset(x, y), 3.6, pointPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _FinancialChartPainter oldDelegate) {
-    return oldDelegate.points != points;
-  }
-}
-
-/* ============================================================
-   OPERATIONAL
-   ============================================================ */
 
 class _OperationalSection extends StatelessWidget {
   const _OperationalSection({required this.data});

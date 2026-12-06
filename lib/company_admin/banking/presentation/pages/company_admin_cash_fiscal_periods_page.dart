@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -477,37 +478,13 @@ class _CompanyAdminCashFiscalPeriodsPageState
           ],
         ),
         const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-
-            int columns;
-
-            if (width >= 1200) {
-              columns = 4;
-            } else if (width >= 800) {
-              columns = 3;
-            } else if (width >= 520) {
-              columns = 2;
-            } else {
-              columns = 1;
-            }
-
-            final cardWidth =
-                (width - ((columns - 1) * 12)) / columns;
-
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: List.generate(
-                12,
-                    (index) {
-                  final month = index + 1;
-                  final period = periodMap[month];
-
-                  return SizedBox(
-                    width: cardWidth,
-                    child: _MonthCard(
+        PeriodCardsLayout(
+          itemCount: 12,
+          minimumHeight: 133,
+          itemBuilder: (context, index) {
+            final month = index + 1;
+            final period = periodMap[month];
+            return _MonthCard(
                       month: month,
                       monthTitle: ref
                           .read(
@@ -528,11 +505,7 @@ class _CompanyAdminCashFiscalPeriodsPageState
                       onTap: period == null
                           ? null
                           : () => _openPeriod(period),
-                    ),
-                  );
-                },
-              ),
-            );
+                    );
           },
         ),
       ],

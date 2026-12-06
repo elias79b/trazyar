@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -491,39 +492,18 @@ class _MonthsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        int columns;
-
-        if (constraints.maxWidth >= 1300) {
-          columns = 4;
-        } else if (constraints.maxWidth >= 900) {
-          columns = 3;
-        } else if (constraints.maxWidth >= 600) {
-          columns = 2;
-        } else {
-          columns = 1;
-        }
-
-        final width = (constraints.maxWidth - ((columns - 1) * 14)) / columns;
-
-        return Wrap(
-          spacing: 14,
-          runSpacing: 14,
-          children: List.generate(12, (index) {
-            final month = index + 1;
-            final period = monthMap[month];
-
-            return SizedBox(
-              width: width,
-              child: _MonthCard(
-                month: month,
-                period: period,
-                onOpen: period == null ? null : () => onOpen(period),
-                onSubmit: period == null ? null : () => onSubmit(period),
-              ),
-            );
-          }),
+    return PeriodCardsLayout(
+      itemCount: 12,
+      minimumWidth: 292,
+      minimumHeight: 184,
+      itemBuilder: (context, index) {
+        final month = index + 1;
+        final period = monthMap[month];
+        return _MonthCard(
+          month: month,
+          period: period,
+          onOpen: period == null ? null : () => onOpen(period),
+          onSubmit: period == null ? null : () => onSubmit(period),
         );
       },
     );

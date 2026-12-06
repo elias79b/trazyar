@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1000,18 +1001,9 @@ class _PeriodsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics:
-      const NeverScrollableScrollPhysics(),
+    return PeriodCardsLayout(
       itemCount: periods.length,
-      gridDelegate:
-      SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: mobile ? 1 : 3,
-        crossAxisSpacing: 14,
-        mainAxisSpacing: 14,
-        mainAxisExtent: 225,
-      ),
+      minimumHeight: 164,
       itemBuilder: (context, index) {
         return _PeriodCard(
           period: periods[index],
@@ -1151,7 +1143,7 @@ class _PeriodCard extends StatelessWidget {
               ],
             ),
           ),
-          const Spacer(),
+          const SizedBox(height: 12),
           if (period.status ==
               'submitted_to_company_admin')
             const _WaitingMessage(

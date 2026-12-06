@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,14 +37,17 @@ class PayableConsultantPeriodsPage extends ConsumerWidget {
             final byMonth = {for (final r in rows) (r['month'] as num).toInt(): r};
             return RefreshIndicator(
               onRefresh: () async => ref.invalidate(payableFiscalPeriodsProvider(yearId)),
-              child: ListView.builder(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
-                itemCount: 12,
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: PeriodCardsLayout(
+                  itemCount: 12,
+                  minimumHeight: 105,
                 itemBuilder: (context, index) {
                   final month = index + 1;
                   final row = byMonth[month];
                   return Card(
-                    margin: const EdgeInsets.only(bottom: 9),
+                    margin: EdgeInsets.zero,
                     child: ListTile(
                       leading: CircleAvatar(child: Text('$month')),
                       title: Text(_months[index]),
@@ -54,6 +58,7 @@ class PayableConsultantPeriodsPage extends ConsumerWidget {
                     ),
                   );
                 },
+              ),
               ),
             );
           },

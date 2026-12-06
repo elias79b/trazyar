@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -725,49 +726,11 @@ class _MonthsSection
             ],
           ),
           const SizedBox(height: 18),
-          LayoutBuilder(
-            builder: (
-                context,
-                constraints,
-                ) {
-              final columns =
-              constraints.maxWidth >=
-                  1200
-                  ? 4
-                  : constraints.maxWidth >=
-                  800
-                  ? 3
-                  : constraints
-                  .maxWidth >=
-                  500
-                  ? 2
-                  : 1;
-
-              const spacing = 14.0;
-
-              final itemWidth =
-                  (constraints.maxWidth -
-                      ((columns - 1) *
-                          spacing)) /
-                      columns;
-
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children:
-                months.map(
-                      (month) {
-                    return SizedBox(
-                      width: itemWidth,
-                      child:
-                      _MonthCard(
-                        item: month,
-                      ),
-                    );
-                  },
-                ).toList(),
-              );
-            },
+          PeriodCardsLayout(
+            itemCount: months.length,
+            minimumWidth: 292,
+            minimumHeight: 162,
+            itemBuilder: (context, index) => _MonthCard(item: months[index]),
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter/material.dart';
@@ -530,142 +531,23 @@ class _ResponsiveCharts extends StatelessWidget {
 /* -------------------------------------------------------------------------- */
 
 class _TrendCard extends StatelessWidget {
+  const _TrendCard({required this.data});
   final FinancialAnalysisData data;
 
-  const _TrendCard({required this.data});
-
   @override
-  Widget build(BuildContext context) {
-    return _CardShell(
-      title: 'روند مالی',
-      subtitle: 'مقایسه درآمد، هزینه و سود شش ماه اخیر',
-      child: SizedBox(
-        height: 330,
-        child: data.monthlyData.isEmpty ? const _EmptyChart() : _buildChart(),
-      ),
-    );
-  }
-
-  Widget _buildChart() {
-    final maxValue = _calculateMax(data);
-
-    final minValue = _calculateMin(data);
-
-    return LineChart(
-      LineChartData(
-        minY: minValue,
-        maxY: maxValue,
-        clipData: const FlClipData.all(),
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: _safeInterval(maxValue, minValue),
-        ),
-        borderData: FlBorderData(show: false),
-        extraLinesData: ExtraLinesData(
-          horizontalLines: [
-            HorizontalLine(y: 0, strokeWidth: 1, dashArray: [5, 5]),
-          ],
-        ),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 32,
-              interval: 1,
-              getTitlesWidget: (value, meta) {
-                final index = value.toInt();
-
-                if (index < 0 || index >= data.monthlyData.length) {
-                  return const SizedBox();
-                }
-
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    data.monthlyData[index].label,
-                    style: const TextStyle(
-                      fontSize: 9,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 58,
-              interval: _safeInterval(maxValue, minValue),
-              getTitlesWidget: (value, meta) {
-                return Text(
-                  _compactMoney(value),
-                  style: const TextStyle(fontSize: 8, color: Color(0xFF64748B)),
-                );
-              },
-            ),
-          ),
-        ),
-        lineTouchData: LineTouchData(
-          handleBuiltInTouches: true,
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipItems: (spots) {
-              return spots.map((spot) {
-                String title;
-
-                if (spot.barIndex == 0) {
-                  title = 'درآمد';
-                } else if (spot.barIndex == 1) {
-                  title = 'هزینه';
-                } else {
-                  title = 'سود';
-                }
-
-                return LineTooltipItem(
-                  '$title\n${_money(spot.y)}',
-                  const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                );
-              }).toList();
-            },
-          ),
-        ),
-        lineBarsData: [
-          _line(data.monthlyData.map((e) => e.income).toList()),
-          _line(data.monthlyData.map((e) => e.expense).toList()),
-          _line(data.monthlyData.map((e) => e.profit).toList()),
-        ],
-      ),
-    );
-  }
-
-  LineChartBarData _line(List<double> values) {
-    return LineChartBarData(
-      spots: [
-        for (int i = 0; i < values.length; i++) FlSpot(i.toDouble(), values[i]),
+  Widget build(BuildContext context) => _CardShell(
+    title: 'روند مالی',
+    subtitle: 'درآمد، هزینه و سود یا زیان شش ماه اخیر',
+    child: FinancePeriodChart(
+      labels: data.monthlyData.map((point) => point.label).toList(),
+      series: [
+        FinanceSeries('درآمد', Brand.chart[1], data.monthlyData.map((point) => point.income).toList()),
+        FinanceSeries('هزینه', Brand.chart[4], data.monthlyData.map((point) => point.expense).toList()),
+        FinanceSeries('سود / زیان', Brand.chart[2], data.monthlyData.map((point) => point.profit).toList(), line: true),
       ],
-      isCurved: true,
-      barWidth: 3,
-      isStrokeCapRound: true,
-      dotData: const FlDotData(show: false),
-      belowBarData: BarAreaData(show: false),
-    );
-  }
+    ),
+  );
 }
-
-/* -------------------------------------------------------------------------- */
-/* STRUCTURE                                                                  */
-/* -------------------------------------------------------------------------- */
 
 class _StructureCard extends StatelessWidget {
   final FinancialAnalysisData data;
@@ -821,116 +703,26 @@ class _ResponsiveBottomSection extends StatelessWidget {
 /* -------------------------------------------------------------------------- */
 
 class _ExpenseCategoriesCard extends StatelessWidget {
-  final FinancialAnalysisData data;
-
   const _ExpenseCategoriesCard({required this.data});
+  final FinancialAnalysisData data;
 
   @override
   Widget build(BuildContext context) {
     final categories = data.expenseCategories.take(6).toList();
-
-    if (categories.isEmpty) {
-      return _CardShell(
-        title: 'دسته‌های اصلی هزینه',
-        subtitle: 'بیشترین هزینه‌ها بر اساس دسته‌بندی',
-        child: const SizedBox(height: 180, child: _EmptyChart()),
-      );
-    }
-
-    final maxValue = _expenseMaxValue(categories);
-
     return _CardShell(
       title: 'دسته‌های اصلی هزینه',
       subtitle: 'شش دسته با بیشترین مبلغ',
-      child: SizedBox(
-        height: 300,
-        child: BarChart(
-          BarChartData(
-            minY: 0,
-            maxY: maxValue,
-            gridData: FlGridData(
-              show: true,
-              drawVerticalLine: false,
-              horizontalInterval: maxValue / 4,
-            ),
-            borderData: FlBorderData(show: false),
-            titlesData: FlTitlesData(
-              topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              leftTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 55,
-                  interval: maxValue / 4,
-                  getTitlesWidget: (value, meta) {
-                    return Text(
-                      _compactMoney(value),
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: Color(0xFF64748B),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 52,
-                  getTitlesWidget: (value, meta) {
-                    final index = value.toInt();
-
-                    if (index < 0 || index >= categories.length) {
-                      return const SizedBox();
-                    }
-
-                    return SideTitleWidget(
-                      axisSide: meta.axisSide,
-                      child: SizedBox(
-                        width: 70,
-                        child: Text(
-                          categories[index].name,
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 8,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            barGroups: [
-              for (int i = 0; i < categories.length; i++)
-                BarChartGroupData(
-                  x: i,
-                  barRods: [
-                    BarChartRodData(
-                      toY: categories[i].amount,
-                      width: 25,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
+      child: FinancePeriodChart(
+        labels: categories.map((item) => item.name).toList(),
+        xTitle: 'دستهٔ هزینه',
+        transposed: true,
+        series: [
+          FinanceSeries('هزینه', Brand.chart[1], categories.map((item) => item.amount).toList()),
+        ],
       ),
     );
   }
 }
-
-/* -------------------------------------------------------------------------- */
-/* ALERTS                                                                     */
-/* -------------------------------------------------------------------------- */
 
 class _AlertsCard extends StatelessWidget {
   final FinancialAnalysisData data;
@@ -1218,71 +1010,13 @@ class _ErrorView extends StatelessWidget {
 /* HELPERS                                                                    */
 /* -------------------------------------------------------------------------- */
 
-double _calculateMax(FinancialAnalysisData data) {
-  double maxValue = 0;
 
-  for (final item in data.monthlyData) {
-    if (item.income > maxValue) {
-      maxValue = item.income;
-    }
 
-    if (item.expense > maxValue) {
-      maxValue = item.expense;
-    }
 
-    if (item.profit.abs() > maxValue) {
-      maxValue = item.profit.abs();
-    }
-  }
 
-  if (maxValue <= 0) {
-    return 100;
-  }
 
-  return maxValue * 1.20;
-}
 
-double _calculateMin(FinancialAnalysisData data) {
-  double minValue = 0;
 
-  for (final item in data.monthlyData) {
-    if (item.profit < minValue) {
-      minValue = item.profit;
-    }
-  }
-
-  if (minValue == 0) {
-    return 0;
-  }
-
-  return minValue * 1.20;
-}
-
-double _safeInterval(double maxValue, double minValue) {
-  final range = maxValue - minValue;
-
-  if (range <= 0) {
-    return 1;
-  }
-
-  return range / 4;
-}
-
-double _expenseMaxValue(List<FinancialCategoryData> categories) {
-  double maxValue = 0;
-
-  for (final item in categories) {
-    if (item.amount > maxValue) {
-      maxValue = item.amount;
-    }
-  }
-
-  if (maxValue <= 0) {
-    return 100;
-  }
-
-  return maxValue * 1.20;
-}
 
 String _money(double value) {
   final rounded = value.round();
@@ -1329,49 +1063,4 @@ String _number(double value) {
       .replaceAll('8', '۸')
       .replaceAll('9', '۹')
       .replaceAll('.', '٫');
-}
-
-String _compactMoney(double value) {
-  final abs = value.abs();
-
-  double number;
-  String suffix;
-
-  if (abs >= 1000000000) {
-    number = value / 1000000000;
-    suffix = 'م';
-  } else if (abs >= 1000000) {
-    number = value / 1000000;
-    suffix = 'م‌ت';
-  } else if (abs >= 1000) {
-    number = value / 1000;
-    suffix = 'ه';
-  } else {
-    number = value;
-    suffix = '';
-  }
-
-  final text =
-  number.abs() >= 100
-      ? number.toStringAsFixed(0)
-      : number.toStringAsFixed(1);
-
-  final persian = text
-      .replaceAll('0', '۰')
-      .replaceAll('1', '۱')
-      .replaceAll('2', '۲')
-      .replaceAll('3', '۳')
-      .replaceAll('4', '۴')
-      .replaceAll('5', '۵')
-      .replaceAll('6', '۶')
-      .replaceAll('7', '۷')
-      .replaceAll('8', '۸')
-      .replaceAll('9', '۹')
-      .replaceAll('.', '٫');
-
-  if (number < 0) {
-    return '-$persian$suffix';
-  }
-
-  return '$persian$suffix';
 }

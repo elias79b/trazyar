@@ -2,9 +2,6 @@ import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
-import 'dart:math' as math;
-
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -111,7 +108,12 @@ title: 'روند هزینه سرانه کارکنان',
 subtitle:
 'هزینه کل حقوق و دستمزد به ازای هر نفر',
 height: 320,
-child: _PerCapitaLineChart(monthly: monthly),
+child: _PayrollTrend(
+  monthly: monthly,
+  title: 'هزینه سرانه',
+  value: (item) => item.perCapitaCost,
+  color: const Color(0xff7c3aed),
+),
 );
 
 final employees = _ChartCard(
@@ -119,7 +121,13 @@ title: 'روند تعداد کارکنان',
 subtitle:
 'تعداد کارکنان دارای رکورد حقوق در هر دوره',
 height: 320,
-child: _EmployeeCountLineChart(monthly: monthly),
+child: _PayrollTrend(
+  monthly: monthly,
+  title: 'تعداد کارکنان',
+  value: (item) => item.employeeCount,
+  color: const Color(0xff059669),
+  unit: 'نفر',
+),
 );
 
 if (constraints.maxWidth < 900) {
@@ -147,7 +155,12 @@ _ChartCard(
 title: 'روند کل هزینه حقوق و دستمزد',
 subtitle: 'حقوق ناخالص به‌علاوه بیمه سهم کارفرما',
 height: 320,
-child: _TotalPayrollLineChart(monthly: monthly),
+child: _PayrollTrend(
+  monthly: monthly,
+  title: 'کل هزینه حقوق و دستمزد',
+  value: (item) => item.totalPayrollCost,
+  color: const Color(0xff2563eb),
+),
 ),
 ],
 ],
@@ -492,288 +505,67 @@ class _OvertimeColumnChart extends StatelessWidget {
   );
 }
 
-class _TotalPayrollLineChart extends StatelessWidget {
-final List<PayrollDashboardMonthlyData> monthly;
+class _PayrollTrend extends StatelessWidget {
+  const _PayrollTrend({
+    required this.monthly,
+    required this.title,
+    required this.value,
+    required this.color,
+    this.unit = 'ریال',
+  });
 
-const _TotalPayrollLineChart({required this.monthly});
+  final List<PayrollDashboardMonthlyData> monthly;
+  final String title;
+  final num Function(PayrollDashboardMonthlyData) value;
+  final Color color;
+  final String unit;
 
-@override
-Widget build(BuildContext context) {
-return _buildLineChart(
-monthly: monthly,
-valueBuilder: (item) => item.totalPayrollCost,
-color: const Color(0xff2563eb),
-tooltipBuilder: (item) => _money(item.totalPayrollCost),
-leftFormatter: _compactMoney,
-);
+  @override
+  Widget build(BuildContext context) => FinancePeriodChart(
+    labels: monthly.map((item) => item.period.label).toList(),
+    series: [FinanceSeries(title, color, monthly.map(value).toList(), line: true)],
+    unit: unit,
+  );
 }
-}
-
-class _PerCapitaLineChart extends StatelessWidget {
-final List<PayrollDashboardMonthlyData> monthly;
-
-const _PerCapitaLineChart({required this.monthly});
-
-@override
-Widget build(BuildContext context) {
-return _buildLineChart(
-monthly: monthly,
-valueBuilder: (item) => item.perCapitaCost,
-color: const Color(0xff7c3aed),
-tooltipBuilder: (item) => _money(item.perCapitaCost),
-leftFormatter: _compactMoney,
-);
-}
-}
-
-class _EmployeeCountLineChart extends StatelessWidget {
-final List<PayrollDashboardMonthlyData> monthly;
-
-const _EmployeeCountLineChart({required this.monthly});
-
-@override
-Widget build(BuildContext context) {
-return _buildLineChart(
-monthly: monthly,
-valueBuilder: (item) => item.employeeCount.toDouble(),
-color: const Color(0xff059669),
-tooltipBuilder: (item) => '${_number(item.employeeCount)} نفر',
-leftFormatter: (value) => _number(value.round()),
-);
-}
-}
-
-Widget _buildLineChart({
-required List<PayrollDashboardMonthlyData> monthly,
-required double Function(PayrollDashboardMonthlyData item) valueBuilder,
-required Color color,
-required String Function(PayrollDashboardMonthlyData item) tooltipBuilder,
-required String Function(double value) leftFormatter,
-}) {
-if (monthly.isEmpty) {
-return const Center(child: Text('اطلاعاتی برای نمایش وجود ندارد.'));
-}
-
-final spots = <FlSpot>[
-for (var i = 0; i < monthly.length; i++)
-FlSpot(
-i.toDouble(),
-math.max(0, valueBuilder(monthly[i])),
-),
-];
-
-final maxValue = _maxValue(spots.map((spot) => spot.y));
-final chartMax = maxValue <= 0 ? 1.0 : maxValue * 1.2;
-
-return LineChart(
-LineChartData(
-minX: 0,
-maxX: math.max(1, monthly.length - 1).toDouble(),
-minY: 0,
-maxY: chartMax,
-gridData: _gridData(maxValue),
-borderData: FlBorderData(show: false),
-lineTouchData: LineTouchData(
-enabled: true,
-touchTooltipData: LineTouchTooltipData(
-getTooltipItems: (spots) => spots.map((spot) {
-final index = spot.x.round();
-if (index < 0 || index >= monthly.length) {
-return null;
-}
-
-final item = monthly[index];
-return LineTooltipItem(
-'${item.period.label}\n${tooltipBuilder(item)}',
-const TextStyle(
-color: Colors.white,
-fontWeight: FontWeight.w700,
-fontSize: 11,
-),
-);
-}).toList(),
-),
-),
-titlesData: _titlesData(
-monthly: monthly,
-maxValue: chartMax,
-leftFormatter: leftFormatter,
-),
-lineBarsData: [
-LineChartBarData(
-spots: spots,
-isCurved: false,
-barWidth: 3,
-color: color,
-isStrokeCapRound: true,
-dotData: FlDotData(
-show: true,
-getDotPainter: (spot, percent, barData, index) {
-return FlDotCirclePainter(
-radius: 4,
-color: color,
-strokeWidth: 2,
-strokeColor: Colors.white,
-);
-},
-),
-belowBarData: BarAreaData(
-show: true,
-color: color.withOpacity(.07),
-),
-),
-],
-),
-);
-}
-
-// ============================================================
-// COST CENTER BAR CHART
-// ============================================================
 
 class _CostCenterBarChart extends StatelessWidget {
-final List<PayrollDashboardMonthlyData> monthly;
+  const _CostCenterBarChart({required this.monthly});
 
-const _CostCenterBarChart({required this.monthly});
+  final List<PayrollDashboardMonthlyData> monthly;
 
-@override
-Widget build(BuildContext context) {
-final centerNames = <String>{};
+  @override
+  Widget build(BuildContext context) {
+    final totals = <String, double>{};
+    for (final item in monthly) {
+      for (final center in item.costCenterCosts.entries) {
+        totals.update(center.key, (total) => total + center.value, ifAbsent: () => center.value);
+      }
+    }
+    final ranked = totals.keys.toList()
+      ..sort((a, b) => totals[b]!.compareTo(totals[a]!));
+    final centers = ranked.take(6).toList();
 
-for (final item in monthly) {
-centerNames.addAll(item.costCenterCosts.keys);
-}
+    if (centers.isEmpty) {
+      return const Center(
+        child: Text(
+          'اطلاعات مرکز هزینه برای دوره‌های تأییدشده وجود ندارد.',
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
 
-final centers = centerNames.toList()
-..sort((a, b) {
-final aTotal = monthly.fold<double>(
-0,
-(sum, item) => sum + (item.costCenterCosts[a] ?? 0),
-);
-final bTotal = monthly.fold<double>(
-0,
-(sum, item) => sum + (item.costCenterCosts[b] ?? 0),
-);
-return bTotal.compareTo(aTotal);
-});
-
-final visibleCenters = centers.take(6).toList();
-
-if (visibleCenters.isEmpty) {
-return const Center(
-child: Text(
-'اطلاعات مرکز هزینه برای دوره‌های تأییدشده وجود ندارد.',
-textAlign: TextAlign.center,
-),
-);
-}
-
-final maxValue = _maxValue([
-for (final item in monthly)
-for (final center in visibleCenters)
-item.costCenterCosts[center] ?? 0,
-]);
-
-final chartMax = maxValue <= 0 ? 1.0 : maxValue * 1.2;
-
-return BarChart(
-BarChartData(
-minY: 0,
-maxY: chartMax,
-gridData: _gridData(chartMax),
-borderData: FlBorderData(show: false),
-barTouchData: BarTouchData(
-enabled: true,
-touchTooltipData: BarTouchTooltipData(
-getTooltipItem: (group, groupIndex, rod, rodIndex) {
-if (groupIndex < 0 ||
-groupIndex >= monthly.length ||
-rodIndex < 0 ||
-rodIndex >= visibleCenters.length) {
-return null;
-}
-
-final center = visibleCenters[rodIndex];
-
-return BarTooltipItem(
-'$center\n${_money(rod.toY)}',
-const TextStyle(
-color: Colors.white,
-fontWeight: FontWeight.w700,
-fontSize: 11,
-),
-);
-},
-),
-),
-titlesData: FlTitlesData(
-topTitles: const AxisTitles(
-sideTitles: SideTitles(showTitles: false),
-),
-rightTitles: const AxisTitles(
-sideTitles: SideTitles(showTitles: false),
-),
-leftTitles: AxisTitles(
-sideTitles: SideTitles(
-showTitles: true,
-reservedSize: 58,
-interval: _safeInterval(chartMax),
-getTitlesWidget: (value, meta) => Text(
-_compactMoney(value),
-style: const TextStyle(
-fontSize: 9,
-color: _textSecondary,
-),
-),
-),
-),
-bottomTitles: AxisTitles(
-sideTitles: SideTitles(
-showTitles: true,
-reservedSize: 38,
-getTitlesWidget: (value, meta) {
-final index = value.toInt();
-
-if (index < 0 || index >= monthly.length) {
-return const SizedBox.shrink();
-}
-
-return SideTitleWidget(
-axisSide: meta.axisSide,
-space: 7,
-child: Text(
-monthly[index].period.shortLabel,
-style: const TextStyle(
-fontSize: 9,
-color: _textSecondary,
-),
-),
-);
-},
-),
-),
-),
-barGroups: [
-for (var i = 0; i < monthly.length; i++)
-BarChartGroupData(
-x: i,
-barsSpace: 3,
-barRods: [
-for (var j = 0; j < visibleCenters.length; j++)
-BarChartRodData(
-toY: math.max(
-0,
-monthly[i].costCenterCosts[visibleCenters[j]] ?? 0,
-),
-width: visibleCenters.length <= 3 ? 14 : 9,
-borderRadius: BorderRadius.circular(3),
-),
-],
-),
-],
-),
-);
-}
+    return FinancePeriodChart(
+      labels: monthly.map((item) => item.period.label).toList(),
+      series: [
+        for (final (index, center) in centers.indexed)
+          FinanceSeries(
+            center,
+            Brand.chart[index % Brand.chart.length],
+            monthly.map((item) => item.costCenterCosts[center] ?? 0).toList(),
+          ),
+      ],
+    );
+  }
 }
 
 // ============================================================
@@ -873,101 +665,6 @@ fontSize: 13,
 }
 }
 
-// ============================================================
-// CHART HELPERS
-// ============================================================
-
-FlGridData _gridData(double maxValue) {
-return FlGridData(
-show: true,
-drawVerticalLine: false,
-horizontalInterval: _safeInterval(maxValue),
-getDrawingHorizontalLine: (value) => const FlLine(
-color: _borderColor,
-strokeWidth: 1,
-),
-);
-}
-
-FlTitlesData _titlesData({
-required List<PayrollDashboardMonthlyData> monthly,
-required double maxValue,
-required String Function(double value) leftFormatter,
-}) {
-return FlTitlesData(
-topTitles: const AxisTitles(
-sideTitles: SideTitles(showTitles: false),
-),
-rightTitles: const AxisTitles(
-sideTitles: SideTitles(showTitles: false),
-),
-leftTitles: AxisTitles(
-sideTitles: SideTitles(
-showTitles: true,
-reservedSize: 58,
-interval: _safeInterval(maxValue),
-getTitlesWidget: (value, meta) => Text(
-leftFormatter(value),
-style: const TextStyle(
-fontSize: 9,
-color: _textSecondary,
-),
-),
-),
-),
-bottomTitles: AxisTitles(
-sideTitles: SideTitles(
-showTitles: true,
-reservedSize: 38,
-getTitlesWidget: (value, meta) {
-final index = value.round();
-
-if (index < 0 || index >= monthly.length) {
-return const SizedBox.shrink();
-}
-
-return SideTitleWidget(
-axisSide: meta.axisSide,
-space: 7,
-child: Text(
-monthly[index].period.shortLabel,
-style: const TextStyle(
-fontSize: 9,
-color: _textSecondary,
-),
-),
-);
-},
-),
-),
-);
-}
-
-double _maxValue(Iterable<double> values) {
-var result = 0.0;
-
-for (final value in values) {
-if (value.isFinite) {
-result = math.max(result, value);
-}
-}
-
-return result;
-}
-
-double _safeInterval(double maxValue) {
-if (maxValue <= 0 || !maxValue.isFinite) return 1;
-
-final interval = maxValue / 4;
-
-if (interval <= 1) return 1;
-if (interval <= 10) return interval.ceilToDouble();
-if (interval <= 100) return (interval / 10).ceil() * 10;
-if (interval <= 1000) return (interval / 100).ceil() * 100;
-
-return (interval / 1000).ceil() * 1000;
-}
-
 BoxDecoration _cardDecoration() {
 return BoxDecoration(
 color: Colors.white,
@@ -989,33 +686,7 @@ offset: const Offset(0, 4),
 
 String _money(double value) => '${formatAccountingAmount(value)} ریال';
 
-String _compactMoney(double value) {
-if (!value.isFinite) return '۰';
-
-if (value.abs() >= 1000000000) {
-return '${_formatDecimal(value / 1000000000)}B';
-}
-
-if (value.abs() >= 1000000) {
-return '${_formatDecimal(value / 1000000)}M';
-}
-
-if (value.abs() >= 1000) {
-return '${_formatDecimal(value / 1000)}K';
-}
-
-return _formatNumber(value.round());
-}
-
 String _number(int value) => _formatNumber(value);
-
-String _formatDecimal(double value) {
-if (value == value.roundToDouble()) {
-return _formatNumber(value.round());
-}
-
-return value.toStringAsFixed(1).replaceAll('.', '/');
-}
 
 String _formatNumber(int value) {
 final formatted = value.toString().replaceAllMapped(

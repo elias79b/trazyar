@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -332,100 +333,15 @@ class _TrendChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxValue = data.months
-        .map((e) => e.totalIncome)
-        .fold<double>(
-          0.0,
-          (previous, value) => math.max(previous, value).toDouble(),
-        );
-
     return _ChartCard(
       title: 'تحلیل روند درآمد',
       icon: Icons.bar_chart_rounded,
-      child: SizedBox(
-        height: 245,
-        child: _MonthlyBars(months: data.months, maxValue: maxValue),
+      child: FinancePeriodChart(
+        labels: data.months.map((month) => month.title).toList(),
+        series: [
+          FinanceSeries('درآمد', Brand.chart[1], data.months.map((month) => month.totalIncome).toList()),
+        ],
       ),
-    );
-  }
-}
-
-class _MonthlyBars extends StatelessWidget {
-  final List<IncomeDashboardMonth> months;
-  final double maxValue;
-
-  const _MonthlyBars({required this.months, required this.maxValue});
-
-  @override
-  Widget build(BuildContext context) {
-    final safeMax = maxValue <= 0 ? 1.0 : maxValue;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children:
-          months.map((month) {
-            final value = month.totalIncome;
-
-            final ratio = (value / safeMax).clamp(0.0, 1.0).toDouble();
-
-            final barHeight = math.max(4.0, ratio * 150.0).toDouble();
-
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    SizedBox(
-                      height: 25,
-                      child:
-                          value > 0
-                              ? FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  _compactMoney(value),
-                                  style: const TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              )
-                              : null,
-                    ),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          width: 21,
-                          height: barHeight,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.bottomCenter,
-                              end: Alignment.topCenter,
-                              colors: [Brand.navy, Color(0xFF4D9272)],
-                            ),
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      _shortMonth(month.title),
-                      style: TextStyle(
-                        fontSize: 8,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }).toList(),
     );
   }
 }
@@ -598,167 +514,22 @@ class _DonutPainter extends CustomPainter {
 }
 
 class _ComparisonChart extends StatelessWidget {
+  const _ComparisonChart({required this.data});
   final IncomeDashboardData data;
 
-  const _ComparisonChart({required this.data});
-
   @override
   Widget build(BuildContext context) {
-    final current = data.currentMonth;
-
-    final previous = data.previousMonth;
-
+    final months = [data.previousMonth, data.currentMonth].nonNulls.toList();
     return _ChartCard(
-      title: 'مقایسه رشد درآمد و دریافتنی‌ها',
+      title: 'مقایسهٔ درآمد و دریافتنی‌ها',
       icon: Icons.compare_arrows_rounded,
-      child: SizedBox(
-        height: 245,
-        child:
-            current == null
-                ? const _EmptyChart(text: 'اطلاعات ماه جاری در دسترس نیست')
-                : _ComparisonBars(current: current, previous: previous),
+      child: FinancePeriodChart(
+        labels: months.map((month) => month.title).toList(),
+        series: [
+          FinanceSeries('درآمد', Brand.chart[1], months.map((month) => month.totalIncome).toList()),
+          FinanceSeries('دریافتنی', Brand.chart[4], months.map((month) => month.receivables).toList()),
+        ],
       ),
-    );
-  }
-}
-
-class _ComparisonBars extends StatelessWidget {
-  final IncomeDashboardMonth current;
-  final IncomeDashboardMonth? previous;
-
-  const _ComparisonBars({required this.current, required this.previous});
-
-  @override
-  Widget build(BuildContext context) {
-    final maxValue = [
-      current.totalIncome,
-      current.receivables,
-      previous?.totalIncome ?? 0.0,
-      previous?.receivables ?? 0.0,
-    ].fold<double>(
-      0.0,
-      (previousValue, value) => math.max(previousValue, value).toDouble(),
-    );
-
-    final safeMax = maxValue <= 0 ? 1.0 : maxValue;
-
-    return Column(
-      children: [
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _ComparisonGroup(
-                title: previous?.title ?? 'ماه قبل',
-                income: previous?.totalIncome ?? 0.0,
-                receivables: previous?.receivables ?? 0.0,
-                maxValue: safeMax,
-              ),
-              _ComparisonGroup(
-                title: current.title,
-                income: current.totalIncome,
-                receivables: current.receivables,
-                maxValue: safeMax,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _LegendDot(color: Brand.navy, text: 'درآمد'),
-            SizedBox(width: 18),
-            _LegendDot(color: Color(0xFF78909C), text: 'دریافتنی'),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _ComparisonGroup extends StatelessWidget {
-  final String title;
-  final double income;
-  final double receivables;
-  final double maxValue;
-
-  const _ComparisonGroup({
-    required this.title,
-    required this.income,
-    required this.receivables,
-    required this.maxValue,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        SizedBox(
-          height: 165,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _SmallBar(
-                value: income,
-                maxValue: maxValue,
-                color: Brand.navy,
-              ),
-              const SizedBox(width: 8),
-              _SmallBar(
-                value: receivables,
-                maxValue: maxValue,
-                color: const Color(0xFF78909C),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 7),
-        Text(
-          title,
-          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
-        ),
-      ],
-    );
-  }
-}
-
-class _SmallBar extends StatelessWidget {
-  final double value;
-  final double maxValue;
-  final Color color;
-
-  const _SmallBar({
-    required this.value,
-    required this.maxValue,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ratio = (value / maxValue).clamp(0.0, 1.0).toDouble();
-
-    final height = math.max(4.0, ratio * 135.0).toDouble();
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        Text(
-          _compactMoney(value),
-          style: const TextStyle(fontSize: 8, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 3),
-        Container(
-          width: 25,
-          height: height,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -360,13 +361,17 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
                           if (_periods.isEmpty)
                             _empty(_selectedYearId == null ? 'ابتدا برای شرکت سال مالی ایجاد کنید.' : 'در این سال مالی دوره‌ای ثبت نشده است.')
                           else
-                            ..._periods.map((p) {
+                            PeriodCardsLayout(
+                              minimumHeight: 110,
+                              itemCount: _periods.length,
+                              itemBuilder: (context, index) {
+                              final p = _periods[index];
                               final id = p['id'].toString();
                               final items = _periodPayables(id);
                               final review = p['status'] == 'submitted_to_company_admin';
                               return Card(
                                 elevation: 0,
-                                margin: const EdgeInsets.only(bottom: 9),
+                                margin: EdgeInsets.zero,
                                 color: Colors.white,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: review ? const Color(0xFFF5C16C) : const Color(0xFFE2E8E5))),
                                 child: ListTile(
@@ -378,7 +383,8 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
                                   trailing: const Icon(Icons.chevron_left_rounded),
                                 ),
                               );
-                            }),
+                              },
+                            ),
                           const SizedBox(height: 24),
                           const Text('برای دیدن اقلام و تأیید یا بازگرداندن دوره، روی همان دوره کلیک کنید.', style: TextStyle(color: Color(0xFF718078))),
                         ]),

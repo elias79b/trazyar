@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
@@ -256,8 +257,8 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _TrendPoint(
-            label: item.period.shortTitle,
-            value: item.grossSalary / 1000000000.0,
+            label: '${item.period.shortTitle} ${item.period.year}',
+            value: item.grossSalary,
             secondaryValue: item.employeeCount.toDouble(),
           ),
         )
@@ -268,8 +269,8 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _TrendPoint(
-            label: item.period.shortTitle,
-            value: item.benefitsForEmployer / 1000000.0,
+            label: '${item.period.shortTitle} ${item.period.year}',
+            value: item.benefitsForEmployer,
           ),
         )
         .toList();
@@ -279,12 +280,12 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _CompositionPoint(
-            label: item.period.shortTitle,
-            base: item.baseSalary / 1000000000.0,
-            benefits: item.benefits / 1000000000.0,
-            overtime: item.overtime / 1000000000.0,
-            bonus: item.bonus / 1000000000.0,
-            mission: item.mission / 1000000000.0,
+            label: '${item.period.shortTitle} ${item.period.year}',
+            base: item.baseSalary,
+            benefits: item.benefits,
+            overtime: item.overtime,
+            bonus: item.bonus,
+            mission: item.mission,
           ),
         )
         .toList();
@@ -296,8 +297,8 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
           item.totalCost == 0 ? 0.0 : (item.overtime / item.totalCost * 100.0);
 
       return _TrendPoint(
-        label: item.period.shortTitle,
-        value: item.overtime / 1000000.0,
+        label: '${item.period.shortTitle} ${item.period.year}',
+        value: item.overtime,
         secondaryValue: percentage,
       );
     }).toList();
@@ -307,11 +308,10 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _TrendPoint(
-            label: item.period.shortTitle,
-            value: item.employerInsurance / 1000000000.0,
+            label: '${item.period.shortTitle} ${item.period.year}',
+            value: item.employerInsurance,
             secondaryValue:
-                (item.employerInsurance + item.unemploymentInsurance) /
-                1000000.0,
+                (item.employerInsurance + item.unemploymentInsurance),
           ),
         )
         .toList();
@@ -323,7 +323,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
         .map(
           (item) => _HorizontalPoint(
             label: item.name,
-            value: item.totalCost / 1000000.0,
+            value: item.totalCost,
           ),
         )
         .toList();
@@ -976,90 +976,84 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     final insurance = _insuranceTrend();
     final costs = _costAnalysis();
 
-    return _DashboardPanel(
-      title: 'تحلیل تجمیعی حقوق و دستمزد',
-      trailing: const Text(
-        'تمام دوره‌های ثبت‌شده',
-        style: TextStyle(
-          color: Color(0xFF7B8581),
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
+    final cards = [
+      _ChartCard(
+        title: 'حقوق و تعداد کارمندان',
+        child: FinancePeriodChart(
+          labels: salary.map((point) => point.label).toList(),
+          series: [
+            FinanceSeries('حقوق ناخالص', Brand.chart[1], salary.map((point) => point.value).toList()),
+            FinanceSeries('تعداد کارکنان', Brand.chart[4],
+              salary.map((point) => point.secondaryValue).toList(), line: true, secondaryUnit: 'نفر'),
+          ],
         ),
       ),
+      _ChartCard(
+        title: 'روند هزینه مزایای کارفرما',
+        child: FinancePeriodChart(
+          labels: benefits.map((point) => point.label).toList(),
+          series: [
+            FinanceSeries('مزایای کارفرما', Brand.chart[1], benefits.map((point) => point.value).toList(), line: true),
+          ],
+        ),
+      ),
+      _ChartCard(
+        title: 'ترکیب هزینه حقوق',
+        child: FinancePeriodChart(
+          labels: composition.map((point) => point.label).toList(),
+          series: [
+            FinanceSeries('حقوق پایه', Brand.chart[0], composition.map((point) => point.base).toList(), stackGroup: 'حقوق'),
+            FinanceSeries('مزایا', Brand.chart[1], composition.map((point) => point.benefits).toList(), stackGroup: 'حقوق'),
+            FinanceSeries('اضافه‌کاری', Brand.chart[2], composition.map((point) => point.overtime).toList(), stackGroup: 'حقوق'),
+            FinanceSeries('پاداش', Brand.chart[3], composition.map((point) => point.bonus).toList(), stackGroup: 'حقوق'),
+            FinanceSeries('مأموریت', Brand.chart[4], composition.map((point) => point.mission).toList(), stackGroup: 'حقوق'),
+          ],
+        ),
+      ),
+      _ChartCard(
+        title: 'اضافه‌کاری و سهم آن',
+        child: FinancePeriodChart(
+          labels: overtime.map((point) => point.label).toList(),
+          series: [
+            FinanceSeries('مبلغ اضافه‌کاری', Brand.chart[1], overtime.map((point) => point.value).toList()),
+            FinanceSeries('سهم از هزینهٔ کل', Brand.chart[4],
+              overtime.map((point) => point.secondaryValue).toList(), line: true, percent: true),
+          ],
+        ),
+      ),
+      _ChartCard(
+        title: 'روند بیمه و هزینه کارفرما',
+        child: FinancePeriodChart(
+          labels: insurance.map((point) => point.label).toList(),
+          series: [
+            FinanceSeries('بیمهٔ کارفرما', Brand.chart[1], insurance.map((point) => point.value).toList(), line: true),
+            FinanceSeries('بیمهٔ کارفرما و بیکاری', Brand.chart[4],
+              insurance.map((point) => point.secondaryValue).toList(), line: true),
+          ],
+        ),
+      ),
+      _ChartCard(
+        title: 'تحلیل هزینه مراکز',
+        child: FinancePeriodChart(
+          labels: costs.map((point) => point.label).toList(),
+          xTitle: 'مرکز هزینه',
+          transposed: true,
+          series: [
+            FinanceSeries('هزینهٔ مرکز', Brand.chart[1], costs.map((point) => point.value).toList()),
+          ],
+        ),
+      ),
+    ];
+    return _DashboardPanel(
+      title: 'تحلیل تجمیعی حقوق و دستمزد',
       child: LayoutBuilder(
         builder: (context, constraints) {
-          int columns = 1;
-
-          if (constraints.maxWidth >= 700) {
-            columns = 2;
-          }
-
-          return GridView.count(
-            crossAxisCount: columns,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.82,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              _ChartCard(
-                title: 'حقوق و تعداد کارمندان',
-                subtitle: 'روند دوره‌های ثبت‌شده',
-                legend: const [
-                  _ChartLegend(label: 'حقوق', color: Brand.navy),
-                  _ChartLegend(label: 'تعداد پرسنل', color: Color(0xFFE17B31)),
-                ],
-                child: _SalaryChart(points: salary),
-              ),
-              _ChartCard(
-                title: 'روند هزینه مزایای کارفرما',
-                subtitle: 'مبلغ تعهدات و مزایای کارفرما',
-                child: _LineChart(
-                  points: benefits,
-                  color: const Color(0xFF7651B8),
-                  unit: 'میلیون',
-                ),
-              ),
-              _ChartCard(
-                title: 'ترکیب هزینه حقوق',
-                subtitle: 'تفکیک اجزای حقوق و مزایا',
-                legend: const [
-                  _ChartLegend(label: 'حقوق پایه', color: Color(0xFF3475C4)),
-                  _ChartLegend(label: 'مزایا', color: Color(0xFF19A56F)),
-                  _ChartLegend(label: 'اضافه‌کاری', color: Color(0xFFE38B22)),
-                  _ChartLegend(label: 'پاداش', color: Color(0xFFD95454)),
-                  _ChartLegend(label: 'مأموریت', color: Color(0xFF7651B8)),
-                ],
-                child: _CompositionChart(points: composition),
-              ),
-              _ChartCard(
-                title: 'اضافه‌کاری و سهم آن',
-                subtitle: 'مبلغ اضافه‌کاری و درصد از هزینه کل',
-                legend: const [
-                  _ChartLegend(
-                    label: 'مبلغ اضافه‌کاری',
-                    color: Color(0xFF7651B8),
-                  ),
-                  _ChartLegend(label: 'سهم', color: Color(0xFF19A56F)),
-                ],
-                child: _OvertimeChart(points: overtime),
-              ),
-              _ChartCard(
-                title: 'روند بیمه و هزینه کارفرما',
-                subtitle: 'مقایسه بیمه سهم کارفرما',
-                legend: const [
-                  _ChartLegend(label: 'بیمه کارفرما', color: Color(0xFF3475C4)),
-                  _ChartLegend(label: 'مجموع تعهدات', color: Color(0xFFE38B22)),
-                ],
-                child: _InsuranceChart(points: insurance),
-              ),
-              _ChartCard(
-                title: 'تحلیل هزینه مراکز',
-                subtitle: 'مقایسه هزینه کل مراکز',
-                child: _HorizontalChart(points: costs),
-              ),
-            ],
-          );
+          final width = constraints.maxWidth >= 820
+              ? (constraints.maxWidth - 12) / 2
+              : constraints.maxWidth;
+          return Wrap(spacing: 12, runSpacing: 12, children: [
+            for (final card in cards) SizedBox(width: width, child: card),
+          ]);
         },
       ),
     );
@@ -1622,1035 +1616,29 @@ class _KpiCard extends StatelessWidget {
 /* CHART CARD                                                                 */
 /* ========================================================================== */
 
-class _ChartLegend {
-  const _ChartLegend({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-}
-
 class _ChartCard extends StatelessWidget {
-  const _ChartCard({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-    this.legend = const [],
-  });
-
+  const _ChartCard({required this.title, required this.child});
   final String title;
-  final String subtitle;
   final Widget child;
-  final List<_ChartLegend> legend;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Brand.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF183E34),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 8.5, color: Color(0xFF858C89)),
-          ),
-          if (legend.isNotEmpty) ...[
-            const SizedBox(height: 7),
-            Wrap(
-              spacing: 12,
-              runSpacing: 5,
-              children:
-                  legend.map((item) {
-                    return Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: item.color,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          item.label,
-                          style: const TextStyle(
-                            fontSize: 7.5,
-                            color: Color(0xFF6F7774),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
-            ),
-          ],
-          const SizedBox(height: 5),
-          SizedBox(height: 190, child: child),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Brand.line),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        child,
+      ],
+    ),
+  );
 }
-
-/* ========================================================================== */
-/* CHARTS                                                                     */
-/* ========================================================================== */
-
-class _SalaryChart extends StatelessWidget {
-  const _SalaryChart({required this.points});
-
-  final List<_TrendPoint> points;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _SalaryPainter(points),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _LineChart extends StatelessWidget {
-  const _LineChart({
-    required this.points,
-    required this.color,
-    required this.unit,
-  });
-
-  final List<_TrendPoint> points;
-  final Color color;
-  final String unit;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _LinePainter(points: points, color: color, unit: unit),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _CompositionChart extends StatelessWidget {
-  const _CompositionChart({required this.points});
-
-  final List<_CompositionPoint> points;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _CompositionPainter(points),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _OvertimeChart extends StatelessWidget {
-  const _OvertimeChart({required this.points});
-
-  final List<_TrendPoint> points;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _OvertimePainter(points),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _InsuranceChart extends StatelessWidget {
-  const _InsuranceChart({required this.points});
-
-  final List<_TrendPoint> points;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _InsurancePainter(points),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _HorizontalChart extends StatelessWidget {
-  const _HorizontalChart({required this.points});
-
-  final List<_HorizontalPoint> points;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _HorizontalPainter(points),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-/* ========================================================================== */
-/* PAINTER BASE                                                               */
-/* ========================================================================== */
-
-abstract class _ChartPainter extends CustomPainter {
-  TextPainter _text(
-    String value, {
-    double fontSize = 7,
-    FontWeight weight = FontWeight.w500,
-    Color color = const Color(0xFF707876),
-  }) {
-    return TextPainter(
-      text: TextSpan(
-        text: value,
-        style: TextStyle(fontSize: fontSize, fontWeight: weight, color: color),
-      ),
-      textDirection: TextDirection.rtl,
-    );
-  }
-
-  double _maxDouble(Iterable<double> values) {
-    double result = 0.0;
-
-    for (final value in values) {
-      if (value > result) {
-        result = value;
-      }
-    }
-
-    return result <= 0.0 ? 1.0 : result;
-  }
-
-  double _niceMax(double value) {
-    if (value <= 0.0) return 1.0;
-
-    final magnitude = _pow10((value.abs()).toStringAsFixed(0).length - 1);
-
-    final normalized = value / magnitude;
-
-    double nice;
-
-    if (normalized <= 1.0) {
-      nice = 1.0;
-    } else if (normalized <= 2.0) {
-      nice = 2.0;
-    } else if (normalized <= 5.0) {
-      nice = 5.0;
-    } else {
-      nice = 10.0;
-    }
-
-    return nice * magnitude;
-  }
-
-  double _pow10(int exponent) {
-    double result = 1.0;
-
-    if (exponent > 0) {
-      for (int i = 0; i < exponent; i++) {
-        result *= 10.0;
-      }
-    } else if (exponent < 0) {
-      for (int i = 0; i > exponent; i--) {
-        result /= 10.0;
-      }
-    }
-
-    return result;
-  }
-
-  void _grid(
-    Canvas canvas,
-    double left,
-    double right,
-    double top,
-    double bottom,
-  ) {
-    final paint =
-        Paint()
-          ..color = const Color(0xFFE9EDEC)
-          ..strokeWidth = 0.7;
-
-    final height = bottom - top;
-
-    for (int i = 0; i <= 4; i++) {
-      final y = top + height * i / 4.0;
-
-      canvas.drawLine(Offset(left, y), Offset(right, y), paint);
-    }
-  }
-
-  void _labels(
-    Canvas canvas,
-    List<String> labels,
-    double left,
-    double right,
-    double bottom,
-  ) {
-    if (labels.isEmpty) return;
-
-    final width = right - left;
-
-    for (int i = 0; i < labels.length; i++) {
-      final x =
-          labels.length == 1
-              ? left + width / 2.0
-              : left + width * i / (labels.length - 1).toDouble();
-
-      final tp = _text(
-        labels[i],
-        fontSize: 7,
-        color: const Color(0xFF7E8784),
-        weight: FontWeight.w600,
-      );
-
-      tp.layout(maxWidth: 70);
-
-      tp.paint(canvas, Offset(x - tp.width / 2.0, bottom + 6));
-    }
-  }
-
-  void _yLabels(
-    Canvas canvas,
-    double maxValue,
-    double left,
-    double top,
-    double bottom,
-    String suffix,
-  ) {
-    for (int i = 0; i <= 4; i++) {
-      final value = maxValue * (4 - i).toDouble() / 4.0;
-
-      String text;
-
-      if (value >= 1000.0) {
-        text = '${(value / 1000.0).toStringAsFixed(1)}k';
-      } else if (value >= 10.0) {
-        text = value.toStringAsFixed(0);
-      } else {
-        text = value.toStringAsFixed(1);
-      }
-
-      if (suffix.isNotEmpty) {
-        text = '$text $suffix';
-      }
-
-      final tp = _text(text, fontSize: 6.5, color: const Color(0xFF8A918F));
-
-      tp.layout(maxWidth: 50);
-
-      tp.paint(
-        canvas,
-        Offset(
-          left - tp.width - 6,
-          top + (bottom - top) * i.toDouble() / 4.0 - tp.height / 2.0,
-        ),
-      );
-    }
-  }
-
-  void _empty(Canvas canvas, Size size) {
-    final tp = _text(
-      'داده‌ای برای نمایش وجود ندارد',
-      fontSize: 9,
-      weight: FontWeight.w600,
-    );
-
-    tp.layout();
-
-    tp.paint(
-      canvas,
-      Offset((size.width - tp.width) / 2.0, (size.height - tp.height) / 2.0),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ChartPainter oldDelegate) {
-    return true;
-  }
-}
-
-/* ========================================================================== */
-/* SALARY PAINTER                                                             */
-/* ========================================================================== */
-
-class _SalaryPainter extends _ChartPainter {
-  _SalaryPainter(this.points);
-
-  final List<_TrendPoint> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) {
-      _empty(canvas, size);
-      return;
-    }
-
-    const left = 42.0;
-    const top = 8.0;
-    const bottomPadding = 30.0;
-    const rightPadding = 8.0;
-
-    final right = size.width - rightPadding;
-    final bottom = size.height - bottomPadding;
-
-    _grid(canvas, left, right, top, bottom);
-
-    final maxSalary = _niceMax(_maxDouble(points.map((e) => e.value)));
-
-    double maxEmployees = 1.0;
-
-    for (final point in points) {
-      if (point.secondaryValue > maxEmployees) {
-        maxEmployees = point.secondaryValue;
-      }
-    }
-
-    final barPaint = Paint()..color = Brand.navy;
-
-    final linePaint =
-        Paint()
-          ..color = const Color(0xFFE17B31)
-          ..strokeWidth = 2.2
-          ..style = PaintingStyle.stroke;
-
-    final dotPaint = Paint()..color = const Color(0xFFE17B31);
-
-    final width = right - left;
-
-    final spacing =
-        points.length <= 2 ? width / 3.0 : width / points.length.toDouble();
-
-    final barWidth =
-        points.length <= 2
-            ? 55.0.clamp(25.0, width / 4.0).toDouble()
-            : (spacing * 0.48).clamp(20.0, 52.0).toDouble();
-
-    final path = Path();
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final barHeight = (point.value / maxSalary) * (bottom - top);
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            x - barWidth / 2.0,
-            bottom - barHeight,
-            barWidth,
-            barHeight,
-          ),
-          const Radius.circular(5),
-        ),
-        barPaint,
-      );
-
-      final y = bottom - point.secondaryValue / maxEmployees * (bottom - top);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    canvas.drawPath(path, linePaint);
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final y = bottom - point.secondaryValue / maxEmployees * (bottom - top);
-
-      canvas.drawCircle(Offset(x, y), 3.5, dotPaint);
-    }
-
-    _yLabels(canvas, maxSalary, left, top, bottom, 'میلیارد');
-
-    _labels(canvas, points.map((e) => e.label).toList(), left, right, bottom);
-  }
-}
-
-/* ========================================================================== */
-/* LINE PAINTER                                                               */
-/* ========================================================================== */
-
-class _LinePainter extends _ChartPainter {
-  _LinePainter({required this.points, required this.color, required this.unit});
-
-  final List<_TrendPoint> points;
-  final Color color;
-  final String unit;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) {
-      _empty(canvas, size);
-      return;
-    }
-
-    const left = 48.0;
-    const top = 8.0;
-    const bottomPadding = 30.0;
-    const rightPadding = 8.0;
-
-    final right = size.width - rightPadding;
-    final bottom = size.height - bottomPadding;
-
-    _grid(canvas, left, right, top, bottom);
-
-    final maxValue = _niceMax(_maxDouble(points.map((e) => e.value)));
-
-    final linePaint =
-        Paint()
-          ..color = color
-          ..strokeWidth = 2.5
-          ..style = PaintingStyle.stroke;
-
-    final dotPaint = Paint()..color = color;
-
-    final width = right - left;
-    final path = Path();
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final y = bottom - point.value / maxValue * (bottom - top);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    canvas.drawPath(path, linePaint);
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final y = bottom - point.value / maxValue * (bottom - top);
-
-      canvas.drawCircle(Offset(x, y), 3.5, dotPaint);
-
-      _drawValueLabel(canvas, point.value, x, y, unit, color);
-    }
-
-    _yLabels(canvas, maxValue, left, top, bottom, '');
-
-    _labels(canvas, points.map((e) => e.label).toList(), left, right, bottom);
-  }
-
-  void _drawValueLabel(
-    Canvas canvas,
-    double value,
-    double x,
-    double y,
-    String unit,
-    Color color,
-  ) {
-    final text =
-        value >= 1000.0
-            ? '${(value / 1000.0).toStringAsFixed(1)}k'
-            : value.toStringAsFixed(0);
-
-    final tp = _text(text, fontSize: 7, weight: FontWeight.w800, color: color);
-
-    tp.layout();
-
-    double labelX = x - tp.width / 2.0;
-
-    if (labelX < 48.0) {
-      labelX = 48.0;
-    }
-
-    if (labelX + tp.width > canvasSizeWidth(canvas)) {
-      labelX = canvasSizeWidth(canvas) - tp.width - 4.0;
-    }
-
-    tp.paint(canvas, Offset(labelX, y - tp.height - 5.0));
-  }
-
-  double canvasSizeWidth(Canvas canvas) {
-    return canvas.getSaveCount() > 0 ? 100000.0 : 100000.0;
-  }
-}
-
-/* ========================================================================== */
-/* COMPOSITION PAINTER                                                        */
-/* ========================================================================== */
-
-class _CompositionPainter extends _ChartPainter {
-  _CompositionPainter(this.points);
-
-  final List<_CompositionPoint> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) {
-      _empty(canvas, size);
-      return;
-    }
-
-    const left = 42.0;
-    const top = 8.0;
-    const bottomPadding = 30.0;
-    const rightPadding = 8.0;
-
-    final right = size.width - rightPadding;
-    final bottom = size.height - bottomPadding;
-
-    _grid(canvas, left, right, top, bottom);
-
-    final totals = points.map(
-      (point) =>
-          point.base +
-          point.benefits +
-          point.overtime +
-          point.bonus +
-          point.mission,
-    );
-
-    final maxValue = _niceMax(_maxDouble(totals));
-
-    const colors = [
-      Color(0xFF3475C4),
-      Color(0xFF19A56F),
-      Color(0xFFE38B22),
-      Color(0xFFD95454),
-      Color(0xFF7651B8),
-    ];
-
-    final width = right - left;
-
-    final spacing =
-        points.length <= 2 ? width / 3.0 : width / points.length.toDouble();
-
-    final barWidth =
-        points.length <= 2
-            ? 60.0.clamp(25.0, width / 4.0).toDouble()
-            : (spacing * 0.5).clamp(22.0, 55.0).toDouble();
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final values = [
-        point.base,
-        point.benefits,
-        point.overtime,
-        point.bonus,
-        point.mission,
-      ];
-
-      double accumulated = 0.0;
-
-      for (int j = 0; j < values.length; j++) {
-        final value = values[j];
-
-        if (value <= 0.0) continue;
-
-        final height = value / maxValue * (bottom - top);
-
-        final rect = Rect.fromLTWH(
-          x - barWidth / 2.0,
-          bottom - accumulated / maxValue * (bottom - top) - height,
-          barWidth,
-          height,
-        );
-
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-          Paint()..color = colors[j],
-        );
-
-        accumulated += value;
-      }
-    }
-
-    _yLabels(canvas, maxValue, left, top, bottom, 'میلیارد');
-
-    _labels(canvas, points.map((e) => e.label).toList(), left, right, bottom);
-  }
-}
-
-/* ========================================================================== */
-/* OVERTIME PAINTER                                                           */
-/* ========================================================================== */
-
-class _OvertimePainter extends _ChartPainter {
-  _OvertimePainter(this.points);
-
-  final List<_TrendPoint> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) {
-      _empty(canvas, size);
-      return;
-    }
-
-    const left = 42.0;
-    const top = 8.0;
-    const bottomPadding = 30.0;
-    const rightPadding = 8.0;
-
-    final right = size.width - rightPadding;
-    final bottom = size.height - bottomPadding;
-
-    _grid(canvas, left, right, top, bottom);
-
-    final maxOvertime = _niceMax(_maxDouble(points.map((e) => e.value)));
-
-    final barPaint = Paint()..color = const Color(0xFF7651B8);
-
-    final linePaint =
-        Paint()
-          ..color = const Color(0xFF19A56F)
-          ..strokeWidth = 2.3
-          ..style = PaintingStyle.stroke;
-
-    final dotPaint = Paint()..color = const Color(0xFF19A56F);
-
-    final width = right - left;
-
-    final spacing =
-        points.length <= 2 ? width / 3.0 : width / points.length.toDouble();
-
-    final barWidth =
-        points.length <= 2
-            ? 55.0.clamp(25.0, width / 4.0).toDouble()
-            : (spacing * 0.48).clamp(20.0, 52.0).toDouble();
-
-    final path = Path();
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final barHeight = point.value / maxOvertime * (bottom - top);
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            x - barWidth / 2.0,
-            bottom - barHeight,
-            barWidth,
-            barHeight,
-          ),
-          const Radius.circular(5),
-        ),
-        barPaint,
-      );
-
-      final percentage = point.secondaryValue.clamp(0.0, 100.0).toDouble();
-
-      final y = bottom - percentage / 100.0 * (bottom - top);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    canvas.drawPath(path, linePaint);
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final percentage = point.secondaryValue.clamp(0.0, 100.0).toDouble();
-
-      final y = bottom - percentage / 100.0 * (bottom - top);
-
-      canvas.drawCircle(Offset(x, y), 3.5, dotPaint);
-
-      final tp = _text(
-        '${percentage.toStringAsFixed(1)}%',
-        fontSize: 7,
-        weight: FontWeight.w800,
-        color: const Color(0xFF19A56F),
-      );
-
-      tp.layout();
-
-      tp.paint(canvas, Offset(x - tp.width / 2.0, y - tp.height - 5.0));
-    }
-
-    _yLabels(canvas, maxOvertime, left, top, bottom, 'میلیون');
-
-    _labels(canvas, points.map((e) => e.label).toList(), left, right, bottom);
-  }
-}
-
-/* ========================================================================== */
-/* INSURANCE PAINTER                                                          */
-/* ========================================================================== */
-
-class _InsurancePainter extends _ChartPainter {
-  _InsurancePainter(this.points);
-
-  final List<_TrendPoint> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) {
-      _empty(canvas, size);
-      return;
-    }
-
-    const left = 48.0;
-    const top = 8.0;
-    const bottomPadding = 30.0;
-    const rightPadding = 8.0;
-
-    final right = size.width - rightPadding;
-    final bottom = size.height - bottomPadding;
-
-    _grid(canvas, left, right, top, bottom);
-
-    final maxValue = _niceMax(_maxDouble(points.map((e) => e.secondaryValue)));
-
-    final bluePaint =
-        Paint()
-          ..color = const Color(0xFF3475C4)
-          ..strokeWidth = 2.4
-          ..style = PaintingStyle.stroke;
-
-    final orangePaint =
-        Paint()
-          ..color = const Color(0xFFE38B22)
-          ..strokeWidth = 2.4
-          ..style = PaintingStyle.stroke;
-
-    final blueDot = Paint()..color = const Color(0xFF3475C4);
-
-    final orangeDot = Paint()..color = const Color(0xFFE38B22);
-
-    final width = right - left;
-
-    final bluePath = Path();
-    final orangePath = Path();
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final blueY = bottom - point.value / maxValue * (bottom - top);
-
-      final orangeY = bottom - point.secondaryValue / maxValue * (bottom - top);
-
-      if (i == 0) {
-        bluePath.moveTo(x, blueY);
-        orangePath.moveTo(x, orangeY);
-      } else {
-        bluePath.lineTo(x, blueY);
-        orangePath.lineTo(x, orangeY);
-      }
-    }
-
-    canvas.drawPath(bluePath, bluePaint);
-
-    canvas.drawPath(orangePath, orangePaint);
-
-    for (int i = 0; i < points.length; i++) {
-      final point = points[i];
-
-      final x =
-          points.length == 1
-              ? left + width / 2.0
-              : points.length == 2
-              ? left + width * (i + 1).toDouble() / 3.0
-              : left + width * i.toDouble() / (points.length - 1).toDouble();
-
-      final blueY = bottom - point.value / maxValue * (bottom - top);
-
-      final orangeY = bottom - point.secondaryValue / maxValue * (bottom - top);
-
-      canvas.drawCircle(Offset(x, blueY), 3.5, blueDot);
-
-      canvas.drawCircle(Offset(x, orangeY), 3.5, orangeDot);
-    }
-
-    _yLabels(canvas, maxValue, left, top, bottom, 'میلیون');
-
-    _labels(canvas, points.map((e) => e.label).toList(), left, right, bottom);
-  }
-}
-
-/* ========================================================================== */
-/* HORIZONTAL PAINTER                                                         */
-/* ========================================================================== */
-
-class _HorizontalPainter extends _ChartPainter {
-  _HorizontalPainter(this.points);
-
-  final List<_HorizontalPoint> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.isEmpty) {
-      _empty(canvas, size);
-      return;
-    }
-
-    const left = 105.0;
-    const rightPadding = 10.0;
-    const top = 8.0;
-    const bottom = 8.0;
-
-    final width = size.width - left - rightPadding;
-
-    final maxValue = _niceMax(_maxDouble(points.map((e) => e.value)));
-
-    final rowHeight = (size.height - top - bottom) / points.length.toDouble();
-
-    final paint = Paint()..color = Brand.navy;
-
-    for (int i = 0; i < points.length; i++) {
-      final item = points[i];
-
-      final y = top + rowHeight * i.toDouble() + rowHeight * 0.22;
-
-      final barHeight = (rowHeight * 0.52).clamp(18.0, 34.0).toDouble();
-
-      final barWidth = item.value / maxValue * width;
-
-      final label = _text(
-        item.label,
-        fontSize: 8,
-        weight: FontWeight.w700,
-        color: const Color(0xFF4C5552),
-      );
-
-      label.layout(maxWidth: left - 12);
-
-      label.paint(
-        canvas,
-        Offset(left - label.width - 8, y + (barHeight - label.height) / 2.0),
-      );
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(left, y, barWidth, barHeight),
-          const Radius.circular(6),
-        ),
-        paint,
-      );
-
-      final valueText = _formatChartNumber(item.value);
-
-      final valuePainter = _text(
-        valueText,
-        fontSize: 7,
-        weight: FontWeight.w800,
-        color: Brand.navy,
-      );
-
-      valuePainter.layout();
-
-      double valueX = left + barWidth + 6.0;
-
-      if (valueX + valuePainter.width > size.width) {
-        valueX = left + barWidth - valuePainter.width - 6.0;
-      }
-
-      valuePainter.paint(
-        canvas,
-        Offset(valueX, y + (barHeight - valuePainter.height) / 2.0),
-      );
-    }
-  }
-
-  String _formatChartNumber(double value) {
-    if (value >= 1000.0) {
-      return '${(value / 1000.0).toStringAsFixed(1)}k';
-    }
-
-    if (value >= 100.0) {
-      return value.toStringAsFixed(0);
-    }
-
-    if (value >= 10.0) {
-      return value.toStringAsFixed(1);
-    }
-
-    return value.toStringAsFixed(1);
-  }
-}
-
-/* ========================================================================== */
-/* HELPERS                                                                    */
-/* ========================================================================== */
 
 int _toInt(dynamic value) {
   if (value is int) {

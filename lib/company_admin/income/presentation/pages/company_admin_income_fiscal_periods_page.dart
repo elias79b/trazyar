@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -141,7 +142,12 @@ class _CompanyAdminIncomeFiscalPeriodsPageState
                     if (sortedPeriods.isEmpty)
                       _emptyPeriods(selectedYear)
                     else
-                      ...sortedPeriods.map(_periodCard),
+                      PeriodCardsLayout(
+                      itemCount: sortedPeriods.length,
+                      minimumWidth: 320,
+                      minimumHeight: 150,
+                      itemBuilder: (context, index) => _periodCard(sortedPeriods[index]),
+                    ),
                   ],
               ],
             ),
@@ -745,7 +751,6 @@ class _CompanyAdminIncomeFiscalPeriodsPageState
     final action = _primaryActionLabel(period.status);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tarazyar/core/constants/brand.dart';
@@ -732,33 +733,9 @@ class _FiscalYearCardState extends State<_FiscalYearCard> {
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-
-        int columns;
-
-        if (width >= 1000) {
-          columns = 4;
-        } else if (width >= 700) {
-          columns = 3;
-        } else if (width >= 450) {
-          columns = 2;
-        } else {
-          columns = 1;
-        }
-
-        final itemWidth = (width - ((columns - 1) * 12)) / columns;
-
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final period in _periods)
-              SizedBox(width: itemWidth, child: _periodCard(period)),
-          ],
-        );
-      },
+    return PeriodCardsLayout(
+      itemCount: _periods.length,
+      itemBuilder: (context, index) => _periodCard(_periods[index]),
     );
   }
 

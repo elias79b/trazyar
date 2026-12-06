@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -222,25 +223,18 @@ class _CompanyAdminIncomeReceivablesPageState
               children: [
                 Text('سال مالی مطالبات $year', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth >= 1000
-                        ? (constraints.maxWidth - 48) / 5
-                        : constraints.maxWidth >= 700
-                            ? (constraints.maxWidth - 24) / 3
-                            : constraints.maxWidth >= 420
-                                ? (constraints.maxWidth - 12) / 2
-                                : constraints.maxWidth;
-                    final months = grouped[year]!..sort((a, b) => (int.tryParse('${a['month']}') ?? 0).compareTo(int.tryParse('${b['month']}') ?? 0));
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: months.map((p) {
-                        final status = p['status']?.toString();
-                        final color = _statusColor(status);
-                        return SizedBox(
-                          width: width,
-                          child: InkWell(
+                PeriodCardsLayout(
+                  itemCount: grouped[year]!.length,
+                  minimumHeight: 133,
+                  itemBuilder: (context, index) {
+                    final months = grouped[year]!..sort(
+                      (a, b) => (int.tryParse('${a['month']}') ?? 0)
+                          .compareTo(int.tryParse('${b['month']}') ?? 0),
+                    );
+                    final p = months[index];
+                    final status = p['status']?.toString();
+                    final color = _statusColor(status);
+                    return InkWell(
                             borderRadius: BorderRadius.circular(16),
                             onTap: () => _openPeriod(p),
                             child: Container(
@@ -269,10 +263,7 @@ class _CompanyAdminIncomeReceivablesPageState
                                 ],
                               ),
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    );
+                          );
                   },
                 ),
               ],

@@ -120,6 +120,7 @@ class AccountantIncomeReceivable {
   final double amount;
   final double receivedDocumentsAmount;
   final bool isCarried;
+  final bool isManualOpeningBalance;
   final String? description;
   final String? createdBy;
   final DateTime? createdAt;
@@ -133,11 +134,18 @@ class AccountantIncomeReceivable {
     required this.amount,
     required this.receivedDocumentsAmount,
     this.isCarried = false,
+    this.isManualOpeningBalance = false,
     required this.description,
     required this.createdBy,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  String get titleWithOrigin {
+    if (isManualOpeningBalance) return '$title · افتتاحیهٔ دستی';
+    if (isCarried) return '$title · ماندهٔ سال قبل';
+    return title;
+  }
 
   double get remainingAmount {
     final remaining = amount - receivedDocumentsAmount;
@@ -206,7 +214,7 @@ class AccountantIncomeReceivablesRepository {
           'fiscal_period_id, '
           'title, '
           'amount, '
-          'received_documents_amount, carried_from_id, '
+          'received_documents_amount, carried_from_id, is_manual_opening_balance, '
           'description, '
           'created_by, '
           'created_at, '
@@ -230,6 +238,7 @@ class AccountantIncomeReceivablesRepository {
           title: row['title']?.toString() ?? '',
           amount: _toDouble(row['amount']),
           isCarried: row['carried_from_id'] != null,
+          isManualOpeningBalance: row['is_manual_opening_balance'] == true,
           receivedDocumentsAmount:
           _toDouble(row['received_documents_amount']),
           description: row['description']?.toString(),

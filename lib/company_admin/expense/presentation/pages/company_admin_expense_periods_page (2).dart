@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -547,7 +548,12 @@ class _CompanyAdminExpensePeriodsPageState
                   if (_visiblePeriods.isEmpty)
                     _emptyState()
                   else
-                    ..._visiblePeriods.map(_periodCard),
+                    PeriodCardsLayout(
+                      itemCount: _visiblePeriods.length,
+                      minimumWidth: 350,
+                      minimumHeight: 150,
+                      itemBuilder: (context, index) => _periodCard(_visiblePeriods[index]),
+                    ),
                 ],
               ],
             ),
@@ -932,25 +938,23 @@ class _CompanyAdminExpensePeriodsPageState
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(.10),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _statusLabel(status),
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
               ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .10),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                _statusLabel(status),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
             if (canReview) ...[
               const SizedBox(height: 16),

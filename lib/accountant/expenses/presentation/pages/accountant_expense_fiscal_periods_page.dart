@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 // import 'package:flutter/material.dart';
 // import 'package:flutter_riverpod/flutter_riverpod.dart';
 // import 'package:go_router/go_router.dart';
@@ -1364,21 +1365,9 @@ class _AccountantExpenseFiscalPeriodsPageState
         if (sortedPeriods.isEmpty)
           _EmptyPeriodsView()
         else
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+          PeriodCardsLayout(
             itemCount: sortedPeriods.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount:
-                  isMobile
-                      ? 1
-                      : MediaQuery.sizeOf(context).width < 1050
-                      ? 2
-                      : 3,
-              mainAxisSpacing: 14,
-              crossAxisSpacing: 14,
-              childAspectRatio: isMobile ? 2.5 : 2.05,
-            ),
+            minimumHeight: 112,
             itemBuilder: (context, index) {
               final period = sortedPeriods[index];
 

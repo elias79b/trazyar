@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -630,42 +631,16 @@ class _PeriodsGrid extends StatelessWidget {
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-
-        int columns;
-
-        if (width >= 1200) {
-          columns = 4;
-        } else if (width >= 850) {
-          columns = 3;
-        } else if (width >= 520) {
-          columns = 2;
-        } else {
-          columns = 1;
-        }
-
-        final itemWidth =
-            (width - ((columns - 1) * 12)) / columns;
-
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: periods.map((period) {
-            return SizedBox(
-              width: itemWidth,
-              child: _PeriodCard(
-                companyId: companyId,
-                period: period,
-                yearOpen: yearOpen,
-                access: access,
-                onChanged: onChanged,
-              ),
-            );
-          }).toList(),
-        );
-      },
+    return PeriodCardsLayout(
+      itemCount: periods.length,
+      minimumHeight: 150,
+      itemBuilder: (context, index) => _PeriodCard(
+        companyId: companyId,
+        period: periods[index],
+        yearOpen: yearOpen,
+        access: access,
+        onChanged: onChanged,
+      ),
     );
   }
 }

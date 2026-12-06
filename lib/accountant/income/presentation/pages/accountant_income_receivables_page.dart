@@ -1,3 +1,4 @@
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/opening_balance_actions.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/prior_year_balance_button.dart';
@@ -498,14 +499,14 @@ class _PageContent extends StatelessWidget {
                   ),
                   if (data.period.isOpen && data.period.month == 1) ...[
                     const SizedBox(height: 12),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: PriorYearBalanceButton(
-                        key: ValueKey(data.period.id),
-                        type: PriorYearBalanceType.receivable,
-                        periodId: data.period.id,
-                        onTransferred: onTransferred,
-                      ),
+                    OpeningBalanceActions(
+                      key: ValueKey(data.period.id),
+                      type: PriorYearBalanceType.receivable,
+                      companyId: data.period.companyId,
+                      periodId: data.period.id,
+                      hasTransferred: data.receivables.any((item) => item.isCarried),
+                      hasManual: data.receivables.any((item) => item.isManualOpeningBalance),
+                      onSaved: onTransferred,
                     ),
                   ],
                   const SizedBox(height: 20),
@@ -911,7 +912,7 @@ class _DesktopTable extends StatelessWidget {
                   SizedBox(
                     width: 240,
                     child: Text(
-                      item.isCarried ? '${item.title} · ماندهٔ سال قبل' : item.title,
+                      item.titleWithOrigin,
                       overflow:
                       TextOverflow.ellipsis,
                     ),
@@ -1000,7 +1001,7 @@ class _MobileList extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        item.isCarried ? '${item.title} · ماندهٔ سال قبل' : item.title,
+                        item.titleWithOrigin,
                         style: Theme.of(context)
                             .textTheme
                             .titleMedium

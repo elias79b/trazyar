@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -334,16 +335,9 @@ class _Content extends ConsumerWidget {
                 ),
               )
             else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
+              PeriodCardsLayout(
                 itemCount: periods.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: isMobile ? 1 : 3,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: isMobile ? 1.9 : 1.55,
-                ),
+                minimumHeight: 150,
                 itemBuilder: (context, index) {
                   final period = periods[index];
 
@@ -450,7 +444,7 @@ class _PeriodCard extends StatelessWidget {
 
             _WorkflowStatus(status: status),
 
-            const Spacer(),
+            const SizedBox(height: 12),
 
             const SizedBox(height: 14),
 

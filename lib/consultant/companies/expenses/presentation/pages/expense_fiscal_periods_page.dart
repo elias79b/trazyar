@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -836,21 +837,9 @@ class _PeriodsGrid extends StatelessWidget {
       ),
     );
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+    return PeriodCardsLayout(
       itemCount: sorted.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount:
-            isMobile
-                ? 1
-                : MediaQuery.sizeOf(context).width < 1100
-                ? 2
-                : 3,
-        crossAxisSpacing: 14,
-        mainAxisSpacing: 14,
-        childAspectRatio: isMobile ? 1.8 : 1.55,
-      ),
+      minimumHeight: 133,
       itemBuilder: (context, index) {
         return _PeriodCard(
           companyId: companyId,
@@ -951,7 +940,7 @@ class _PeriodCard extends StatelessWidget {
               _StatusChip(isClosed: isClosed),
             ],
           ),
-          const Spacer(),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(

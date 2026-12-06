@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -168,7 +169,6 @@ import 'package:tarazyar/consultant/companies/presentation/pages/company_dashboa
 
 import 'package:tarazyar/consultant/dashboard/analytics/pages/consultant_analytics_page.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/pages/company_actions_page.dart';
-import 'package:tarazyar/consultant/dashboard/presentation/pages/company_analytics_page.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/pages/company_documents_page.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/pages/company_notes_page.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/pages/company_reports_page.dart';
@@ -1395,7 +1395,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path:
         '/consultant/companies/:id/analytics',
         builder: (context, state) {
-          return CompanyAnalyticsPage(
+          return FinancialAnalysisPage(
             companyId:
             state.pathParameters['id']!,
           );
@@ -2929,22 +2929,9 @@ class _ReceivableYearSection
             const SizedBox(
               height: 18,
             ),
-            GridView.builder(
-              shrinkWrap: true,
-              physics:
-              const NeverScrollableScrollPhysics(),
-              gridDelegate:
-              const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent:
-                230,
-                mainAxisExtent:
-                105,
-                crossAxisSpacing:
-                12,
-                mainAxisSpacing:
-                12,
-              ),
+            PeriodCardsLayout(
               itemCount: 12,
+              minimumHeight: 100,
               itemBuilder:
                   (context, index) {
                 final period =

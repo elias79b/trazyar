@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -120,17 +121,10 @@ class _FiscalYearCard extends ConsumerWidget {
               }
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  final count = constraints.maxWidth >= 1050 ? 4 : constraints.maxWidth >= 680 ? 3 : constraints.maxWidth >= 430 ? 2 : 1;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
+
+                  return PeriodCardsLayout(
                     itemCount: 12,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: count,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      mainAxisExtent: 92,
-                    ),
+                    minimumHeight: 100,
                     itemBuilder: (context, index) {
                       final month = index + 1;
                       final period = byMonth[month];

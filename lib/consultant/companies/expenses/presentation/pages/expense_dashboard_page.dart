@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'dart:math' as math;
 
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
+import 'package:tarazyar/core/constants/brand.dart';
 
 import '../../application/expense_dashboard_provider.dart';
 
@@ -973,165 +975,21 @@ class _CategoryBarChartCard extends StatelessWidget {
 
 class _CategoryBarChart extends StatelessWidget {
   const _CategoryBarChart({required this.data});
-
   final ExpenseDashboardData data;
 
   @override
   Widget build(BuildContext context) {
-    final categories = data.categorySummaries;
-
-    final values = categories.map((item) => item.amount.toDouble());
-
-    final maxAmount = values.fold<double>(0.0, (previous, current) {
-      return math.max(previous, current);
-    });
-
-    final interval = _calculateInterval(maxAmount);
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, right: 2, left: 2, bottom: 4),
-      child: BarChart(
-        BarChartData(
-          minY: 0.0,
-
-          maxY: maxAmount <= 0.0 ? 1.0 : maxAmount * 1.18,
-
-          alignment: BarChartAlignment.spaceAround,
-
-          groupsSpace: 7.0,
-
-          gridData: FlGridData(
-            show: true,
-            drawVerticalLine: false,
-            horizontalInterval: interval,
-            getDrawingHorizontalLine: (value) {
-              return FlLine(
-                color: const Color(0xFFE2E8F0),
-                strokeWidth: 1.0,
-                dashArray: [5, 5],
-              );
-            },
-          ),
-
-          borderData: FlBorderData(show: false),
-
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-
-            rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 48,
-                interval: interval,
-                getTitlesWidget: (value, meta) {
-                  if (value < 0) {
-                    return const SizedBox.shrink();
-                  }
-
-                  return Text(
-                    _formatCompact(value),
-                    style: const TextStyle(
-                      color: _ExpenseColors.muted,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 62,
-                getTitlesWidget: (value, meta) {
-                  final index = value.round();
-
-                  if (index < 0 || index >= categories.length) {
-                    return const SizedBox.shrink();
-                  }
-
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: SizedBox(
-                      width: 62,
-                      child: Text(
-                        categories[index].name,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _ExpenseColors.muted,
-                          fontSize: 8,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-
-          barGroups: List.generate(categories.length, (index) {
-            final amount = categories[index].amount.toDouble();
-
-            final color =
-                _ExpenseColors.categoryColors[index %
-                    _ExpenseColors.categoryColors.length];
-
-            return BarChartGroupData(
-              x: index,
-              barsSpace: 0.0,
-              barRods: [
-                BarChartRodData(
-                  toY: amount,
-                  width: 17.0,
-                  color: color,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(6),
-                  ),
-                ),
-              ],
-            );
-          }),
-        ),
-      ),
+    final categories = data.categorySummaries.take(8).toList();
+    return FinancePeriodChart(
+      labels: categories.map((item) => item.name).toList(),
+      xTitle: 'دستهٔ هزینه',
+      transposed: true,
+      series: [
+        FinanceSeries('مبلغ هزینه', Brand.chart[1], categories.map((item) => item.amount).toList()),
+      ],
     );
   }
-
-  double _calculateInterval(double maxAmount) {
-    if (maxAmount <= 0.0) {
-      return 1.0;
-    }
-
-    final raw = maxAmount / 5.0;
-
-    if (raw >= 1000000000.0) {
-      return (raw / 1000000000.0).ceil().toDouble() * 1000000000.0;
-    }
-
-    if (raw >= 1000000.0) {
-      return (raw / 1000000.0).ceil().toDouble() * 1000000.0;
-    }
-
-    if (raw >= 1000.0) {
-      return (raw / 1000.0).ceil().toDouble() * 1000.0;
-    }
-
-    return math.max(1.0, raw.ceil().toDouble());
-  }
 }
-
-// ============================================================
-// CATEGORY PIE
-// ============================================================
 
 class _CategoryPieChartCard extends StatelessWidget {
   const _CategoryPieChartCard({required this.data});

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -406,36 +407,10 @@ class _AccountantPayableFiscalPeriodsPageState
       List<AccountantPayableFiscalPeriod> periods,
       bool isMobile,
       ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns =
-        isMobile
-            ? 1
-            : constraints.maxWidth >= 1200
-            ? 4
-            : constraints.maxWidth >= 800
-            ? 3
-            : 2;
-
-        const spacing = 12.0;
-
-        final cardWidth =
-        isMobile
-            ? constraints.maxWidth
-            : (constraints.maxWidth - (spacing * (columns - 1))) / columns;
-
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children:
-          periods.map((period) {
-            return SizedBox(
-              width: cardWidth,
-              child: _periodCard(context, period),
-            );
-          }).toList(),
-        );
-      },
+    return PeriodCardsLayout(
+      itemCount: periods.length,
+      minimumHeight: 152,
+      itemBuilder: (context, index) => _periodCard(context, periods[index]),
     );
   }
 
