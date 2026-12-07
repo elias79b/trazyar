@@ -14,7 +14,7 @@ class CompanyCashHistory {
       'bank_account_periods',
       'cash_box_periods',
       'petty_cash_periods',
-    ].any((key) => _rows(period[key]).isNotEmpty),
+    ].any((key) => rowsFor(period, key).isNotEmpty),
   );
 
   static double closingTotal(Iterable<Map<String, dynamic>> rows) =>
@@ -29,9 +29,9 @@ class CompanyCashHistory {
     final period = recordedPeriods.lastOrNull;
     if (period == null) return 0;
     return closingTotal([
-      ..._rows(period['bank_account_periods']),
-      ..._rows(period['cash_box_periods']),
-      ..._rows(period['petty_cash_periods']),
+      ...rowsFor(period, 'bank_account_periods'),
+      ...rowsFor(period, 'cash_box_periods'),
+      ...rowsFor(period, 'petty_cash_periods'),
     ]);
   }
 
@@ -73,11 +73,16 @@ class CompanyCashHistory {
   }
 
   List<Map<String, dynamic>> _allRows(String key) => [
-    for (final period in periods) ..._rows(period[key]),
+    for (final period in periods) ...rowsFor(period, key),
   ];
 
-  static Iterable<Map<String, dynamic>> _rows(dynamic value) =>
-      value is List ? value.cast<Map<String, dynamic>>() : const [];
+  static List<Map<String, dynamic>> rowsFor(
+    Map<String, dynamic>? period,
+    String key,
+  ) {
+    final rows = period?[key];
+    return rows is List ? rows.cast<Map<String, dynamic>>() : const [];
+  }
 
   static num _amount(dynamic value) {
     final amount = num.tryParse('$value');

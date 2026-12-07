@@ -81,6 +81,11 @@ class _BankingDashboard
 
           const SizedBox(height: 24),
 
+          Text(
+            'نمودارها ثبت‌های موجود در دوره‌های قطعی، باز و در حال بررسی را نمایش می‌دهند.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
           _buildCharts(),
 
           const SizedBox(height: 24),
@@ -142,7 +147,7 @@ class _BankingDashboard
               ),
               const SizedBox(width: 7),
               Text(
-                '${data.months.last.title} ${data.months.last.year}',
+                fiscalChartLabel(data.currentMonth.year, data.currentMonth.month),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -161,8 +166,8 @@ class _BankingDashboard
   // ============================================================
 
   Widget _buildKpis() {
-    final period = data.balancePeriodLabel;
-    String balance(double amount) => period == null ? '—' : _money(amount);
+    final month = data.balanceMonth;
+    String balance(double amount) => month == null ? '—' : _money(amount);
     final items = [
       _KpiCard(
         icon: Icons.account_balance_wallet_rounded,
@@ -202,9 +207,9 @@ class _BankingDashboard
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              period == null
+              month == null
                   ? 'دورهٔ قطعی برای محاسبهٔ موجودی ثبت نشده است.'
-                  : 'موجودی پایان دورهٔ $period',
+                  : 'موجودی پایان دورهٔ ${fiscalChartLabel(month.year, month.month)}',
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -240,6 +245,7 @@ class _BankingDashboard
               _buildTurnoverChart(),
               _buildLoanChart(),
               _buildChecksChart(),
+              _buildCashBoxChart(),
             ])
               SizedBox(width: width, child: chart),
           ],
@@ -252,94 +258,100 @@ class _BankingDashboard
   // روند مانده بانک‌ها
   // ============================================================
 
-  List<String> get _monthLabels => [
-    for (final month in data.months) fiscalChartLabel(month.year, month.month),
-  ];
-
-  Widget _buildBankBalanceChart() => _ChartCard(
-    title: 'روند ماندهٔ صورتحساب بانک‌ها',
-    child: FinancePeriodChart(
-      labels: _monthLabels,
+  Widget _periodChart(List<FinanceSeries> series, {String xTitle = 'دورهٔ مالی'}) {
+    // هر نمودار فقط ماه‌های دارای ثبت همان نمودار را روی محور نمایش می‌دهد.
+    final indices = [
+      for (var index = 0; index < data.months.length; index++)
+        if (series.any((item) => item.values[index] != null)) index,
+    ];
+    return FinancePeriodChart(
+      labels: [
+        for (final index in indices)
+          fiscalChartLabel(data.months[index].year, data.months[index].month),
+      ],
+      xTitle: xTitle,
       series: [
-        for (final (index, bank) in data.bankBalanceSeries.indexed)
-          if (bank.values.any((amount) => amount != null))
+        for (final item in series)
+          if (item.values.any((value) => value != null))
             FinanceSeries(
-              bank.bankName,
-              _chartColor(index),
-              bank.values,
-              line: true,
+              item.title,
+              item.color,
+              [for (final index in indices) item.values[index]],
+              line: item.line,
             ),
       ],
-    ),
-  );
-
-  Widget _buildTurnoverChart() {
-    List<num?> reported(List<double> values) => [
-      for (final (index, value) in values.indexed)
-        data.bankBalanceSeries.any((bank) => bank.values[index] != null)
-            ? value
-            : null,
-    ];
-    return _ChartCard(
-      title: 'روند ماندهٔ دفاتر بانک',
-      child: FinancePeriodChart(
-        labels: _monthLabels,
-        series: [
-          FinanceSeries(
-            'جمع بدهکار با ماندهٔ اول دوره',
-            Brand.chart[1],
-            reported([
-              for (final (index, debit) in data.debitValues.indexed)
-                bankDebitTotal(data.openingValues[index], debit),
-            ]),
-          ),
-          FinanceSeries(
-            'بستانکار',
-            Brand.chart[4],
-            reported(data.creditValues),
-          ),
-          FinanceSeries(
-            'ماندهٔ دفاتر بانک',
-            Brand.chart[2],
-            reported([
-              for (final (index, debit) in data.debitValues.indexed)
-                bankLedgerBalance(
-                  data.openingValues[index],
-                  debit,
-                  data.creditValues[index],
-                ),
-            ]),
-            line: true,
-          ),
-        ],
-      ),
     );
   }
 
-  Widget _buildLoanChart() => _ChartCard(
-    title: 'ماندهٔ تسهیلات در پایان دوره',
-    child: FinancePeriodChart(
-      labels: _monthLabels,
-      series: [
+  Widget _buildBankBalanceChart() => _ChartCard(
+    title: 'روند ماندهٔ صورتحساب بانک‌ها',
+    child: _periodChart([
+      for (final (index, bank) in data.bankBalanceSeries.indexed)
         FinanceSeries(
-          'مانده پایان دوره',
-          Brand.chart[1],
-          data.loanBalances,
+          bank.bankName,
+          _chartColor(index),
+          bank.values,
           line: true,
         ),
-      ],
-    ),
+    ]),
   );
+
+  Widget _buildTurnoverChart() => _ChartCard(
+    title: 'روند ماندهٔ دفاتر بانک',
+    child: _periodChart([
+      FinanceSeries(
+        'جمع بدهکار با ماندهٔ اول دوره',
+        Brand.chart[1],
+        data.bankDebitTotals,
+      ),
+      FinanceSeries('بستانکار', Brand.chart[4], data.bankCredits),
+      FinanceSeries(
+        'ماندهٔ دفاتر بانک',
+        Brand.chart[2],
+        data.bankLedgerBalances,
+        line: true,
+      ),
+    ]),
+  );
+
+  Widget _buildLoanChart() {
+    final current = data.currentLoanBalance;
+    if (current != null && !data.loanBalances.any((value) => value != null)) {
+      return _ChartCard(
+        title: 'ماندهٔ جاری تسهیلات',
+        child: FinancePeriodChart(
+          labels: const ['ماندهٔ جاری'],
+          xTitle: 'تسهیلات',
+          series: [FinanceSeries('ماندهٔ جاری', Brand.chart[1], [current])],
+        ),
+      );
+    }
+
+    return _ChartCard(
+      title: 'ماندهٔ تسهیلات در پایان دوره',
+      child: _periodChart([
+        FinanceSeries('ماندهٔ پایان دوره', Brand.chart[1], data.loanBalances, line: true),
+      ]),
+    );
+  }
 
   Widget _buildChecksChart() => _ChartCard(
     title: 'مبلغ چک‌های دریافتی و پرداختی بر اساس سررسید',
-    child: FinancePeriodChart(
-      labels: _monthLabels,
-      series: [
+    child: _periodChart(
+      [
         FinanceSeries('دریافتی', Brand.chart[1], data.receivedCheckValues),
         FinanceSeries('پرداختی', Brand.chart[4], data.paidCheckValues),
       ],
+      xTitle: 'ماه سررسید',
     ),
+  );
+
+  Widget _buildCashBoxChart() => _ChartCard(
+    title: 'روند ماندهٔ صندوق و تنخواه',
+    child: _periodChart([
+      FinanceSeries('صندوق', Brand.chart[1], data.cashBoxBalances, line: true),
+      FinanceSeries('تنخواه', Brand.chart[4], data.pettyCashBalances, line: true),
+    ]),
   );
 
   Widget _buildQuickAccess() {
