@@ -112,8 +112,8 @@ Future<CompanyCashHistory> loadCompanyCashHistory(
         .select(
           'id,year,month,status,loan_closing_balance,'
           'bank_account_periods(period_id,bank_account_id,opening_balance,closing_balance,debit_turnover,credit_turnover,discrepancy),'
-          'cash_box_periods(period_id,closing_balance,discrepancy),'
-          'petty_cash_periods(period_id,closing_balance,discrepancy)',
+          'cash_box_periods(period_id,cash_box_id,closing_balance,discrepancy),'
+          'petty_cash_periods(period_id,petty_cash_id,closing_balance,discrepancy)',
         )
         .eq('company_id', companyId)
         .order('year', ascending: true)

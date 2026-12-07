@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tarazyar/consultant/companies/data/company_cash_history.dart';
+import 'package:tarazyar/shared/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
 void main() {

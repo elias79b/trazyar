@@ -1,4 +1,4 @@
-import 'package:tarazyar/consultant/companies/data/company_cash_history.dart';
+import 'package:tarazyar/shared/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';

@@ -60,10 +60,6 @@ class _DashboardContent extends StatelessWidget {
 
             const SizedBox(height: 22),
 
-            if (data.periodId == null) const _EmptyPeriodBanner(),
-
-            if (data.periodId == null) const SizedBox(height: 18),
-
             _buildTopKpis(context),
 
             const SizedBox(height: 22),
@@ -137,18 +133,17 @@ class _DashboardContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'داشبورد نقد و بانک',
+                'نمای کلی نقد و بانک',
                 style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 5),
               Text(
-                'نمای کلی وضعیت نقدینگی، بانک، چک و بدهی بانکی',
+                'جمع ماندهٔ پایان دوره‌های ثبت‌شده، چک‌ها و بدهی بانکی',
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
               ),
             ],
           ),
         ),
-        _PeriodBadge(title: data.periodTitle, status: data.periodStatus),
       ],
     );
   }
@@ -160,17 +155,17 @@ class _DashboardContent extends StatelessWidget {
 
         final items = [
           _KpiItem(
-            title: 'مانده کل بانک',
+            title: 'جمع ماندهٔ بانک',
             value: data.totalBankBalance,
             icon: Icons.account_balance_outlined,
           ),
           _KpiItem(
-            title: 'موجودی صندوق',
+            title: 'جمع ماندهٔ صندوق',
             value: data.totalCashBalance,
             icon: Icons.point_of_sale_outlined,
           ),
           _KpiItem(
-            title: 'موجودی تنخواه',
+            title: 'جمع ماندهٔ تنخواه',
             value: data.totalPettyCashBalance,
             icon: Icons.wallet_outlined,
           ),
@@ -200,7 +195,7 @@ class _DashboardContent extends StatelessWidget {
   Widget _buildBankBalanceCard() {
     return _DashboardCard(
       title: 'مانده بانک‌ها',
-      subtitle: 'مانده حساب‌های بانکی در آخرین دوره مالی',
+      subtitle: 'جمع ماندهٔ پایان دوره‌ها برای هر حساب بانکی',
       icon: Icons.account_balance_outlined,
       child:
           data.banks.isEmpty
@@ -233,7 +228,7 @@ class _DashboardContent extends StatelessWidget {
 
     return _DashboardCard(
       title: 'صندوق و تنخواه',
-      subtitle: 'موجودی صندوق‌ها و تنخواه‌های شرکت',
+      subtitle: 'جمع ماندهٔ پایان دوره‌ها برای هر صندوق و تنخواه',
       icon: Icons.wallet_outlined,
       child:
           items.isEmpty
@@ -247,7 +242,7 @@ class _DashboardContent extends StatelessWidget {
   Widget _buildDiscrepancyCard() {
     return _DashboardCard(
       title: 'مغایرت بانک و دفاتر',
-      subtitle: 'مغایرت مانده بانک با مانده دفاتر',
+      subtitle: 'جمع جبری مغایرت هر حساب در دوره‌های ثبت‌شده',
       icon: Icons.compare_arrows_outlined,
       child:
           data.discrepancies.isEmpty
@@ -339,11 +334,15 @@ class _KpiCard extends StatelessWidget {
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 7),
-                Text(
-                  _money(item.value),
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    _money(item.value),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -932,53 +931,6 @@ class _DebtChart extends StatelessWidget {
 }
 
 // ================================================================
-// PERIOD
-// ================================================================
-
-class _PeriodBadge extends StatelessWidget {
-  final String title;
-  final String? status;
-
-  const _PeriodBadge({required this.title, required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            'دوره مالی',
-            style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          if (status != null) ...[
-            const SizedBox(height: 3),
-            Text(
-              status == 'open' ? 'باز' : 'بسته',
-              style: TextStyle(
-                fontSize: 10,
-                color: status == 'open' ? Colors.green : Colors.red,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-// ================================================================
 // EMPTY
 // ================================================================
 
@@ -997,34 +949,6 @@ class _ChartEmptyState extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyPeriodBanner extends StatelessWidget {
-  const _EmptyPeriodBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.orange.withOpacity(.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.orange.withOpacity(.20)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.info_outline, color: Colors.orange),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'هنوز دوره مالی نقد و بانک برای این شرکت ثبت نشده است. اطلاعات چک و تسهیلات در صورت وجود همچنان نمایش داده می‌شود.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ),
-        ],
       ),
     );
   }
