@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/domain/payroll_expense.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
@@ -575,7 +576,7 @@ class _CompanyAdminExpenseDashboardPageState
       return (current - previous) / previous.abs() * 100;
     });
     return FinancePeriodChart(
-      labels: List.generate(12, (index) => _shortMonth(index + 1)),
+      labels: List.generate(12, (index) => fiscalChartLabel(_selectedYear ?? 0, index + 1)),
       series: [
         FinanceSeries('کل هزینه‌ها', Brand.chart[1], amounts),
         FinanceSeries('تغییر نسبت به ماه قبل', Brand.chart[2], growth, line: true, percent: true),

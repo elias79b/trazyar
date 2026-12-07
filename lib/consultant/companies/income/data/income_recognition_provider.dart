@@ -22,6 +22,7 @@ FutureProvider.family<List<Map<String, dynamic>>, String>(
           category_id,
           amount,
           description,
+          breakdown,
           created_by,
           created_at,
           updated_at,

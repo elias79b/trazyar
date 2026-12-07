@@ -851,7 +851,7 @@ String payrollStatusName(String status) {
       return 'تأیید نهایی مشاور';
 
     case 'paid':
-      return 'پرداخت شده';
+      return 'تأیید نهایی';
 
     default:
       return status.isEmpty ? 'نامشخص' : status;

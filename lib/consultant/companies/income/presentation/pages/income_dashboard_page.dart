@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'dart:math' as math;
 
@@ -337,7 +338,7 @@ class _TrendChart extends StatelessWidget {
       title: 'تحلیل روند درآمد',
       icon: Icons.bar_chart_rounded,
       child: FinancePeriodChart(
-        labels: data.months.map((month) => month.title).toList(),
+        labels: data.months.map((month) => fiscalChartLabel(month.year, month.month)).toList(),
         series: [
           FinanceSeries('درآمد', Brand.chart[1], data.months.map((month) => month.totalIncome).toList()),
         ],
@@ -524,7 +525,7 @@ class _ComparisonChart extends StatelessWidget {
       title: 'مقایسهٔ درآمد و دریافتنی‌ها',
       icon: Icons.compare_arrows_rounded,
       child: FinancePeriodChart(
-        labels: months.map((month) => month.title).toList(),
+        labels: months.map((month) => fiscalChartLabel(month.year, month.month)).toList(),
         series: [
           FinanceSeries('درآمد', Brand.chart[1], months.map((month) => month.totalIncome).toList()),
           FinanceSeries('دریافتنی', Brand.chart[4], months.map((month) => month.receivables).toList()),

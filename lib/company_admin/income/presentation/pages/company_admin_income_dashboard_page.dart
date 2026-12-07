@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
@@ -280,7 +281,7 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
           : 'در ماه‌های دارای شناسایی تأییدشده، مبنای گزارش مبلغ شناسایی است.',
       icon: Icons.show_chart_rounded,
       child: FinancePeriodChart(
-        labels: data.monthlyTrend.map((point) => point.label).toList(),
+        labels: data.monthlyTrend.map((point) => fiscalChartLabel(data.selectedYear ?? 0, point.month)).toList(),
         series: [
           FinanceSeries('درآمد عملیاتی', Brand.chart[1], data.monthlyTrend.map((point) => point.hasData ? point.amount : null).toList()),
           FinanceSeries('درآمد غیرعملیاتی', Brand.chart[4], data.monthlyTrend.map((point) => point.hasData ? point.secondaryAmount : null).toList()),
@@ -424,7 +425,7 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
       subtitle: 'مبلغ ثبت‌شده، اسناد وصول و ماندهٔ هر ماه',
       icon: Icons.receipt_long_outlined,
       child: FinancePeriodChart(
-        labels: data.receivablesTrend.map((point) => point.label).toList(),
+        labels: data.receivablesTrend.map((point) => fiscalChartLabel(data.selectedYear ?? 0, point.month)).toList(),
         series: [
           FinanceSeries('کل مطالبات ثبت‌شده', Brand.chart[1], data.receivablesTrend.map((point) => point.hasData ? point.amount : null).toList(), line: true),
           FinanceSeries('اسناد وصول‌شده', Brand.chart[4], data.receivablesTrend.map((point) => point.hasData ? point.secondaryAmount : null).toList(), line: true),

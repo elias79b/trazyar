@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
@@ -1777,7 +1778,14 @@ class _CompanyAdminCashFiscalPeriodDetailsPageState
   }
 
   Widget _buildContent() {
-    final period = _data!.period;
+    final data = _data!;
+    final period = data.period;
+    num sum(List<Map<String, dynamic>> rows, String key) => rows.fold<num>(
+      0, (total, row) => total + (num.tryParse('${row['period_data']?[key]}') ?? 0),
+    );
+    final bank = sum(data.bankAccounts, 'closing_balance');
+    final cash = sum(data.cashBoxes, 'closing_balance');
+    final petty = sum(data.pettyCashAccounts, 'closing_balance');
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -1795,6 +1803,11 @@ class _CompanyAdminCashFiscalPeriodDetailsPageState
           _cashBoxSection(),
           const SizedBox(height: 16),
           _pettyCashSection(),
+          const SizedBox(height: 16),
+          PeriodReviewTotals(amounts: [
+            ('مانده بانک', bank), ('مانده صندوق', cash), ('مانده تنخواه', petty),
+            ('کل نقدینگی', bank + cash + petty),
+          ]),
           const SizedBox(height: 16),
           _workflowSection(),
         ],

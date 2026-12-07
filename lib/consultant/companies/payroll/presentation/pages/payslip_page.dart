@@ -1933,10 +1933,10 @@ String _formatMoney(
   groups.join(',');
 
   if (isNegative) {
-    return '-$formatted تومان';
+    return '-$formatted ریال';
   }
 
-  return '$formatted تومان';
+  return '$formatted ریال';
 }
 
 // ============================================================

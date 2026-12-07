@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -127,7 +128,6 @@ class _PayableConsultantPeriodDetailPageState extends ConsumerState<PayableConsu
                         Text('وضعیت: ${_status(status)}'),
                         const SizedBox(height: 6),
                         Text('تعداد اسناد: ${rows.length}'),
-                        Text('جمع مبلغ: ${formatAccountingAmount(total)} ریال'),
                       ]))),
                       const SizedBox(height: 8),
                       if (rows.isEmpty)
@@ -146,6 +146,12 @@ class _PayableConsultantPeriodDetailPageState extends ConsumerState<PayableConsu
                             Text('وضعیت پرداخت: ${row['status'] == 'paid' ? 'پرداخت‌شده' : row['status'] == 'cancelled' ? 'لغوشده' : 'پرداخت‌نشده'}'),
                           ])),
                         )),
+                      const SizedBox(height: 12),
+                      PeriodReviewTotals(amounts: [
+                        ('کل اسناد', total),
+                        ('پرداخت‌نشده', rows.where((row) => row['status'] == 'pending').fold<num>(
+                          0, (sum, row) => sum + (num.tryParse('${row['amount']}') ?? 0))),
+                      ]),
                       if (canReview) ...[
                         const SizedBox(height: 12),
                         FilledButton.icon(onPressed: _busy ? null : _approve, icon: const Icon(Icons.check_circle_outline), label: const Text('تأیید دوره')),

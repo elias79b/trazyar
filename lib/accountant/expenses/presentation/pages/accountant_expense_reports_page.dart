@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -756,86 +758,12 @@ class _AccountantExpenseReportsPageState
       return const _NoChartData();
     }
 
-    final maxValue = items.fold<double>(
-      0,
-          (previous, item) {
-        final amount = _monthlyAmount(item);
-        return amount > previous ? amount : previous;
-      },
-    );
-
-    return LineChart(
-      LineChartData(
-        minY: 0,
-        maxY: maxValue == 0 ? 1 : maxValue * 1.2,
-        gridData: const FlGridData(
-          show: true,
-          drawVerticalLine: false,
-        ),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 48,
-              getTitlesWidget: (value, meta) {
-                return Text(
-                  _compactMoney(value),
-                  style: const TextStyle(
-                    fontSize: 9,
-                    color: Color(0xff7b8791),
-                  ),
-                );
-              },
-            ),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              interval: 1,
-              getTitlesWidget: (value, meta) {
-                final month = value.toInt();
-
-                if (month < 1 || month > 12) {
-                  return const SizedBox.shrink();
-                }
-
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _digits(month.toString()),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: Color(0xff66737e),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        lineBarsData: [
-          LineChartBarData(
-            isCurved: true,
-            barWidth: 3,
-            dotData: const FlDotData(show: true),
-            spots: items
-                .map(
-                  (item) => FlSpot(
-                _monthValue(item.month).toDouble(),
-                _monthlyAmount(item),
-              ),
-            )
-                .toList(),
-          ),
-        ],
-      ),
+    return FinancePeriodChart(
+      labels: items.map((item) => fiscalChartLabel(item.year, item.month)).toList(),
+      series: [
+        FinanceSeries('هزینه دوره', Theme.of(context).colorScheme.primary,
+            items.map(_monthlyAmount).toList(), line: true),
+      ],
     );
   }
 

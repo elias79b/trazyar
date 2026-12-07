@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
@@ -187,14 +188,9 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       return _int(a['month']).compareTo(_int(b['month']));
     });
 
-    final recentPeriods =
-        orderedPeriods.length > 12
-            ? orderedPeriods.sublist(orderedPeriods.length - 12)
-            : orderedPeriods;
-
     final points = <_PeriodPoint>[];
 
-    for (final period in recentPeriods) {
+    for (final period in orderedPeriods) {
       final periodId = period['id']?.toString();
 
       if (periodId == null) continue;
@@ -215,13 +211,18 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       double cash = 0;
       double petty = 0;
       double discrepancy = 0;
-      double netTurnover = 0;
+      double debit = 0;
+      double credit = 0;
+      final hasBalances = bankRows.isNotEmpty || cashRows.isNotEmpty || pettyRows.isNotEmpty;
+      final loan = const ['approved', 'closed'].contains(period['status'])
+          ? period['loan_closing_balance'] as num? : null;
+      if (!hasBalances && loan == null) continue;
 
       for (final row in bankRows) {
         bank += _num(row['closing_balance']);
 
-        netTurnover +=
-            _num(row['debit_turnover']) - _num(row['credit_turnover']);
+        debit += _num(row['debit_turnover']);
+        credit += _num(row['credit_turnover']);
 
         discrepancy += _num(row['discrepancy']).abs();
       }
@@ -240,32 +241,26 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
         _PeriodPoint(
           year: _int(period['year']),
           month: _int(period['month']),
-          label: _monthShort(_int(period['month'])),
+          label: fiscalChartLabel(_int(period['year']), _int(period['month'])),
+          id: periodId,
+          hasBalances: hasBalances,
+          hasBank: bankRows.isNotEmpty,
           bankBalance: bank,
           cashBalance: cash,
           pettyBalance: petty,
           totalLiquidity: bank + cash + petty,
-          netBankTurnover: netTurnover,
+          debit: debit,
+          credit: credit,
           discrepancy: discrepancy,
-          loanBalance: period['status'] == 'approved'
-            ? period['loan_closing_balance'] as num? : null,
+          loanBalance: loan,
         ),
       );
     }
 
-    _PeriodPoint? latest;
-    _PeriodPoint? previous;
-
-    if (points.isNotEmpty) {
-      latest = points.last;
-    }
-
-    if (points.length >= 2) {
-      previous = points[points.length - 2];
-    }
-
-    final latestPeriodId =
-        latest == null ? null : recentPeriods.last['id']?.toString();
+    final recorded = points.where((point) => point.hasBalances).toList();
+    final latest = recorded.lastOrNull;
+    final previous = recorded.length > 1 ? recorded[recorded.length - 2] : null;
+    final latestPeriodId = latest?.id;
 
     final bankSharesMap = <String, double>{};
 
@@ -340,7 +335,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     final previousLiquidity = previous?.totalLiquidity ?? 0;
 
     return _DashboardData(
-      periods: points,
+      periods: points.reversed.take(12).toList().reversed.toList(),
       bankShares: bankShares,
       loans: loanPoints,
       totalLiquidity: totalLiquidity,
@@ -510,7 +505,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   }
 
   Widget _buildHeader() {
-    final latest = _periods.isNotEmpty ? _periods.last : null;
+    final latest = _periods.where((point) => point.hasBalances).lastOrNull;
 
     return Container(
       padding: const EdgeInsets.all(22),
@@ -551,7 +546,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
                 Text(
                   latest == null
                       ? 'تحلیل نقدینگی شرکت'
-                      : 'آخرین دوره ثبت‌شده: ${latest.label} ${_persian(latest.year.toString())}',
+                      : 'آخرین دوره ثبت‌شده: ${latest.label}',
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                 ),
               ],
@@ -682,7 +677,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     final charts = [
       _chartCard(
         title: 'روند خالص گردش بانک',
-        subtitle: 'بدهکار منهای بستانکار در دوره‌های اخیر',
+        subtitle: 'خالص = گردش بدهکار − گردش بستانکار. اگر بستانکار بیشتر باشد، خالص منفی است.',
         child: _buildTurnoverChart(),
       ),
       _chartCard(
@@ -766,13 +761,17 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
   List<String> get _chartPeriods => _periods.map((period) => period.label).toList();
 
-  Widget _buildTurnoverChart() => FinancePeriodChart(
-    labels: _chartPeriods,
-    series: [
-      FinanceSeries('خالص گردش', Brand.chart[1],
-        _periods.map((period) => period.netBankTurnover).toList(), line: true),
-    ],
-  );
+  Widget _buildTurnoverChart() {
+    final points = _periods.where((item) => item.hasBank).toList();
+    return FinancePeriodChart(
+      labels: points.map((point) => point.label).toList(),
+      series: [
+        FinanceSeries('گردش بدهکار', Brand.chart[1], points.map((point) => point.debit).toList()),
+        FinanceSeries('گردش بستانکار', Brand.chart[3], points.map((point) => point.credit).toList()),
+        FinanceSeries('خالص گردش', Brand.chart[4], points.map((point) => point.netBankTurnover).toList(), line: true),
+      ],
+    );
+  }
 
   Widget _buildBankShareChart() {
     final items = _bankShares.take(6).toList();
@@ -926,7 +925,12 @@ class _PeriodPoint {
   final double pettyBalance;
 
   final double totalLiquidity;
-  final double netBankTurnover;
+  final String id;
+  final bool hasBalances;
+  final bool hasBank;
+  final double debit;
+  final double credit;
+  double get netBankTurnover => debit - credit;
   final double discrepancy;
 
   const _PeriodPoint({
@@ -938,7 +942,11 @@ class _PeriodPoint {
     required this.cashBalance,
     required this.pettyBalance,
     required this.totalLiquidity,
-    required this.netBankTurnover,
+    required this.id,
+    required this.hasBalances,
+    required this.hasBank,
+    required this.debit,
+    required this.credit,
     required this.discrepancy,
   });
 }

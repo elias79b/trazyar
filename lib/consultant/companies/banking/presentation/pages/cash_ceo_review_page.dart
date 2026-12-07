@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -470,48 +471,6 @@ class _CashCeoReviewPageState
     );
   }
 
-  Widget _summaryCard({
-    required String title,
-    required String value,
-    required IconData icon,
-  }) {
-    return Card(
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Icon(icon, size: 28),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _bankSection() {
     if (_banks.isEmpty) {
       return const SizedBox.shrink();
@@ -793,9 +752,7 @@ class _CashCeoReviewPageState
             child:
             CircularProgressIndicator(),
           )
-              : Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.stretch,
+              : ListView(
             children: [
               Row(
                 children: [
@@ -827,84 +784,7 @@ class _CashCeoReviewPageState
                   _statusChip(),
                 ],
               ),
-              const SizedBox(height: 22),
-              LayoutBuilder(
-                builder:
-                    (context, constraints) {
-                  final compact =
-                      constraints.maxWidth <
-                          800;
-
-                  final cards = [
-                    _summaryCard(
-                      title:
-                      'مجموع نقدینگی پایان دوره',
-                      value:
-                      _money(_totalClosing()),
-                      icon: Icons
-                          .account_balance_wallet_outlined,
-                    ),
-                    _summaryCard(
-                      title: 'مجموع مغایرت',
-                      value: _money(
-                        _totalDiscrepancy(),
-                      ),
-                      icon: Icons
-                          .compare_arrows_outlined,
-                    ),
-                    _summaryCard(
-                      title: 'تعداد حساب بانکی',
-                      value:
-                      '${_banks.length}',
-                      icon: Icons
-                          .account_balance_outlined,
-                    ),
-                    _summaryCard(
-                      title:
-                      'تعداد صندوق و تنخواه',
-                      value:
-                      '${_cashBoxes.length + _pettyCash.length}',
-                      icon: Icons.payments_outlined,
-                    ),
-                  ];
-
-                  if (compact) {
-                    return Column(
-                      children: cards
-                          .map(
-                            (card) =>
-                            Padding(
-                              padding:
-                              const EdgeInsets
-                                  .only(
-                                bottom: 10,
-                              ),
-                              child: card,
-                            ),
-                      )
-                          .toList(),
-                    );
-                  }
-
-                  return Row(
-                    children: cards
-                        .map(
-                          (card) => Expanded(
-                        child: Padding(
-                          padding:
-                          const EdgeInsets
-                              .symmetric(
-                            horizontal: 5,
-                          ),
-                          child: card,
-                        ),
-                      ),
-                    )
-                        .toList(),
-                  );
-                },
-              ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               if (_period?['rejection_reason'] !=
                   null &&
                   _period!['rejection_reason']
@@ -936,22 +816,22 @@ class _CashCeoReviewPageState
                   ),
                 ),
               const SizedBox(height: 12),
-              Expanded(
-                child: ListView(
-                  children: [
-                    _bankSection(),
-                    if (_banks.isNotEmpty)
-                      const SizedBox(height: 16),
-                    _cashSection(),
-                    if (_cashBoxes.isNotEmpty)
-                      const SizedBox(height: 16),
-                    _pettySection(),
-                    const SizedBox(height: 20),
-                    _actions(),
-                    const SizedBox(height: 30),
-                  ],
-                ),
-              ),
+              _bankSection(),
+              const SizedBox(height: 16),
+              _cashSection(),
+              const SizedBox(height: 16),
+              _pettySection(),
+              const SizedBox(height: 20),
+              PeriodReviewTotals(amounts: [
+                ('مانده بانک', _banks.fold<double>(0, (total, row) => total + _number(row['closing_balance']))),
+                ('مانده صندوق', _cashBoxes.fold<double>(0, (total, row) => total + _number(row['closing_balance']))),
+                ('مانده تنخواه', _pettyCash.fold<double>(0, (total, row) => total + _number(row['closing_balance']))),
+                ('کل نقدینگی', _totalClosing()),
+                ('مجموع مغایرت', _totalDiscrepancy()),
+              ]),
+              const SizedBox(height: 20),
+              _actions(),
+              const SizedBox(height: 28),
             ],
           ),
         ),

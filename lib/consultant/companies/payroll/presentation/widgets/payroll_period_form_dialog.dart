@@ -80,7 +80,7 @@ class _PayrollPeriodFormDialogState
     _selectedMonth = period?.periodMonth ?? widget.initialMonth ?? 1;
 
     if (period != null && _validStatuses.contains(period.status)) {
-      _selectedStatus = period.status;
+      _selectedStatus = period.status == 'paid' ? 'consultant_approved' : period.status;
     } else {
       _selectedStatus = 'draft';
     }
@@ -234,7 +234,6 @@ class _PayrollPeriodFormDialogState
 
                     DropdownMenuItem(value: 'rejected', child: Text('ردشده')),
 
-                    DropdownMenuItem(value: 'paid', child: Text('پرداخت‌شده')),
 
                     DropdownMenuItem(value: 'cancelled', child: Text('لغوشده')),
                   ],
@@ -500,7 +499,7 @@ class _PayrollPeriodFormDialogState
         return 'ردشده';
 
       case 'paid':
-        return 'پرداخت‌شده';
+        return 'تأیید نهایی';
 
       case 'cancelled':
         return 'لغوشده';
@@ -641,7 +640,7 @@ class _StatusInfo extends StatelessWidget {
         return 'ردشده';
 
       case 'paid':
-        return 'پرداخت‌شده';
+        return 'تأیید نهایی';
 
       case 'cancelled':
         return 'لغوشده';

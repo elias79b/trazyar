@@ -256,9 +256,6 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _statusChip(period['status']?.toString()),
                 const SizedBox(height: 10),
-                Text('تعداد بدهی‌ها: ${items.length}'),
-                Text('مجموع مبالغ: ${_money(_periodTotal(period['id'].toString()))} ریال'),
-                const Divider(height: 24),
                 if (items.isEmpty)
                   const Padding(padding: EdgeInsets.all(12), child: Text('برای این دوره بدهی ثبت نشده است.'))
                 else
@@ -270,6 +267,9 @@ class _CompanyAdminPayablesPageState extends State<CompanyAdminPayablesPage> {
                       trailing: Text(_payableStatus(p['status']?.toString())),
                     ),
                   )),
+                Text('تعداد بدهی‌ها: ${items.length}'),
+                Text('مجموع مبالغ: ${_money(_periodTotal(period['id'].toString()))} ریال'),
+                const Divider(height: 24),
               ]),
             ),
           ),

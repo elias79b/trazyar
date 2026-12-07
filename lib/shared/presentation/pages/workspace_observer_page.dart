@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -164,7 +165,7 @@ class _WorkspaceObserverPageState extends ConsumerState<WorkspaceObserverPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: FinancePeriodChart(
-                      labels: [for (final period in selected) period.label],
+                      labels: [for (final period in selected) fiscalChartLabel(period.year, period.month)],
                       series: [
                         FinanceSeries(
                           _modules[_selectedModule]!.label,

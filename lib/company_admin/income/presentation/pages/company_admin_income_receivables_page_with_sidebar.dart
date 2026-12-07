@@ -714,13 +714,6 @@ class _CompanyAdminReceivablePeriodDetailPageState
                             ]),
                           ),
                           const SizedBox(height: 16),
-                          Wrap(spacing: 12, runSpacing: 12, children: [
-                            _MetricCard(label: 'تعداد مطالبات', value: '${_receivables.length}', icon: Icons.receipt_long_outlined),
-                            _MetricCard(label: 'کل مطالبات', value: '${_money(_sum('amount'))} ریال', icon: Icons.account_balance_wallet_outlined),
-                            _MetricCard(label: 'اسناد دریافت‌شده', value: '${_money(_sum('received_documents_amount'))} ریال', icon: Icons.description_outlined),
-                            _MetricCard(label: 'مانده مطالبات', value: '${_money(_sum('amount') - _sum('received_documents_amount'))} ریال', icon: Icons.pending_actions_outlined),
-                          ]),
-                          const SizedBox(height: 20),
                           _sectionCard(
                             title: 'فهرست مطالبات این دوره',
                             child: _receivables.isEmpty
@@ -759,6 +752,13 @@ class _CompanyAdminReceivablePeriodDetailPageState
                                   ),
                           ),
                           const SizedBox(height: 16),
+                          Wrap(spacing: 12, runSpacing: 12, children: [
+                            _MetricCard(label: 'تعداد مطالبات', value: '${_receivables.length}', icon: Icons.receipt_long_outlined),
+                            _MetricCard(label: 'کل مطالبات', value: '${_money(_sum('amount'))} ریال', icon: Icons.account_balance_wallet_outlined),
+                            _MetricCard(label: 'اسناد دریافت‌شده', value: '${_money(_sum('received_documents_amount'))} ریال', icon: Icons.description_outlined),
+                            _MetricCard(label: 'مانده مطالبات', value: '${_money(_sum('amount') - _sum('received_documents_amount'))} ریال', icon: Icons.pending_actions_outlined),
+                          ]),
+                          const SizedBox(height: 20),
                           _sectionCard(
                             title: 'سوابق گردش کار',
                             child: _workflow.isEmpty

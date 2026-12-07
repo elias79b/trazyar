@@ -462,7 +462,7 @@ class CompanyAdminPayrollPeriod {
         return 'رد شده';
 
       case 'paid':
-        return 'پرداخت شده';
+        return 'تأیید نهایی';
 
       case 'cancelled':
         return 'لغو شده';

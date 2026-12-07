@@ -1,3 +1,4 @@
+import 'package:tarazyar/consultant/companies/income/presentation/widgets/income_review_breakdown.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,9 +103,9 @@ class _CompanyAdminIncomeFiscalPeriodDetailPageState
             children: [
               _periodHeader(period),
               const SizedBox(height: 16),
-              _summaryCard(),
-              const SizedBox(height: 16),
               _recognitionsCard(),
+              const SizedBox(height: 16),
+              _summaryCard(),
               const SizedBox(height: 16),
               _actionsCard(),
               const SizedBox(height: 16),
@@ -174,7 +175,7 @@ class _CompanyAdminIncomeFiscalPeriodDetailPageState
       final recognitionsResponse = await _supabase
           .from('income_recognitions')
           .select(
-        'id, amount, description, created_at, category_id, '
+        'id, company_id, amount, description, created_at, category_id, breakdown, '
             'income_categories(name)',
       )
           .eq('company_id', companyId)
@@ -469,6 +470,10 @@ class _CompanyAdminIncomeFiscalPeriodDetailPageState
                     fontSize: 14,
                     color: _text,
                   ),
+                ),
+                IncomeReviewBreakdown(
+                  companyId: row['company_id'].toString(),
+                  raw: row['breakdown'],
                 ),
                 if (description.isNotEmpty) ...[
                   const SizedBox(height: 5),

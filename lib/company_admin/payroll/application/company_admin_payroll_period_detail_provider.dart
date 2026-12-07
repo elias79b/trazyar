@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/payroll_amounts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -433,7 +434,7 @@ class CompanyAdminPayrollPeriodDetail {
         return 'رد شده';
 
       case 'paid':
-        return 'پرداخت شده';
+        return 'تأیید نهایی';
 
       case 'cancelled':
         return 'لغو شده';
@@ -624,7 +625,7 @@ class CompanyAdminPayrollRecord {
   }
 }
 
-class CompanyAdminPayrollCostCenterRecord {
+class CompanyAdminPayrollCostCenterRecord with PayrollAmounts {
   final String id;
   final String companyId;
   final String payrollPeriodId;
@@ -742,22 +743,7 @@ class CompanyAdminPayrollCostCenterRecord {
     );
   }
 
-  double get totalCost {
-    return baseSalary +
-        senioritySalary +
-        mealAllowance +
-        housingAllowance +
-        maritalAllowance +
-        overtimeAmount +
-        missionAllowance +
-        performanceBonus +
-        productionIncreaseBonus +
-        monthlySeniorityBenefit +
-        monthlyEndServiceBonus +
-        missionTravelCost +
-        employerInsurance +
-        unemploymentInsurance;
-  }
+  double get totalCost => totalPayrollCost;
 }
 
 String _workflowStatusTitle(String? status) {
@@ -784,7 +770,7 @@ String _workflowStatusTitle(String? status) {
       return 'رد شده';
 
     case 'paid':
-      return 'پرداخت شده';
+      return 'تأیید نهایی';
 
     case 'cancelled':
       return 'لغو شده';

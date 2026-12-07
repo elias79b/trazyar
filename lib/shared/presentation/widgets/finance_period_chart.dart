@@ -28,7 +28,7 @@ class FinanceSeries {
 
 typedef _Point = ({String key, num? value});
 
-class FinancePeriodChart extends StatelessWidget {
+class FinancePeriodChart extends StatefulWidget {
   const FinancePeriodChart({
     super.key,
     required this.labels,
@@ -44,6 +44,17 @@ class FinancePeriodChart extends StatelessWidget {
   final bool transposed;
 
   @override
+  State<FinancePeriodChart> createState() => _FinancePeriodChartState();
+}
+
+class _FinancePeriodChartState extends State<FinancePeriodChart> {
+  int _pageFromEnd = 0;
+
+  List<String> get labels => widget.labels;
+  List<FinanceSeries> get series => widget.series;
+  String get unit => widget.unit;
+
+  @override
   Widget build(BuildContext context) {
     if (labels.isEmpty ||
         !series.any(
@@ -51,19 +62,88 @@ class FinancePeriodChart extends StatelessWidget {
         )) {
       return const Center(child: Text('داده‌ای برای این دوره ثبت نشده است.'));
     }
+    return SizedBox(
+      height: 300,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns =
+              series
+                  .where((item) => !item.line && item.stackGroup == null)
+                  .length +
+              series.map((item) => item.stackGroup).nonNulls.toSet().length;
+          final axesWidth = series.any((item) => item.axis != null) ? 106 : 60;
+          final cellWidth = math.max(65.0, columns * 22.0);
+          final count =
+              widget.transposed
+                  ? labels.length
+                  : ((constraints.maxWidth - axesWidth) / cellWidth)
+                      .floor()
+                      .clamp(2, labels.length < 2 ? 2 : labels.length);
+          final lastPage = (labels.length - 1) ~/ count;
+          final page = _pageFromEnd.clamp(0, lastPage);
+          final end = labels.length - page * count;
+          final start = math.max(0, end - count);
+          final chart = _buildChart(context, start, end);
+          if (lastPage == 0) return chart;
+
+          // با عوض کردن بازه، هر دو محور مقدار همیشه روی صفحه دیده می‌شوند.
+          return Column(
+            children: [
+              Expanded(child: chart),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'دوره‌های قدیمی‌تر',
+                    visualDensity: VisualDensity.compact,
+                    onPressed:
+                        page < lastPage
+                            ? () => setState(() => _pageFromEnd = page + 1)
+                            : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  Flexible(
+                    child: Text(
+                      start + 1 == end
+                          ? labels[start]
+                          : '${labels[start]} تا ${labels[end - 1]}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'دوره‌های جدیدتر',
+                    visualDensity: VisualDensity.compact,
+                    onPressed:
+                        page > 0
+                            ? () => setState(() => _pageFromEnd = page - 1)
+                            : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildChart(BuildContext context, int start, int end) {
     final theme = Theme.of(context);
     final otherAxes = {
       for (final item in series)
         if (item.axis != null)
           item.axis!: item.percent ? '٪' : item.secondaryUnit!,
     };
-    final chart = SfCartesianChart(
-      isTransposed: transposed,
+    return SfCartesianChart(
+      isTransposed: widget.transposed,
       plotAreaBorderWidth: 0,
       tooltipBehavior: TooltipBehavior(enable: true),
       onTooltipRender: (details) {
         final seriesIndex = details.seriesIndex;
-        final pointIndex = details.pointIndex?.toInt();
+        final point = details.pointIndex?.toInt();
+        final pointIndex = point == null ? null : start + point;
         if (seriesIndex is! int ||
             seriesIndex < 0 ||
             seriesIndex >= series.length ||
@@ -89,10 +169,13 @@ class FinancePeriodChart extends StatelessWidget {
         textStyle: theme.textTheme.labelSmall,
       ),
       primaryXAxis: CategoryAxis(
-        title: AxisTitle(text: xTitle, textStyle: theme.textTheme.labelSmall),
+        title: AxisTitle(
+          text: widget.xTitle,
+          textStyle: theme.textTheme.labelSmall,
+        ),
         labelStyle: theme.textTheme.labelSmall,
         labelIntersectAction: AxisLabelIntersectAction.wrap,
-        maximumLabelWidth: transposed ? 104 : 76,
+        maximumLabelWidth: widget.transposed ? 92 : 72,
         axisLabelFormatter: (details) {
           final index = int.tryParse(details.text);
           return ChartAxisLabel(
@@ -109,33 +192,7 @@ class FinancePeriodChart extends StatelessWidget {
         for (final entry in otherAxes.entries)
           _axis(theme, entry.value, name: entry.key),
       ],
-      series: [for (final item in series) _series(item)],
-    );
-    return SizedBox(
-      height: 280,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // عرض هر گروه ستون ثابت نگه داشته می‌شود تا روی گوشی خوانا بماند.
-          final columns =
-              series
-                  .where((item) => !item.line && item.stackGroup == null)
-                  .length +
-              series.map((item) => item.stackGroup).nonNulls.toSet().length;
-          final minWidth =
-              transposed
-                  ? 330.0
-                  : 90.0 + labels.length * math.max(43.0, columns * 22.0);
-          if (constraints.maxWidth >= minWidth) return chart;
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: minWidth,
-              height: constraints.maxHeight,
-              child: chart,
-            ),
-          );
-        },
-      ),
+      series: [for (final item in series) _series(item, start, end)],
     );
   }
 
@@ -202,9 +259,13 @@ class FinancePeriodChart extends StatelessWidget {
     );
   }
 
-  CartesianSeries<_Point, String> _series(FinanceSeries item) {
+  CartesianSeries<_Point, String> _series(
+    FinanceSeries item,
+    int start,
+    int end,
+  ) {
     final points = [
-      for (var index = 0; index < labels.length; index++)
+      for (var index = start; index < end; index++)
         (
           key: index.toString(),
           value:

@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -313,10 +314,6 @@ class _PayrollPeriodDetailViewState
 
                 const SizedBox(height: 18),
 
-                _Summary(data: data),
-
-                const SizedBox(height: 20),
-
                 _SectionTitle(
                   title: 'ریز حقوق کارکنان',
                   count: data.records.length,
@@ -343,6 +340,8 @@ class _PayrollPeriodDetailViewState
 
                 const SizedBox(height: 24),
 
+                _Summary(data: data),
+                const SizedBox(height: 24),
                 _WorkflowHistorySection(
                   workflow: data.workflow,
                 ),
@@ -711,127 +710,17 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns =
-        constraints.maxWidth >= 1100
-            ? 4
-            : constraints.maxWidth >= 650
-            ? 2
-            : 1;
-
-        const gap = 14.0;
-
-        final width =
-            (constraints.maxWidth - ((columns - 1) * gap)) /
-                columns;
-
-        final cards = [
-          _MetricCard(
-            width: width,
-            title: 'تعداد کارکنان',
-            value: _number(data.employeeCount),
-            icon: Icons.people_outline,
-          ),
-          _MetricCard(
-            width: width,
-            title: 'حقوق ناخالص',
-            value: _money(data.totalGrossSalary),
-            icon: Icons.account_balance_wallet_outlined,
-          ),
-          _MetricCard(
-            width: width,
-            title: 'حقوق خالص',
-            value: _money(data.totalNetSalary),
-            icon: Icons.payments_outlined,
-          ),
-          _MetricCard(
-            width: width,
-            title: 'هزینه کل کارفرما',
-            value: _money(data.totalEmployerCost),
-            icon: Icons.business_center_outlined,
-          ),
-        ];
-
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: cards,
-        );
-      },
-    );
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  final double width;
-  final String title;
-  final String value;
-  final IconData icon;
-
-  const _MetricCard({
-    required this.width,
-    required this.title,
-    required this.value,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xffe5e7eb),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 45,
-              height: 45,
-              decoration: BoxDecoration(
-                color: const Color(0xffeff6ff),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                icon,
-                color: const Color(0xff2563eb),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xff6b7280),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final units = data.costCenters;
+    final net = units.isEmpty ? data.totalNetSalary
+        : units.any((unit) => unit.netPaidAmount == null) ? null
+        : units.fold<double>(0, (total, unit) => total + unit.netPaidAmount!);
+    return PeriodReviewTotals(amounts: [
+      ('ناخالص پرداختی', units.isEmpty ? data.totalGrossSalary
+          : units.fold<double>(0, (total, unit) => total + unit.grossPay)),
+      if (net != null) ('خالص پرداختی', net),
+      ('کل هزینه کارفرما', units.isEmpty ? data.totalEmployerCost
+          : units.fold<double>(0, (total, unit) => total + unit.totalPayrollCost)),
+    ]);
   }
 }
 
@@ -1032,58 +921,18 @@ class _CostCenterItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(17),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: const Color(0xfff5f3ff),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.account_tree_outlined,
-              color: Color(0xff7c3aed),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
-              children: [
-                Text(
-                  record.costCenterName ??
-                      'مرکز هزینه نامشخص',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'تعداد کارکنان: ${_number(record.employeeCount.toInt())}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xff6b7280),
-                  ),
-                ),
-                Text(record.netPaidAmount == null
-                    ? 'خالص پرداختی ثبت نشده'
-                    : 'خالص پرداختی ${_money(record.netPaidAmount!)}'),
-              ],
-            ),
-          ),
-          Text(
-            _money(record.totalCost),
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
+    return ExpansionTile(
+      leading: const Icon(Icons.account_tree_outlined),
+      title: Text(record.costCenterName ?? 'مرکز هزینه'),
+      subtitle: Text('${_number(record.employeeCount.toInt())} نفر · ${_money(record.totalCost)}'),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReviewAmounts(amounts: [
+          ...record.breakdown,
+          if (record.netPaidAmount != null) ('خالص پرداختی', record.netPaidAmount!),
+        ]),
+      ],
     );
   }
 }

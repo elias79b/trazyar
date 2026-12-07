@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,19 @@ import 'package:tarazyar/consultant/companies/income/data/income_receivable_fisc
 import 'package:tarazyar/consultant/companies/income/data/income_recognition_provider.dart';
 import 'package:tarazyar/consultant/companies/income/data/income_receivables_provider.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
+
+final _linkedIncome = FutureProvider.autoDispose.family<
+    ({String? id, double total}), ({String company, int year, int month})>(
+  (ref, key) async {
+    final period = await Supabase.instance.client.from('income_fiscal_periods')
+        .select('id').eq('company_id', key.company)
+        .eq('year', key.year).eq('month', key.month).maybeSingle();
+    final id = period?['id']?.toString();
+    if (id == null) return (id: null, total: 0.0);
+    final summary = await ref.watch(incomeRecognitionSummaryProvider(id).future);
+    return (id: id, total: summary.total);
+  },
+);
 
 class IncomeReceivablesPage extends ConsumerStatefulWidget {
   final String companyId;
@@ -252,10 +266,6 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
       incomeReceivablesSummaryProvider(widget.periodId),
     );
 
-    final recognitionSummaryAsync = ref.watch(
-      incomeRecognitionSummaryProvider(widget.periodId),
-    );
-
     return CompanyScaffold(
       companyId: widget.companyId,
       currentRoute:
@@ -287,6 +297,9 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
               return const Center(child: CircularProgressIndicator());
             }
 
+            final incomeKey = (company: widget.companyId,
+                year: _toDouble(period['year']).toInt(), month: _toDouble(period['month']).toInt());
+            final recognitionSummaryAsync = ref.watch(_linkedIncome(incomeKey));
             return receivablesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error:
@@ -320,11 +333,7 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
                           (_, __) => _ErrorView(
                         message: 'خلاصه درآمد شناسایی‌شده دریافت نشد.',
                         onRetry: () {
-                          ref.invalidate(
-                            incomeRecognitionSummaryProvider(
-                              widget.periodId,
-                            ),
-                          );
+                          ref.invalidate(_linkedIncome(incomeKey));
                         },
                       ),
                       data: (recognitionSummary) {
@@ -333,6 +342,7 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
                           receivables: receivables,
                           summary: summary,
                           recognizedTotal: recognitionSummary.total,
+                          recognitionPeriodId: recognitionSummary.id,
                         );
                       },
                     );
@@ -350,6 +360,7 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
     required Map<String, dynamic> period,
     required List<Map<String, dynamic>> receivables,
     required IncomeReceivablesSummary summary,
+    required String? recognitionPeriodId,
     required double recognizedTotal,
   }) {
     final isClosed = period['status']?.toString() == 'closed';
@@ -373,7 +384,7 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
         ref.invalidate(incomeReceivableFiscalPeriodProvider(widget.periodId));
         ref.invalidate(incomeReceivablesProvider(widget.periodId));
         ref.invalidate(incomeReceivablesSummaryProvider(widget.periodId));
-        ref.invalidate(incomeRecognitionSummaryProvider(widget.periodId));
+        if (recognitionPeriodId != null) ref.invalidate(incomeRecognitionSummaryProvider(recognitionPeriodId));
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -395,13 +406,6 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
               },
             ),
           const SizedBox(height: 18),
-          _SummarySection(
-            recognizedTotal: recognizedTotal,
-            receivablesTotal: receivablesTotal,
-            receivedDocuments: receivedDocuments,
-            remainingReceivable: remainingReceivable,
-          ),
-          const SizedBox(height: 18),
           _FlowBanner(
             recognizedTotal: recognizedTotal,
             receivablesTotal: receivablesTotal,
@@ -417,10 +421,17 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
               onReturn: _returnReceivable,
             ),
           const SizedBox(height: 22),
-          OutlinedButton.icon(
+          _SummarySection(
+            recognizedTotal: recognizedTotal,
+            receivablesTotal: receivablesTotal,
+            receivedDocuments: receivedDocuments,
+            remainingReceivable: remainingReceivable,
+          ),
+          const SizedBox(height: 18),
+          if (recognitionPeriodId != null) OutlinedButton.icon(
             onPressed: () {
               context.push(
-                '/consultant/companies/${widget.companyId}/income/recognition/${widget.periodId}',
+                '/consultant/companies/${widget.companyId}/income/recognition/$recognitionPeriodId',
               );
             },
             icon: const Icon(Icons.arrow_forward_rounded),

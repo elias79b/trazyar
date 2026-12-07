@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:tarazyar/core/constants/brand.dart';
@@ -539,7 +540,7 @@ class _TrendCard extends StatelessWidget {
     title: 'روند مالی',
     subtitle: 'درآمد، هزینه و سود یا زیان شش ماه اخیر',
     child: FinancePeriodChart(
-      labels: data.monthlyData.map((point) => point.label).toList(),
+      labels: data.monthlyData.map((point) => fiscalChartLabel(point.year, point.month)).toList(),
       series: [
         FinanceSeries('درآمد', Brand.chart[1], data.monthlyData.map((point) => point.income).toList()),
         FinanceSeries('هزینه', Brand.chart[4], data.monthlyData.map((point) => point.expense).toList()),

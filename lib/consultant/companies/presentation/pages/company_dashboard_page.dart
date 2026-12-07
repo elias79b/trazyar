@@ -1,3 +1,5 @@
+import 'package:tarazyar/consultant/companies/data/company_cash_snapshot.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
@@ -246,23 +248,10 @@ class CompanyOverviewRepository {
   }
 
   Future<({double bank, double cash})> _loadLiquidity(String companyId) async {
-    final periods = await _safeRows(() => _supabase
-        .from('cash_fiscal_periods')
-        .select('id')
-        .eq('company_id', companyId)
-        .inFilter('status', ['approved', 'closed'])
-        .order('year', ascending: false)
-        .order('month', ascending: false)
-        .limit(1));
-    if (periods.isEmpty) return (bank: 0.0, cash: 0.0);
-    final period = periods.first['id'] as String;
-    final rows = await Future.wait([
-      for (final table in ['bank_account_periods', 'cash_box_periods', 'petty_cash_periods'])
-        _safeRows(() => _supabase.from(table).select('closing_balance').eq('company_id', companyId).eq('period_id', period)),
-    ]);
+    final snapshot = await loadCompanyCashSnapshot(_supabase, companyId);
     return (
-      bank: _sumAmount(rows[0], const ['closing_balance']),
-      cash: _sumAmount([...rows[1], ...rows[2]], const ['closing_balance']),
+      bank: _sumAmount(snapshot.bank, const ['closing_balance']),
+      cash: _sumAmount([...snapshot.cash, ...snapshot.petty], const ['closing_balance']),
     );
   }
 
@@ -859,7 +848,7 @@ class _KpiGrid extends StatelessWidget {
           _CompactKpiCard(
             title: 'موجودی بانک و نقد',
             value: '${_formatAmount(data.totalLiquidity)} ریال',
-            subtitle: 'آخرین دورهٔ تأییدشده',
+            subtitle: 'آخرین دورهٔ دارای سند',
             icon: Icons.account_balance_rounded,
             color: _Colors.primary,
           ),
@@ -1034,7 +1023,7 @@ class _FinancialChartCard extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         FinancePeriodChart(
-          labels: data.monthlySeries.map((point) => point.label).toList(),
+          labels: data.monthlySeries.map((point) => fiscalChartLabel(point.year, point.month)).toList(),
           series: [
             FinanceSeries('درآمد', _Colors.income,
               data.monthlySeries.map((point) => point.income).toList()),

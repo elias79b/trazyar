@@ -530,7 +530,7 @@ class _PayrollRecordFormDialogState
         ],
         decoration: const InputDecoration(
           border: OutlineInputBorder(),
-        ).copyWith(labelText: label, suffixText: 'تومان'),
+        ).copyWith(labelText: label, suffixText: 'ریال'),
         onChanged: (_) {
           _formatController(controller);
         },
@@ -614,7 +614,7 @@ class _PayrollRecordFormDialogState
           ),
 
           Text(
-            '${_formatNumber(value)} تومان',
+            '${_formatNumber(value)} ریال',
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
           ),
         ],

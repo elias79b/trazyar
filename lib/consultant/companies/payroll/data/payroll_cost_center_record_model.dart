@@ -1,4 +1,6 @@
-class PayrollCostCenterRecordModel {
+import 'package:tarazyar/shared/domain/payroll_amounts.dart';
+
+class PayrollCostCenterRecordModel with PayrollAmounts {
   const PayrollCostCenterRecordModel({
     required this.id,
     required this.companyId,
@@ -131,32 +133,6 @@ class PayrollCostCenterRecordModel {
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
     };
-  }
-
-  double get totalAllowances {
-    return senioritySalary +
-        mealAllowance +
-        housingAllowance +
-        maritalAllowance +
-        overtimeAmount +
-        missionAllowance +
-        performanceBonus +
-        productionIncreaseBonus;
-  }
-
-  double get totalPersonnelCosts {
-    return monthlySeniorityBenefit + monthlyEndServiceBonus + missionTravelCost;
-  }
-
-  double get totalEmployerCosts {
-    return employerInsurance + unemploymentInsurance;
-  }
-
-  double get totalPayrollCost {
-    return baseSalary +
-        totalAllowances +
-        totalPersonnelCosts +
-        totalEmployerCosts;
   }
 
   PayrollCostCenterRecordModel copyWith({

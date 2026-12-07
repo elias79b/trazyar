@@ -88,7 +88,7 @@ class AccountantPayrollYear {
 
   int get approvedMonths =>
       periods
-          .where((period) => period.normalizedStatus == 'consultant_approved')
+          .where((period) => const {'consultant_approved', 'paid'}.contains(period.normalizedStatus))
           .length;
 
   int get paidMonths =>
@@ -466,7 +466,7 @@ String payrollStatusName(String status) {
       return 'رد شده';
 
     case 'paid':
-      return 'پرداخت شده';
+      return 'تأیید نهایی';
 
     case 'cancelled':
       return 'لغو شده';

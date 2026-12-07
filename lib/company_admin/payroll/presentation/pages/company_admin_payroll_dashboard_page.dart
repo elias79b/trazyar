@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
@@ -499,7 +500,7 @@ class _OvertimeColumnChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FinancePeriodChart(
-    labels: monthly.map((item) => item.period.label).toList(),
+    labels: monthly.map((item) => fiscalChartLabel(item.period.periodYear, item.period.periodMonth)).toList(),
     series: [FinanceSeries('مبلغ اضافه‌کاری', Brand.chart[3],
       monthly.map((item) => item.overtimeAmount).toList())],
   );
@@ -522,7 +523,7 @@ class _PayrollTrend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FinancePeriodChart(
-    labels: monthly.map((item) => item.period.label).toList(),
+    labels: monthly.map((item) => fiscalChartLabel(item.period.periodYear, item.period.periodMonth)).toList(),
     series: [FinanceSeries(title, color, monthly.map(value).toList(), line: true)],
     unit: unit,
   );
@@ -555,7 +556,7 @@ class _CostCenterBarChart extends StatelessWidget {
     }
 
     return FinancePeriodChart(
-      labels: monthly.map((item) => item.period.label).toList(),
+      labels: monthly.map((item) => fiscalChartLabel(item.period.periodYear, item.period.periodMonth)).toList(),
       series: [
         for (final (index, center) in centers.indexed)
           FinanceSeries(

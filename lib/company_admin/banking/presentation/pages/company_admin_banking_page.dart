@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
@@ -252,7 +253,7 @@ class _BankingDashboard
   // ============================================================
 
   List<String> get _monthLabels => [
-    for (final month in data.months) '${month.title} ${month.year}',
+    for (final month in data.months) fiscalChartLabel(month.year, month.month),
   ];
 
   Widget _buildBankBalanceChart() => _ChartCard(

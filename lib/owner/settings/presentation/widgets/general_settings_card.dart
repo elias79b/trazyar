@@ -18,7 +18,6 @@ class _GeneralSettingsCardState
   bool loaded = false;
 
   String language = "fa";
-  String currency = "IRR";
   String timezone = "Asia/Tehran";
   String calendar = "jalali";
 
@@ -52,7 +51,6 @@ class _GeneralSettingsCardState
 
         if (!loaded) {
           language = data["language"] ?? "fa";
-          currency = data["currency"] ?? "IRR";
           timezone = data["timezone"] ?? "Asia/Tehran";
           calendar = data["calendar"] ?? "jalali";
           loaded = true;
@@ -107,30 +105,9 @@ class _GeneralSettingsCardState
 
                 const SizedBox(height: 16),
 
-                DropdownButtonFormField<String>(
-                  value: currency,
-                  decoration: const InputDecoration(
-                    labelText: "واحد پول",
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-
-                    DropdownMenuItem(
-                      value: "IRR",
-                      child: Text("ریال"),
-                    ),
-
-                    DropdownMenuItem(
-                      value: "TOMAN",
-                      child: Text("تومان"),
-                    ),
-
-                  ],
-                  onChanged: (v) {
-                    setState(() {
-                      currency = v!;
-                    });
-                  },
+                const InputDecorator(
+                  decoration: InputDecoration(labelText: "واحد پول"),
+                  child: Text("ریال"),
                 ),
 
                 const SizedBox(height: 16),
@@ -203,7 +180,7 @@ class _GeneralSettingsCardState
 
                         language: language,
 
-                        currency: currency,
+                        currency: "IRR",
 
                         timezone: timezone,
 

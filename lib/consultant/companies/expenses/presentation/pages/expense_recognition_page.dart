@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/domain/payroll_expense.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
@@ -313,14 +314,21 @@ class _ExpenseRecognitionContent extends ConsumerWidget {
                   onBack: () => context.pop(),
                 ),
                 const SizedBox(height: 18),
-                summaryAsync.when(
-                  loading: () => const _SummaryLoading(),
-                  error:
-                      (error, stack) =>
-                          _SummaryError(message: error.toString()),
-                  data: (summary) => _SummaryCards(summary: summary),
-                ),
-                const SizedBox(height: 18),
+                if (isClosed) ...[
+                  if (recognitions.isEmpty) const Text('در این دوره هزینه‌ای ثبت نشده است.'),
+                  for (final row in recognitions)
+                    Card(child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        ReviewAmounts(amounts: [(
+                          row['expense_categories']?['name']?.toString() ?? 'سرفصل هزینه',
+                          num.tryParse('${row['amount']}') ?? 0,
+                        )]),
+                        if (row['description']?.toString().trim().isNotEmpty == true)
+                          Text(row['description'].toString()),
+                      ]),
+                    )),
+                ] else
                 categoriesAsync.when(
                   loading:
                       () => const SizedBox(
@@ -351,6 +359,14 @@ class _ExpenseRecognitionContent extends ConsumerWidget {
                   },
                 ),
                 const SizedBox(height: 24),
+                summaryAsync.when(
+                  loading: () => const _SummaryLoading(),
+                  error:
+                      (error, stack) =>
+                          _SummaryError(message: error.toString()),
+                  data: (summary) => _SummaryCards(summary: summary),
+                ),
+                const SizedBox(height: 18),
                 if (!isClosed) _BottomSaveBar(saving: saving, onSave: onSave),
               ],
             ),

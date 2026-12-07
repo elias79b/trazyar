@@ -133,15 +133,9 @@ class _PeriodsContentState extends ConsumerState<_PeriodsContent> {
       ),
       (
         'تأیید نهایی',
-        count('consultant_approved'),
+        count('consultant_approved') + count('paid'),
         Icons.verified_outlined,
         Colors.teal.shade700,
-      ),
-      (
-        'پرداخت شده',
-        count('paid'),
-        Icons.payments_outlined,
-        Colors.green.shade700,
       ),
     ];
     return ListView(
@@ -284,7 +278,9 @@ class _PeriodsContentState extends ConsumerState<_PeriodsContent> {
           return false;
         }
       } else {
-        if (period == null || period.status != _statusFilter) {
+        if (period == null ||
+            (period.status != _statusFilter &&
+             !(_statusFilter == 'consultant_approved' && period.status == 'paid'))) {
           return false;
         }
       }
@@ -510,7 +506,7 @@ class _FiltersBar extends StatelessWidget {
         'ceo_approved': 'تأیید مدیرعامل',
         'pending_consultant': 'در انتظار مشاور',
         'consultant_approved': 'تأیید نهایی',
-        'paid': 'پرداخت‌شده',
+
         'cancelled': 'لغوشده',
       };
       return Wrap(
@@ -776,7 +772,7 @@ class _StatusBadge extends StatelessWidget {
 
       case 'paid':
         return _badge(
-          text: 'پرداخت شده',
+          text: 'تأیید نهایی',
           icon: Icons.payments_rounded,
           foreground: Colors.green.shade800,
           background: Colors.green.shade50,

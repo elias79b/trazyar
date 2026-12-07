@@ -390,11 +390,6 @@ class _YearSummary extends StatelessWidget {
             value: fiscalYear.approvedMonths.toString(),
             icon: Icons.verified_outlined,
           ),
-          _SummaryCard(
-            title: 'پرداخت شده',
-            value: fiscalYear.paidMonths.toString(),
-            icon: Icons.payments_outlined,
-          ),
         ];
 
         if (narrow) {

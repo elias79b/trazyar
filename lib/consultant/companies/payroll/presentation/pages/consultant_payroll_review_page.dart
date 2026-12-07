@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import '../../data/payroll_cost_center_record_provider.dart';
@@ -199,7 +200,7 @@ class _ConsultantPayrollReviewPageState
       'pending_consultant' => 'ارسال‌شده برای بررسی',
       'consultant_approved' => 'تأیید نهایی شده',
       'draft' => 'پیش‌نویس',
-      'paid' => 'پرداخت شده',
+      'paid' => 'تأیید نهایی',
       'pending_ceo' => 'در انتظار مدیرعامل',
       'ceo_approved' => 'تأیید مدیرعامل',
       'cancelled' => 'لغو شده',
@@ -222,7 +223,7 @@ class _ConsultantPayrollReviewPageState
     }.contains(period.normalizedStatus);
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: (units.isEmpty ? data.records.length : units.length) + 1,
+      itemCount: (units.isEmpty ? data.records.length : units.length) + 2,
       itemBuilder: (context, index) {
         if (index == 0) {
           return Card(
@@ -239,26 +240,6 @@ class _ConsultantPayrollReviewPageState
                   const SizedBox(height: 8),
                   Text(status, style: const TextStyle(color: Brand.slate)),
                   const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 22,
-                    runSpacing: 8,
-                    children: [
-                      if (units.isEmpty) ...[
-                        Text('${count.format(data.records.length)} سند حقوق'),
-                        Text(
-                          'جمع خالص ${money.format(data.totalNetSalary)} ریال',
-                        ),
-                      ] else ...[
-                        Text('${count.format(units.length)} واحد'),
-                        Text('جمع هزینهٔ حقوق ${money.format(unitTotal)} ریال'),
-                        Text(
-                          net == null
-                              ? 'خالص پرداختی همهٔ واحدها کامل نیست.'
-                              : 'جمع خالص پرداختی ${money.format(net)} ریال',
-                        ),
-                      ],
-                    ],
-                  ),
                   if (period.normalizedStatus == 'pending_consultant') ...[
                     const SizedBox(height: 16),
                     Wrap(
@@ -289,41 +270,55 @@ class _ConsultantPayrollReviewPageState
             ),
           );
         }
+        final rowCount = units.isEmpty ? data.records.length : units.length;
+        if (index == rowCount + 1) {
+          return PeriodReviewTotals(amounts: [
+            ('ناخالص پرداختی', units.isEmpty ? data.totalGrossSalary
+                : units.fold<double>(0, (sum, unit) => sum + unit.grossPay)),
+            if (units.isEmpty || net != null) ('خالص پرداختی', units.isEmpty ? data.totalNetSalary : net!),
+            ('کل هزینه کارفرما', units.isEmpty ? data.totalPayrollCost : unitTotal),
+          ]);
+        }
         if (units.isNotEmpty) {
           final unit = units[index - 1];
           return Card(
-            child: ListTile(
+            child: ExpansionTile(
               leading: const Icon(Icons.apartment_outlined),
               title: Text(unit.costCenterName ?? 'مرکز هزینه'),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${count.format(unit.employeeCount)} نفر · ${money.format(unit.totalPayrollCost)} ریال هزینهٔ حقوق',
+              subtitle: Text('${count.format(unit.employeeCount)} نفر · ${money.format(unit.totalPayrollCost)} ریال'),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ReviewAmounts(amounts: [
+                  ...unit.breakdown,
+                  if (unit.netPaidAmount != null) ('خالص پرداختی', unit.netPaidAmount!),
+                ]),
+                if (unit.netPaidAmount == null && finalPayroll)
+                  TextButton(
+                    onPressed: _saving ? null : () => _confirmLegacyNet(unit),
+                    child: const Text('تأیید خالص سابقه'),
                   ),
-                  if (unit.netPaidAmount != null)
-                    Text(
-                      'خالص پرداختی ${money.format(unit.netPaidAmount)} ریال',
-                    )
-                  else if (finalPayroll)
-                    TextButton(
-                      onPressed: _saving ? null : () => _confirmLegacyNet(unit),
-                      child: const Text('تأیید خالص سابقه'),
-                    )
-                  else
-                    const Text('خالص پرداختی ثبت نشده'),
-                ],
-              ),
+              ],
             ),
           );
         }
         final record = data.records[index - 1];
         final employee = data.employeeById(record.employeeId);
         return Card(
-          child: ListTile(
+          child: ExpansionTile(
             leading: const Icon(Icons.badge_outlined),
             title: Text(employee?.fullName ?? 'رکورد حقوق'),
             subtitle: Text('خالص حقوق ${money.format(record.netSalary)} ریال'),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              ReviewAmounts(amounts: [
+                ('حقوق پایه', record.baseSalary), ('اضافه‌کاری', record.overtimeAmount),
+                ('پاداش', record.bonusAmount), ('مزایا', record.allowanceAmount),
+                ('ناخالص پرداختی', record.grossSalary), ('بیمه کارکنان', record.employeeInsurance),
+                ('بیمه کارفرما', record.employerInsurance), ('مالیات', record.taxAmount),
+                ('خالص پرداختی', record.netSalary),
+              ]),
+            ],
           ),
         );
       },

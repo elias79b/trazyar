@@ -178,7 +178,7 @@ class PayrollPeriodModel {
         return 'ردشده';
 
       case 'paid':
-        return 'پرداخت‌شده';
+        return 'تأیید نهایی';
 
       case 'cancelled':
         return 'لغوشده';

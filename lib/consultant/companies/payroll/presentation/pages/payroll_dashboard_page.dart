@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
+import 'package:tarazyar/consultant/companies/payroll/data/payroll_cost_center_record_model.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +25,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
   String? _error;
 
   List<_PayrollPeriod> _periods = [];
-  List<_PayrollRecord> _records = [];
+  List<PayrollCostCenterRecordModel> _records = [];
   List<_CostCenterSummary> _costCenters = [];
 
   int _employeeCount = 0;
@@ -34,12 +36,10 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
   double _totalPersonnelCost = 0;
 
   _PayrollPeriod? get _latestPeriod {
-    if (_periods.isEmpty) return null;
-
-    final sorted = List<_PayrollPeriod>.from(_periods)
-      ..sort((a, b) => b.sortKey.compareTo(a.sortKey));
-
-    return sorted.first;
+    final filled = _records.map((record) => record.payrollPeriodId).toSet();
+    return _periods.where((period) =>
+      period.status != 'draft' || filled.contains(period.id),
+    ).lastOrNull ?? _periods.firstOrNull;
   }
 
   @override
@@ -133,7 +133,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
 
     final rows = List<Map<String, dynamic>>.from(response as List);
 
-    _records = rows.map(_PayrollRecord.fromMap).toList();
+    _records = rows.map(PayrollCostCenterRecordModel.fromMap).toList();
   }
 
   Future<void> _loadEmployeeCount() async {
@@ -158,7 +158,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     final Map<String, _CostCenterSummary> centerMap = {};
 
     for (final record in _records) {
-      gross += record.grossSalary;
+      gross += record.grossPay;
       employerInsurance += record.employerInsurance;
       unemploymentInsurance += record.unemploymentInsurance;
 
@@ -167,20 +167,20 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
       if (existing == null) {
         centerMap[record.costCenterId] = _CostCenterSummary(
           id: record.costCenterId,
-          name: record.costCenterName,
+          name: record.costCenterName ?? 'مرکز هزینه',
           code: record.costCenterCode,
           employeeCount: record.employeeCount,
-          grossSalary: record.grossSalary,
+          grossSalary: record.grossPay,
           employerInsurance: record.employerInsurance,
-          totalCost: record.totalPersonnelCost,
+          totalCost: record.totalPayrollCost,
         );
       } else {
         centerMap[record.costCenterId] = existing.copyWith(
           employeeCount: existing.employeeCount + record.employeeCount,
-          grossSalary: existing.grossSalary + record.grossSalary,
+          grossSalary: existing.grossSalary + record.grossPay,
           employerInsurance:
               existing.employerInsurance + record.employerInsurance,
-          totalCost: existing.totalCost + record.totalPersonnelCost,
+          totalCost: existing.totalCost + record.totalPayrollCost,
         );
       }
     }
@@ -199,7 +199,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     _employerInsurance = employerInsurance;
     _unemploymentInsurance = unemploymentInsurance;
 
-    _totalPersonnelCost = gross + employerInsurance + unemploymentInsurance;
+    _totalPersonnelCost = _records.fold(0, (total, record) => total + record.totalPayrollCost);
 
     _costCenters =
         centerMap.values.toList()
@@ -207,39 +207,28 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
   }
 
   List<_PeriodChartData> _buildPeriodChartData() {
-    final map = <String, _PeriodChartData>{};
-
-    for (final period in _periods) {
-      map[period.id] = _PeriodChartData(period: period);
-    }
-
+    final periods = {for (final period in _periods) period.id: period};
+    final map = <int, _PeriodChartData>{};
     for (final record in _records) {
-      final item = map[record.payrollPeriodId];
-
-      if (item == null) continue;
+      final period = periods[record.payrollPeriodId];
+      if (period == null) continue;
+      final item = map.putIfAbsent(period.sortKey, () => _PeriodChartData(period: period));
 
       item.employeeCount += record.employeeCount;
       item.baseSalary += record.baseSalary;
-      item.benefits += record.benefits;
+      item.benefits += record.regularBenefits;
       item.overtime += record.overtimeAmount;
       item.bonus += record.performanceBonus + record.productionIncreaseBonus;
-      item.mission += record.missionAllowance + record.missionTravelCost;
+      item.mission += record.missionAllowance;
 
       item.employerInsurance += record.employerInsurance;
       item.unemploymentInsurance += record.unemploymentInsurance;
 
-      item.grossSalary += record.grossSalary;
-      item.totalCost += record.totalPersonnelCost;
+      item.grossSalary += record.grossPay;
+      item.totalCost += record.totalPayrollCost;
 
-      item.benefitsForEmployer +=
-          record.senioritySalary +
-          record.mealAllowance +
-          record.housingAllowance +
-          record.maritalAllowance +
-          record.monthlySeniorityBenefit +
-          record.monthlyEndServiceBonus +
-          record.employerInsurance +
-          record.unemploymentInsurance;
+      item.benefitsForEmployer += record.totalAllowances;
+      item.employerObligations += record.totalEmployerCosts;
     }
 
     final result =
@@ -257,7 +246,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _TrendPoint(
-            label: '${item.period.shortTitle} ${item.period.year}',
+            label: fiscalChartLabel(item.period.year, item.period.month),
             value: item.grossSalary,
             secondaryValue: item.employeeCount.toDouble(),
           ),
@@ -269,8 +258,9 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _TrendPoint(
-            label: '${item.period.shortTitle} ${item.period.year}',
+            label: fiscalChartLabel(item.period.year, item.period.month),
             value: item.benefitsForEmployer,
+            secondaryValue: item.employerObligations,
           ),
         )
         .toList();
@@ -280,7 +270,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _CompositionPoint(
-            label: '${item.period.shortTitle} ${item.period.year}',
+            label: fiscalChartLabel(item.period.year, item.period.month),
             base: item.baseSalary,
             benefits: item.benefits,
             overtime: item.overtime,
@@ -297,7 +287,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
           item.totalCost == 0 ? 0.0 : (item.overtime / item.totalCost * 100.0);
 
       return _TrendPoint(
-        label: '${item.period.shortTitle} ${item.period.year}',
+        label: fiscalChartLabel(item.period.year, item.period.month),
         value: item.overtime,
         secondaryValue: percentage,
       );
@@ -308,10 +298,9 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     return _buildPeriodChartData()
         .map(
           (item) => _TrendPoint(
-            label: '${item.period.shortTitle} ${item.period.year}',
+            label: fiscalChartLabel(item.period.year, item.period.month),
             value: item.employerInsurance,
-            secondaryValue:
-                (item.employerInsurance + item.unemploymentInsurance),
+            secondaryValue: item.unemploymentInsurance,
           ),
         )
         .toList();
@@ -360,7 +349,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
       case 'rejected':
         return 'رد شده';
       case 'paid':
-        return 'پرداخت شده';
+        return 'تأیید نهایی';
       case 'cancelled':
         return 'لغو شده';
       default:
@@ -649,21 +638,21 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
             _KpiCard(
               title: 'جمع حقوق و مزایای ناخالص',
               value: _formatMoney(_grossSalary),
-              unit: 'تومان',
+              unit: 'ریال',
               icon: Icons.account_balance_wallet_outlined,
               iconColor: const Color(0xFF3475C4),
             ),
             _KpiCard(
               title: 'جمع تعهدات کارفرما',
               value: _formatMoney(_employerInsurance + _unemploymentInsurance),
-              unit: 'تومان',
+              unit: 'ریال',
               icon: Icons.verified_user_outlined,
               iconColor: const Color(0xFF7651B8),
             ),
             _KpiCard(
               title: 'هزینه کل پرسنلی',
               value: _formatMoney(_totalPersonnelCost),
-              unit: 'تومان',
+              unit: 'ریال',
               icon: Icons.bar_chart_rounded,
               iconColor: const Color(0xFFE27832),
             ),
@@ -727,20 +716,14 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
         ].contains(status),
       ),
       _WorkflowStep(
-        title: 'تأیید مشاور',
-        subtitle: 'بررسی نهایی',
+        title: 'تأیید نهایی',
+        subtitle: 'بررسی مشاور',
         active: [
           'pending_consultant',
           'consultant_approved',
           'paid',
         ].contains(status),
         done: ['consultant_approved', 'paid'].contains(status),
-      ),
-      _WorkflowStep(
-        title: 'پرداخت',
-        subtitle: 'ثبت پرداخت',
-        active: status == 'paid',
-        done: status == 'paid',
       ),
     ];
 
@@ -989,11 +972,12 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
         ),
       ),
       _ChartCard(
-        title: 'روند هزینه مزایای کارفرما',
+        title: 'روند مزایای پرداختی و تعهدات کارفرما',
         child: FinancePeriodChart(
           labels: benefits.map((point) => point.label).toList(),
           series: [
-            FinanceSeries('مزایای کارفرما', Brand.chart[1], benefits.map((point) => point.value).toList(), line: true),
+            FinanceSeries('مزایای پرداختی', Brand.chart[1], benefits.map((point) => point.value).toList()),
+            FinanceSeries('تعهدات کارفرما', Brand.chart[4], benefits.map((point) => point.secondaryValue).toList()),
           ],
         ),
       ),
@@ -1022,12 +1006,12 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
         ),
       ),
       _ChartCard(
-        title: 'روند بیمه و هزینه کارفرما',
+        title: 'روند بیمهٔ کارفرما و بیمهٔ بیکاری',
         child: FinancePeriodChart(
           labels: insurance.map((point) => point.label).toList(),
           series: [
             FinanceSeries('بیمهٔ کارفرما', Brand.chart[1], insurance.map((point) => point.value).toList(), line: true),
-            FinanceSeries('بیمهٔ کارفرما و بیکاری', Brand.chart[4],
+            FinanceSeries('بیمهٔ بیکاری', Brand.chart[4],
               insurance.map((point) => point.secondaryValue).toList(), line: true),
           ],
         ),
@@ -1256,109 +1240,6 @@ class _PayrollPeriod {
   }
 }
 
-class _PayrollRecord {
-  const _PayrollRecord({
-    required this.id,
-    required this.companyId,
-    required this.payrollPeriodId,
-    required this.costCenterId,
-    required this.employeeCount,
-    required this.baseSalary,
-    required this.senioritySalary,
-    required this.mealAllowance,
-    required this.housingAllowance,
-    required this.maritalAllowance,
-    required this.overtimeAmount,
-    required this.missionAllowance,
-    required this.performanceBonus,
-    required this.productionIncreaseBonus,
-    required this.monthlySeniorityBenefit,
-    required this.monthlyEndServiceBonus,
-    required this.missionTravelCost,
-    required this.employerInsurance,
-    required this.unemploymentInsurance,
-    required this.costCenterName,
-    required this.costCenterCode,
-  });
-
-  final String id;
-  final String companyId;
-  final String payrollPeriodId;
-  final String costCenterId;
-
-  final int employeeCount;
-
-  final double baseSalary;
-  final double senioritySalary;
-  final double mealAllowance;
-  final double housingAllowance;
-  final double maritalAllowance;
-  final double overtimeAmount;
-  final double missionAllowance;
-  final double performanceBonus;
-  final double productionIncreaseBonus;
-  final double monthlySeniorityBenefit;
-  final double monthlyEndServiceBonus;
-  final double missionTravelCost;
-  final double employerInsurance;
-  final double unemploymentInsurance;
-
-  final String costCenterName;
-  final String? costCenterCode;
-
-  double get benefits =>
-      senioritySalary +
-      mealAllowance +
-      housingAllowance +
-      maritalAllowance +
-      monthlySeniorityBenefit +
-      monthlyEndServiceBonus;
-
-  double get bonus => performanceBonus + productionIncreaseBonus;
-
-  double get mission => missionAllowance + missionTravelCost;
-
-  double get grossSalary =>
-      baseSalary + benefits + overtimeAmount + bonus + mission;
-
-  double get totalPersonnelCost =>
-      grossSalary + employerInsurance + unemploymentInsurance;
-
-  factory _PayrollRecord.fromMap(Map<String, dynamic> map) {
-    Map<String, dynamic> center = {};
-
-    final raw = map['cost_centers'];
-
-    if (raw is Map) {
-      center = Map<String, dynamic>.from(raw);
-    }
-
-    return _PayrollRecord(
-      id: map['id']?.toString() ?? '',
-      companyId: map['company_id']?.toString() ?? '',
-      payrollPeriodId: map['payroll_period_id']?.toString() ?? '',
-      costCenterId: map['cost_center_id']?.toString() ?? '',
-      employeeCount: _toInt(map['employee_count']),
-      baseSalary: _toDouble(map['base_salary']),
-      senioritySalary: _toDouble(map['seniority_salary']),
-      mealAllowance: _toDouble(map['meal_allowance']),
-      housingAllowance: _toDouble(map['housing_allowance']),
-      maritalAllowance: _toDouble(map['marital_allowance']),
-      overtimeAmount: _toDouble(map['overtime_amount']),
-      missionAllowance: _toDouble(map['mission_allowance']),
-      performanceBonus: _toDouble(map['performance_bonus']),
-      productionIncreaseBonus: _toDouble(map['production_increase_bonus']),
-      monthlySeniorityBenefit: _toDouble(map['monthly_seniority_benefit']),
-      monthlyEndServiceBonus: _toDouble(map['monthly_end_service_bonus']),
-      missionTravelCost: _toDouble(map['mission_travel_cost']),
-      employerInsurance: _toDouble(map['employer_insurance']),
-      unemploymentInsurance: _toDouble(map['unemployment_insurance']),
-      costCenterName: center['name']?.toString() ?? 'مرکز هزینه',
-      costCenterCode: center['code']?.toString(),
-    );
-  }
-}
-
 class _PeriodChartData {
   _PeriodChartData({required this.period});
 
@@ -1378,6 +1259,7 @@ class _PeriodChartData {
   double grossSalary = 0;
   double totalCost = 0;
   double benefitsForEmployer = 0;
+  double employerObligations = 0;
 }
 
 class _CostCenterSummary {

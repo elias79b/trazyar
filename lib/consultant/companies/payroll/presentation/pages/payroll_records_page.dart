@@ -1210,7 +1210,7 @@ String _periodTitle(PayrollPeriodModel period) {
 }
 
 String _formatMoney(num value) {
-  return '${_toPersianDigits(formatAccountingAmount(value))} تومان';
+  return '${_toPersianDigits(formatAccountingAmount(value))} ریال';
 }
 
 String _toPersianDigits(String value) {
@@ -1266,7 +1266,7 @@ List<String> _availableNextStatuses(String status) {
       return ['consultant_approved', 'rejected'];
 
     case 'consultant_approved':
-      return ['paid'];
+      return [];
 
     case 'rejected':
       return ['draft', 'cancelled'];
@@ -1301,7 +1301,7 @@ String _statusTitle(String status) {
       return 'رد شده';
 
     case 'paid':
-      return 'پرداخت شده';
+      return 'تأیید نهایی';
 
     case 'cancelled':
       return 'لغو شده';

@@ -262,9 +262,9 @@ class _CompanyAdminExpensePeriodDetailsPageState
                         children: [
                           _header(),
                           const SizedBox(height: 18),
-                          _periodSummary(),
-                          const SizedBox(height: 18),
                           _recognitionSection(),
+                          const SizedBox(height: 18),
+                          _periodSummary(),
                           const SizedBox(height: 18),
                           _workflowSection(),
                         ],

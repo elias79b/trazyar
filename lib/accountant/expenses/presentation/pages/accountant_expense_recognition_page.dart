@@ -841,26 +841,59 @@ class _AccountantExpenseRecognitionPageState
             style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 18),
-          if (!data.categories.any((item) =>
-              item.isPayroll && data.recognitionForCategory(item.id) != null))
-            const ListTile(
-              leading: Icon(Icons.lock_outline),
-              title: Text('هزینهٔ حقوق و دستمزد'),
-              subtitle: Text('خالص پرداختی پس از تأیید نهایی حقوق همین ماه خودکار ثبت می‌شود.'),
-            ),
+          _payrollExpense(data),
+          const SizedBox(height: 12),
           if (data.categories.isEmpty)
             _emptyCategories()
           else
-            ...data.categories.where((item) =>
-                !item.isPayroll || data.recognitionForCategory(item.id) != null).map(
-                  (category) =>
-                  _categoryRow(context, data, category, isEditable, isMobile),
+            ...data.categories.where((item) => !item.isPayroll).map(
+              (category) => _categoryRow(context, data, category, isEditable, isMobile),
             ),
           if (isEditable) ...[
             const SizedBox(height: 12),
             _buildSubmitButton(context, data),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _payrollExpense(AccountantExpenseRecognitionData data) {
+    final category = data.categories.where((item) =>
+      item.isPayroll && data.recognitionForCategory(item.id) != null,
+    ).firstOrNull;
+    final entry = category == null ? null : data.recognitionForCategory(category.id);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: const Color(0xffedf2fa),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Icon(Icons.account_balance_wallet_outlined, size: 20),
+                Text('حقوق و دستمزد', style: TextStyle(fontWeight: FontWeight.w800)),
+                Chip(label: Text('ثبت سیستمی')),
+              ],
+            ),
+            Text(entry != null && !((entry.description ?? '').contains('ناخالص'))
+                ? 'مبلغ ثبت‌شده در این دوره'
+                : 'ناخالص پرداختی حقوق این دوره'),
+            if (entry != null)
+              SelectableText(
+                '${_formatNumber(entry.amount)} ریال',
+                style: Theme.of(context).textTheme.titleLarge,
+              )
+            else
+              const Text('پس از تأیید نهایی حقوق همین ماه به هزینه اضافه می‌شود.'),
+            if (entry?.description != null && !entry!.description!.contains('ناخالص'))
+              Text(entry.description!),
+          ],
+        ),
       ),
     );
   }
@@ -873,16 +906,6 @@ class _AccountantExpenseRecognitionPageState
       bool isMobile,
       ) {
     final recognition = data.recognitionForCategory(category.id);
-    if (category.isPayroll) {
-      return ListTile(
-        leading: const Icon(Icons.lock_outline),
-        title: Text(category.name),
-        subtitle: Text(recognition?.description ??
-            'مبلغ ذخیره‌شده برای حقوق و دستمزد'),
-        trailing: Text('${_formatNumber(recognition?.amount ?? 0)} ریال'),
-      );
-    }
-
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: EdgeInsets.all(isMobile ? 13 : 16),

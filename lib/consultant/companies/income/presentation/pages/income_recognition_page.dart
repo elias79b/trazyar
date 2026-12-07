@@ -1,3 +1,5 @@
+import 'package:tarazyar/consultant/companies/income/presentation/widgets/income_review_breakdown.dart';
+import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/shared/presentation/widgets/rial_input.dart';
 import 'package:flutter/material.dart';
@@ -494,14 +496,35 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
               onChanged: () => ref.invalidate(incomeFiscalPeriodProvider(widget.periodId)),
             ),
           const SizedBox(height: 18),
-          _buildSummary(
-            total: _total,
-            operational: operational,
-            nonOperational: nonOperational,
-          ),
-          const SizedBox(height: 24),
           if (isClosed) const _ClosedPeriodBanner(),
           if (isClosed) const SizedBox(height: 18),
+          if (status != 'open') ...[
+            if (recognitions.isEmpty) const Text('در این دوره درآمدی ثبت نشده است.'),
+            for (final row in recognitions)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ReviewAmounts(amounts: [(
+                        row['income_categories']?['name']?.toString() ?? 'سرفصل درآمد',
+                        num.tryParse('${row['amount']}') ?? 0,
+                      )]),
+                      IncomeReviewBreakdown(companyId: widget.companyId, raw: row['breakdown']),
+                      if (row['description']?.toString().trim().isNotEmpty == true)
+                        Text(row['description'].toString()),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+            PeriodReviewTotals(amounts: [
+              ('عملیاتی', recognitions.where((row) => row['income_categories']?['category_type'] != 'non_operational')
+                  .fold<num>(0, (total, row) => total + (num.tryParse('${row['amount']}') ?? 0))),
+              ('کل درآمد', recognitions.fold<num>(0, (total, row) => total + (num.tryParse('${row['amount']}') ?? 0))),
+            ]),
+          ] else ...[
           _buildSection(
             context,
             title: 'درآمدهای عملیاتی',
@@ -520,6 +543,13 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
             enabled: canEdit,
           ),
           const SizedBox(height: 24),
+          _buildSummary(
+            total: _total,
+            operational: operational,
+            nonOperational: nonOperational,
+          ),
+          const SizedBox(height: 24),
+          ],
           _buildBottomActions(
             context,
             categories: categories,

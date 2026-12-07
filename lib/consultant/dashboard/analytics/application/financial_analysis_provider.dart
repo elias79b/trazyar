@@ -1,3 +1,4 @@
+import 'package:tarazyar/consultant/companies/data/company_cash_snapshot.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,46 +8,10 @@ final financialAnalysisProvider = FutureProvider.family<
     FinancialAnalysisData, String>((ref, companyId) async {
   final client = Supabase.instance.client;
 
-  // آخرین دوره نقد و بانک؛ موجودی‌ها در جداول دوره‌ای نگهداری می‌شوند.
-  final periodRows = await client
-      .from('cash_fiscal_periods')
-      .select('id, year, month')
-      .eq('company_id', companyId)
-      .order('year', ascending: false)
-      .order('month', ascending: false)
-      .limit(1);
-
-  final String? cashPeriodId = periodRows.isEmpty
-      ? null
-      : periodRows.first['id']?.toString();
-
-  final results = await Future.wait([
+  final results = await Future.wait<dynamic>([
     loadCompanyFinancialRows(client, companyId, CompanyMovement.income),
     loadCompanyFinancialRows(client, companyId, CompanyMovement.expense),
-    if (cashPeriodId != null)
-      client
-          .from('bank_account_periods')
-          .select('closing_balance')
-          .eq('company_id', companyId)
-          .eq('period_id', cashPeriodId)
-    else
-      Future.value(<Map<String, dynamic>>[]),
-    if (cashPeriodId != null)
-      client
-          .from('cash_box_periods')
-          .select('closing_balance')
-          .eq('company_id', companyId)
-          .eq('period_id', cashPeriodId)
-    else
-      Future.value(<Map<String, dynamic>>[]),
-    if (cashPeriodId != null)
-      client
-          .from('petty_cash_periods')
-          .select('closing_balance')
-          .eq('company_id', companyId)
-          .eq('period_id', cashPeriodId)
-    else
-      Future.value(<Map<String, dynamic>>[]),
+    loadCompanyCashSnapshot(client, companyId),
     client
         .from('bank_loans')
         .select('remaining_amount')
@@ -73,18 +38,19 @@ final financialAnalysisProvider = FutureProvider.family<
 
   final income = results[0] as CompanyFinancialRows;
   final expense = results[1] as CompanyFinancialRows;
+  final balances = results[2] as CompanyCashSnapshot;
   return FinancialAnalysisData.fromRaw(
     incomeRows: income.rows,
     incomeSettlementRows: income.historicalRows,
     expenseRows: expense.rows,
-    bankRows: _rows(results[2]),
-    cashRows: _rows(results[3]),
-    pettyRows: _rows(results[4]),
-    loanRows: _rows(results[5]),
-    receivedCheckRows: _rows(results[6]),
-    paidCheckRows: _rows(results[7]),
-    employeeRows: _rows(results[8]),
-    payrollRows: _rows(results[9]),
+    bankRows: balances.bank,
+    cashRows: balances.cash,
+    pettyRows: balances.petty,
+    loanRows: _rows(results[3]),
+    receivedCheckRows: _rows(results[4]),
+    paidCheckRows: _rows(results[5]),
+    employeeRows: _rows(results[6]),
+    payrollRows: _rows(results[7]),
   );
 });
 

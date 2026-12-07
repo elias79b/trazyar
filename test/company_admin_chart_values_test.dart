@@ -2,9 +2,79 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:tarazyar/company_admin/payroll/application/company_admin_payroll_dashboard_provider.dart';
+import 'package:tarazyar/consultant/companies/payroll/data/payroll_cost_center_record_model.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
 void main() {
+  test('ناخالص حقوق از ذخایر، ایاب‌وذهاب و دو سهم بیمه جداست', () {
+    final unit = PayrollCostCenterRecordModel.fromMap({
+      'base_salary': 1000.25,
+      'seniority_salary': 50,
+      'overtime_amount': 22,
+      'mission_allowance': 20,
+      'monthly_seniority_benefit': 30,
+      'monthly_end_service_bonus': 15,
+      'mission_travel_cost': 12,
+      'employer_insurance': 180,
+      'unemployment_insurance': 30,
+      'net_paid_amount': 950,
+    });
+    expect(unit.grossPay, 1092.25);
+    expect(unit.totalAllowances, 92);
+    expect(unit.totalEmployerCosts, 210);
+    expect(unit.totalPayrollCost, 1359.25);
+  });
+
+  testWidgets('تغییر بازه روی موبایل مبلغ و برچسب همان ماه را نشان می‌دهد', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FinancePeriodChart(
+            labels: [
+              for (var month = 1; month <= 6; month++)
+                fiscalChartLabel(1405, month),
+            ],
+            series: const [
+              FinanceSeries('گردش', Colors.blue, [
+                100,
+                200,
+                300,
+                400,
+                500,
+                600,
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final recent = TooltipArgs(0, null, 0, 0);
+    tester
+        .widget<SfCartesianChart>(find.byType(SfCartesianChart))
+        .onTooltipRender!(recent);
+    expect(recent.header, 'خرداد 05');
+    expect(recent.text, 'گردش\n300 ریال');
+
+    await tester.tap(find.byTooltip('دوره‌های قدیمی‌تر'));
+    await tester.pumpAndSettle();
+    final first = TooltipArgs(0, null, 0, 0);
+    tester
+        .widget<SfCartesianChart>(find.byType(SfCartesianChart))
+        .onTooltipRender!(first);
+    expect(first.header, 'فروردین 05');
+    expect(first.text, 'گردش\n100 ریال');
+    expect(tester.takeException(), isNull);
+  });
+
   test('حقوق واحدی به‌تنهایی مبنای هزینه، تعداد و سرانه است', () {
     final actual = PayrollDashboardMonthlyData.fromPeriod(
       period: const PayrollDashboardPeriod(
