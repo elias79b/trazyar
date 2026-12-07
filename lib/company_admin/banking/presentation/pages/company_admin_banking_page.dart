@@ -281,15 +281,35 @@ class _BankingDashboard
             : null,
     ];
     return _ChartCard(
-      title: 'گردش بدهکار و بستانکار',
+      title: 'روند ماندهٔ دفاتر بانک',
       child: FinancePeriodChart(
         labels: _monthLabels,
         series: [
-          FinanceSeries('بدهکار', Brand.chart[1], reported(data.debitValues)),
+          FinanceSeries(
+            'جمع بدهکار با ماندهٔ اول دوره',
+            Brand.chart[1],
+            reported([
+              for (final (index, debit) in data.debitValues.indexed)
+                bankDebitTotal(data.openingValues[index], debit),
+            ]),
+          ),
           FinanceSeries(
             'بستانکار',
             Brand.chart[4],
             reported(data.creditValues),
+          ),
+          FinanceSeries(
+            'ماندهٔ دفاتر بانک',
+            Brand.chart[2],
+            reported([
+              for (final (index, debit) in data.debitValues.indexed)
+                bankLedgerBalance(
+                  data.openingValues[index],
+                  debit,
+                  data.creditValues[index],
+                ),
+            ]),
+            line: true,
           ),
         ],
       ),

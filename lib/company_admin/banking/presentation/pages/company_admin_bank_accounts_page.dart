@@ -55,7 +55,8 @@ class _BankAccountsContent extends ConsumerWidget {
 
     final totalDebit = accounts.fold<double>(
       0,
-          (sum, account) => sum + account.debitTurnover,
+      (sum, account) =>
+          sum + bankDebitTotal(account.openingBalance, account.debitTurnover),
     );
 
     final totalCredit = accounts.fold<double>(
@@ -246,7 +247,7 @@ class _SummaryCards extends StatelessWidget {
             SizedBox(
               width: cardWidth,
               child: _SummaryCard(
-                title: 'گردش بدهکار',
+                title: 'جمع بدهکار با ماندهٔ اول دوره',
                 value: _money(totalDebit),
                 icon: Icons.arrow_downward,
               ),
@@ -373,7 +374,7 @@ class _AccountsTable extends StatelessWidget {
               label: Text('شماره حساب'),
             ),
             DataColumn(
-              label: Text('مانده افتتاحیه'),
+              label: Text('ماندهٔ اول دوره'),
             ),
             DataColumn(
               label: Text('گردش بدهکار'),

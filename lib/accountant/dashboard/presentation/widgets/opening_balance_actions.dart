@@ -38,10 +38,10 @@ class OpeningBalanceActions extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             hasManual
-                ? 'مانده بر اساس اسناد افتتاحیهٔ دستی ثبت می‌شود.'
+                ? 'ماندهٔ اول دوره به‌صورت دستی ثبت شده است.'
                 : hasTransferred
                 ? 'مانده از اسفند سال قبل منتقل شده است.'
-                : 'اگر نخستین سال ثبت اطلاعات است، ماندهٔ افتتاحیه را دستی وارد کنید.',
+                : 'اگر نخستین سال ثبت اطلاعات است، ماندهٔ اول دوره را دستی وارد کنید.',
           ),
           const SizedBox(height: 8),
           Wrap(

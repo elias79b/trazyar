@@ -60,7 +60,7 @@ Future<CompanyCashHistory> loadCompanyCashHistory(
         .from('cash_fiscal_periods')
         .select(
           'id,year,month,status,loan_closing_balance,'
-          'bank_account_periods(period_id,bank_account_id,closing_balance,debit_turnover,credit_turnover,discrepancy),'
+          'bank_account_periods(period_id,bank_account_id,opening_balance,closing_balance,debit_turnover,credit_turnover,discrepancy),'
           'cash_box_periods(period_id,closing_balance,discrepancy),'
           'petty_cash_periods(period_id,closing_balance,discrepancy)',
         )

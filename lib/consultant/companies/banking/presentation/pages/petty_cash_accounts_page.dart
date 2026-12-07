@@ -241,7 +241,7 @@ class _PettyCashAccountsPageState extends ConsumerState<PettyCashAccountsPage> {
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'موجودی افتتاحیه، دریافت، پرداخت، مانده دفاتر و مغایرت در دوره‌های مالی ثبت می‌شوند.',
+                                'موجودی اول دوره، دریافت، پرداخت، مانده دفاتر و مغایرت در دوره‌های مالی ثبت می‌شوند.',
                                 style: TextStyle(
                                   fontSize: 11,
                                   height: 1.6,

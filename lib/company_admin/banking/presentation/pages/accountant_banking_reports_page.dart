@@ -630,10 +630,9 @@ class _AccountantBankingReportsPageState
       'closing_balance',
     );
 
-    final bankDebit =
-    _sum(
-      banks,
-      'debit_turnover',
+    final bankDebit = bankDebitTotal(
+      _sum(banks, 'opening_balance'),
+      _sum(banks, 'debit_turnover'),
     );
 
     final bankCredit =
@@ -971,7 +970,7 @@ class _AccountantBankingReportsPageState
         children: [
           _MetricLine(
             title:
-            'گردش بدهکار بانک',
+            'جمع بدهکار بانک با ماندهٔ اول دوره',
             value: debit,
           ),
           _MetricLine(
@@ -1119,7 +1118,7 @@ class _AccountantBankingReportsPageState
         columns: const [
           'بانک',
           'شماره حساب',
-          'افتتاحیه',
+          'اول دوره',
           'بدهکار',
           'بستانکار',
           'پایانی',
@@ -1264,7 +1263,7 @@ class _AccountantBankingReportsPageState
           : _ReportTable(
         columns: const [
           'عنوان',
-          'افتتاحیه',
+          'اول دوره',
           'دریافت',
           'پرداخت',
           'پایانی',

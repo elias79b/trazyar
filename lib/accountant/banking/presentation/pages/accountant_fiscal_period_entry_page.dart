@@ -584,15 +584,33 @@ class _AccountantFiscalPeriodEntryPageState
                       compact: compact,
                     );
                   }),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'جمع مانده دفاتر · ${_money(_bankControllers.values.fold<double>(0, (total, fields) => total + (double.tryParse(fields['ledger']!.text.replaceAll(',', '')) ?? 0)))} ریال',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
+                  const SizedBox(height: 8),
+                  _bankTotals(data.bankAccounts),
                 ],
               ),
+    );
+  }
+
+  Widget _bankTotals(List<BankAccountPeriodEntry> accounts) {
+    var debit = 0;
+    var ledger = 0;
+    for (final account in accounts) {
+      final fields = _bankControllers[account.bankAccountId]!;
+      debit += accountingCents(bankDebitTotal(
+        _parse(fields['opening']!.text),
+        _parse(fields['debit']!.text),
+      ));
+      final ledgerText = fields['ledger']!.text.replaceAll(',', '');
+      ledger += accountingCents(double.tryParse(ledgerText) ?? 0);
+    }
+    final style = Theme.of(context).textTheme.titleSmall;
+    return Wrap(
+      spacing: 20,
+      runSpacing: 8,
+      children: [
+        Text('جمع بدهکار با ماندهٔ اول دوره · ${_money(debit / 100)} ریال', style: style),
+        Text('جمع ماندهٔ دفاتر · ${_money(ledger / 100)} ریال', style: style),
+      ],
     );
   }
 
@@ -792,7 +810,7 @@ class _AccountantFiscalPeriodEntryPageState
       icon: Icons.account_balance_rounded,
       enabled: enabled,
       children: [
-        _field(fields['opening']!, 'مانده افتتاحیه', enabled, onChanged: (_) => _recalculateBank(fields)),
+        _field(fields['opening']!, 'ماندهٔ اول دوره', enabled, onChanged: (_) => _recalculateBank(fields)),
         _field(fields['debit']!, 'گردش بدهکار', enabled, onChanged: (_) => _recalculateBank(fields)),
         _field(fields['credit']!, 'گردش بستانکار', enabled, onChanged: (_) => _recalculateBank(fields)),
         _field(
@@ -823,7 +841,7 @@ class _AccountantFiscalPeriodEntryPageState
       icon: Icons.point_of_sale_rounded,
       enabled: enabled,
       children: [
-        _field(fields['opening']!, 'مانده افتتاحیه', enabled),
+        _field(fields['opening']!, 'ماندهٔ اول دوره', enabled),
         _field(fields['receipts']!, 'جمع دریافت‌ها', enabled),
         _field(fields['payments']!, 'جمع پرداخت‌ها', enabled),
         _field(
@@ -855,7 +873,7 @@ class _AccountantFiscalPeriodEntryPageState
       icon: Icons.wallet_rounded,
       enabled: enabled,
       children: [
-        _field(fields['opening']!, 'مانده افتتاحیه', enabled),
+        _field(fields['opening']!, 'ماندهٔ اول دوره', enabled),
         _field(fields['receipts']!, 'جمع دریافت‌ها', enabled),
         _field(fields['payments']!, 'جمع پرداخت‌ها', enabled),
         _field(

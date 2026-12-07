@@ -142,7 +142,7 @@ class AccountantIncomeReceivable {
   });
 
   String get titleWithOrigin {
-    if (isManualOpeningBalance) return '$title · افتتاحیهٔ دستی';
+    if (isManualOpeningBalance) return '$title · ماندهٔ اول دوره (ثبت دستی)';
     if (isCarried) return '$title · ماندهٔ سال قبل';
     return title;
   }

@@ -146,6 +146,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       double cash = 0;
       double petty = 0;
       double discrepancy = 0;
+      double opening = 0;
       double debit = 0;
       double credit = 0;
       final hasBalances = bankRows.isNotEmpty || cashRows.isNotEmpty || pettyRows.isNotEmpty;
@@ -156,6 +157,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       for (final row in bankRows) {
         bank += _num(row['closing_balance']);
 
+        opening += _num(row['opening_balance']);
         debit += _num(row['debit_turnover']);
         credit += _num(row['credit_turnover']);
 
@@ -180,6 +182,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
           id: periodId,
           hasBalances: hasBalances,
           hasBank: bankRows.isNotEmpty,
+          opening: opening,
           bankBalance: bank,
           cashBalance: cash,
           pettyBalance: petty,
@@ -595,9 +598,9 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   Widget _buildCharts(bool compact) {
     final charts = [
       _chartCard(
-        title: 'روند خالص گردش بانک',
-        subtitle: 'خالص = گردش بدهکار − گردش بستانکار. اگر بستانکار بیشتر باشد، خالص منفی است.',
-        child: _buildTurnoverChart(),
+        title: 'روند ماندهٔ دفاتر بانک',
+        subtitle: 'ماندهٔ دفاتر = ماندهٔ اول دوره + گردش بدهکار − گردش بستانکار',
+        child: _buildLedgerChart(),
       ),
       _chartCard(
         title: 'تمرکز موجودی بانک‌ها',
@@ -680,14 +683,14 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
   List<String> get _chartPeriods => _periods.map((period) => period.label).toList();
 
-  Widget _buildTurnoverChart() {
+  Widget _buildLedgerChart() {
     final points = _periods.where((item) => item.hasBank).toList();
     return FinancePeriodChart(
       labels: points.map((point) => point.label).toList(),
       series: [
-        FinanceSeries('گردش بدهکار', Brand.chart[1], points.map((point) => point.debit).toList()),
+        FinanceSeries('جمع بدهکار با ماندهٔ اول دوره', Brand.chart[1], points.map((point) => point.debitTotal).toList()),
         FinanceSeries('گردش بستانکار', Brand.chart[3], points.map((point) => point.credit).toList()),
-        FinanceSeries('خالص گردش', Brand.chart[4], points.map((point) => point.netBankTurnover).toList(), line: true),
+        FinanceSeries('ماندهٔ دفاتر بانک', Brand.chart[4], points.map((point) => point.ledgerBalance).toList(), line: true),
       ],
     );
   }
@@ -847,9 +850,11 @@ class _PeriodPoint {
   final String id;
   final bool hasBalances;
   final bool hasBank;
+  final double opening;
   final double debit;
   final double credit;
-  double get netBankTurnover => debit - credit;
+  double get debitTotal => bankDebitTotal(opening, debit);
+  double get ledgerBalance => bankLedgerBalance(opening, debit, credit);
   final double discrepancy;
 
   const _PeriodPoint({
@@ -864,6 +869,7 @@ class _PeriodPoint {
     required this.id,
     required this.hasBalances,
     required this.hasBank,
+    required this.opening,
     required this.debit,
     required this.credit,
     required this.discrepancy,

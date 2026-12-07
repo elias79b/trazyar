@@ -135,6 +135,7 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
         id,
         period_id,
         bank_account_id,
+        opening_balance,
         debit_turnover,
         credit_turnover,
         closing_balance,
@@ -163,6 +164,8 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
   // ============================================================
   // Turnover
   // ============================================================
+
+  final openingValues = List<double>.filled(months.length, 0);
 
   final debitValues =
   List<double>.filled(
@@ -235,6 +238,8 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
         row['closing_balance'],
       );
     }
+
+    openingValues[monthIndex] += _toDouble(row['opening_balance']);
 
     debitValues[monthIndex] +=
         _toDouble(
@@ -562,6 +567,7 @@ FutureProvider<CompanyAdminBankingData>((ref) async {
       },
     ).toList(),
 
+    openingValues: openingValues,
     debitValues: debitValues,
     creditValues: creditValues,
 
@@ -636,6 +642,7 @@ class CompanyAdminBankingData {
   final List<BankBalanceSeries>
   bankBalanceSeries;
 
+  final List<double> openingValues;
   final List<double> debitValues;
   final List<double> creditValues;
 
@@ -679,6 +686,7 @@ class CompanyAdminBankingData {
     this.balancePeriodLabel,
     required this.months,
     required this.bankBalanceSeries,
+    required this.openingValues,
     required this.debitValues,
     required this.creditValues,
     required this.discrepancyValues,

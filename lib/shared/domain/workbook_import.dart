@@ -64,7 +64,7 @@ class WorkbookImport {
   static const bankHeaders = [
     'بانک',
     'شماره/شناسه حساب',
-    'مانده اول ماه',
+    'مانده اول دوره',
     'گردش بدهکار',
     'گردش بستانکار',
     'مانده پایان ماه',
@@ -81,7 +81,11 @@ class WorkbookImport {
       table,
       fields: [
         for (final (index, label) in bankHeaders.indexed)
-          [label, if (index == 1) 'شماره حساب'],
+          [
+            label,
+            if (index == 1) 'شماره حساب',
+            if (index == 2) 'مانده اول ماه',
+          ],
       ],
       requiredColumns: const {0, 1, 2, 3, 4, 5},
       convert: (read) {

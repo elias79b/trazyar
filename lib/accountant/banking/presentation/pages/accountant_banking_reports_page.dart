@@ -197,8 +197,8 @@ class _ReportsContentState extends State<_ReportsContent> {
                     icon: Icons.account_balance_wallet_outlined,
                   ),
                   _KpiCard(
-                    title: 'جمع بدهکار',
-                    value: _money(filteredDebit),
+                    title: 'جمع بدهکار با ماندهٔ اول دوره',
+                    value: _money(bankDebitTotal(filteredOpening, filteredDebit)),
                     icon: Icons.arrow_downward_rounded,
                   ),
                   _KpiCard(

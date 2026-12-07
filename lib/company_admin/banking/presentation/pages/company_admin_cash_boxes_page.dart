@@ -334,7 +334,7 @@ class _CashBoxesTable extends StatelessWidget {
           dataRowMaxHeight: 72,
           columns: const [
             DataColumn(label: Text('نام صندوق')),
-            DataColumn(label: Text('مانده افتتاحیه')),
+            DataColumn(label: Text('ماندهٔ اول دوره')),
             DataColumn(label: Text('دریافت‌ها')),
             DataColumn(label: Text('پرداخت‌ها')),
             DataColumn(label: Text('مانده پایان')),

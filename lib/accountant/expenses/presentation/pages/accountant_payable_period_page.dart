@@ -1450,7 +1450,7 @@ class _AccountantPayablePeriodPageState
                       ),
                     ),
                     if (item['is_manual_opening_balance'] == true)
-                      const Text('افتتاحیهٔ دستی'),
+                      const Text('ماندهٔ اول دوره (ثبت دستی)'),
                     if (item['carried_from_id'] != null)
                       const Text('ماندهٔ سال قبل'),
                     if (dueDate != null)

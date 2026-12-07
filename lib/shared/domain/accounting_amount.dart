@@ -23,6 +23,9 @@ double? parseAccountingAmount(String input) {
 
 int accountingCents(num amount) => (amount * 100).round();
 
+double bankDebitTotal(num opening, num debit) =>
+    bankLedgerBalance(opening, debit, 0);
+
 double bankLedgerBalance(num opening, num debit, num credit) =>
     (accountingCents(opening) +
         accountingCents(debit) -

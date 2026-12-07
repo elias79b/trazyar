@@ -366,7 +366,7 @@ class _BankAccountsPageState
                             ),
                             Expanded(
                               child: Text(
-                                'موجودی افتتاحیه، گردش بدهکار و بستانکار، مانده دفاتر و مغایرت در دوره‌های ماهانه ثبت می‌شوند.',
+                                'موجودی اول دوره، گردش بدهکار و بستانکار، مانده دفاتر و مغایرت در دوره‌های ماهانه ثبت می‌شوند.',
                                 style:
                                 TextStyle(
                                   fontSize:
@@ -1560,7 +1560,7 @@ class _BankAccountsPageState
               Expanded(
                 child:
                 _mobileValue(
-                  'افتتاحیه',
+                  'اول دوره',
                   _money(
                     account
                         .openingBalance,
