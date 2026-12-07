@@ -93,6 +93,9 @@ class WorkspaceAccount {
   final String email;
   final String mobile;
   final String role;
+
+  bool get reviewsFinancialPeriods =>
+      role == 'consultant' || role == 'company_admin';
 }
 
 class WorkspacePreferences {

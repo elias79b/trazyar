@@ -1,4 +1,4 @@
-import 'package:tarazyar/consultant/companies/data/company_cash_snapshot.dart';
+import 'package:tarazyar/consultant/companies/data/company_cash_history.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,7 +11,7 @@ final financialAnalysisProvider = FutureProvider.family<
   final results = await Future.wait<dynamic>([
     loadCompanyFinancialRows(client, companyId, CompanyMovement.income),
     loadCompanyFinancialRows(client, companyId, CompanyMovement.expense),
-    loadCompanyCashSnapshot(client, companyId),
+    loadCompanyCashHistory(client, companyId),
     client
         .from('bank_loans')
         .select('remaining_amount')
@@ -38,7 +38,7 @@ final financialAnalysisProvider = FutureProvider.family<
 
   final income = results[0] as CompanyFinancialRows;
   final expense = results[1] as CompanyFinancialRows;
-  final balances = results[2] as CompanyCashSnapshot;
+  final balances = results[2] as CompanyCashHistory;
   return FinancialAnalysisData.fromRaw(
     incomeRows: income.rows,
     incomeSettlementRows: income.historicalRows,

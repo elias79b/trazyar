@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/application/workspace_providers.dart';
 import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 
 import 'package:flutter/material.dart';
@@ -551,7 +552,7 @@ class _FiltersBar extends StatelessWidget {
   );
 }
 
-class _MonthPeriodCard extends StatelessWidget {
+class _MonthPeriodCard extends ConsumerWidget {
   const _MonthPeriodCard({
     required this.row,
     required this.companyId,
@@ -565,7 +566,9 @@ class _MonthPeriodCard extends StatelessWidget {
   final Future<void> Function(int month) onCreate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(workspaceAccountProvider).valueOrNull;
+    final canEdit = account?.reviewsFinancialPeriods == false;
     final period = row.period;
     return Card(
       margin: EdgeInsets.zero,
@@ -584,7 +587,7 @@ class _MonthPeriodCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                if (period != null)
+                if (period != null && canEdit)
                   PopupMenuButton<String>(
                     tooltip: 'عملیات دوره',
                     onSelected: (action) async {
@@ -631,7 +634,7 @@ class _MonthPeriodCard extends StatelessWidget {
                       )
                       : OutlinedButton.icon(
                         onPressed: () async {
-                          if (period.status == 'draft') {
+                          if (period.status == 'draft' && canEdit) {
                             await Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder:

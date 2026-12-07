@@ -1,3 +1,4 @@
+import 'package:tarazyar/consultant/companies/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
@@ -33,7 +34,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
   double _totalDiscrepancy = 0;
 
-  double _previousLiquidity = 0;
+  int _recordedPeriods = 0;
   double _liquidityChangePercent = 0;
 
   double _bankDebt = 0;
@@ -53,54 +54,12 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     }
 
     try {
-      final results = await Future.wait([
-        _supabase
-            .from('cash_fiscal_periods')
-            .select('id, company_id, year, month, title, status, loan_closing_balance')
-            .eq('company_id', widget.companyId)
-            .order('year', ascending: true)
-            .order('month', ascending: true),
-
-        _supabase
-            .from('bank_account_periods')
-            .select(
-              'id, period_id, bank_account_id, '
-              'opening_balance, debit_turnover, credit_turnover, '
-              'closing_balance, ledger_balance, discrepancy',
-            )
-            .eq('company_id', widget.companyId),
-
-        _supabase
-            .from('cash_box_periods')
-            .select(
-              'id, period_id, cash_box_id, '
-              'opening_balance, total_receipts, total_payments, '
-              'closing_balance, ledger_balance, discrepancy',
-            )
-            .eq('company_id', widget.companyId),
-
-        _supabase
-            .from('petty_cash_periods')
-            .select(
-              'id, period_id, petty_cash_id, '
-              'opening_balance, total_receipts, total_payments, '
-              'closing_balance, ledger_balance, discrepancy',
-            )
-            .eq('company_id', widget.companyId),
+      final results = await Future.wait<dynamic>([
+        loadCompanyCashHistory(_supabase, widget.companyId),
 
         _supabase
             .from('bank_accounts')
             .select('id, bank_name, account_number')
-            .eq('company_id', widget.companyId),
-
-        _supabase
-            .from('cash_boxes')
-            .select('*')
-            .eq('company_id', widget.companyId),
-
-        _supabase
-            .from('petty_cash_accounts')
-            .select('*')
             .eq('company_id', widget.companyId),
 
         _supabase
@@ -113,24 +72,11 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
             .eq('company_id', widget.companyId),
       ]);
 
-      final periods = _maps(results[0]);
-      final banks = _maps(results[1]);
-      final cashBoxes = _maps(results[2]);
-      final pettyCash = _maps(results[3]);
-      final bankAccounts = _maps(results[4]);
-      final cashBoxMasters = _maps(results[5]);
-      final pettyMasters = _maps(results[6]);
-      final loans = _maps(results[7]);
-
+      final history = results[0] as CompanyCashHistory;
       final loaded = _buildDashboardData(
-        periods: periods,
-        banks: banks,
-        cashBoxes: cashBoxes,
-        pettyCash: pettyCash,
-        bankAccounts: bankAccounts,
-        cashBoxMasters: cashBoxMasters,
-        pettyMasters: pettyMasters,
-        loans: loans,
+        history: history,
+        bankAccounts: _maps(results[1]),
+        loans: _maps(results[2]),
       );
 
       if (!mounted) return;
@@ -147,7 +93,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
         _totalDiscrepancy = loaded.totalDiscrepancy;
 
-        _previousLiquidity = loaded.previousLiquidity;
+        _recordedPeriods = loaded.recordedPeriods;
         _liquidityChangePercent = loaded.liquidityChangePercent;
 
         _bankDebt = loaded.bankDebt;
@@ -169,28 +115,17 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   }
 
   _DashboardData _buildDashboardData({
-    required List<Map<String, dynamic>> periods,
-    required List<Map<String, dynamic>> banks,
-    required List<Map<String, dynamic>> cashBoxes,
-    required List<Map<String, dynamic>> pettyCash,
+    required CompanyCashHistory history,
     required List<Map<String, dynamic>> bankAccounts,
-    required List<Map<String, dynamic>> cashBoxMasters,
-    required List<Map<String, dynamic>> pettyMasters,
     required List<Map<String, dynamic>> loans,
   }) {
-    final orderedPeriods = [...periods]..sort((a, b) {
-      final yearCompare = _int(a['year']).compareTo(_int(b['year']));
-
-      if (yearCompare != 0) {
-        return yearCompare;
-      }
-
-      return _int(a['month']).compareTo(_int(b['month']));
-    });
+    final banks = history.bank;
+    final cashBoxes = history.cash;
+    final pettyCash = history.petty;
 
     final points = <_PeriodPoint>[];
 
-    for (final period in orderedPeriods) {
+    for (final period in history.periods) {
       final periodId = period['id']?.toString();
 
       if (periodId == null) continue;
@@ -260,36 +195,20 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     final recorded = points.where((point) => point.hasBalances).toList();
     final latest = recorded.lastOrNull;
     final previous = recorded.length > 1 ? recorded[recorded.length - 2] : null;
-    final latestPeriodId = latest?.id;
-
     final bankSharesMap = <String, double>{};
-
-    if (latestPeriodId != null) {
-      for (final row in banks.where(
-        (row) => row['period_id']?.toString() == latestPeriodId,
-      )) {
-        final bankId = row['bank_account_id']?.toString();
-
-        final master = bankAccounts.where(
-          (item) => item['id']?.toString() == bankId,
-        );
-
-        String bankName = 'بانک';
-
-        if (master.isNotEmpty) {
-          final value = master.first['bank_name']?.toString();
-
-          if (value != null && value.trim().isNotEmpty) {
-            bankName = value;
-          }
-        }
-
-        bankSharesMap[bankName] =
-            (bankSharesMap[bankName] ?? 0) + _num(row['closing_balance']);
-      }
+    final bankNames = {
+      for (final account in bankAccounts)
+        account['id']?.toString(): account['bank_name']?.toString().trim(),
+    };
+    for (final row in banks) {
+      final name = bankNames[row['bank_account_id']?.toString()];
+      final bankName = name == null || name.isEmpty ? 'بانک' : name;
+      bankSharesMap.update(bankName, (amount) => amount + _num(row['closing_balance']),
+          ifAbsent: () => _num(row['closing_balance']));
     }
-
-    final latestBankTotal = latest?.bankBalance ?? 0;
+    final bankTotal = CompanyCashHistory.closingTotal(banks);
+    final cashTotal = CompanyCashHistory.closingTotal(cashBoxes);
+    final pettyTotal = CompanyCashHistory.closingTotal(pettyCash);
 
     final bankShares =
         bankSharesMap.entries
@@ -298,9 +217,9 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
                 name: entry.key,
                 amount: entry.value,
                 percent:
-                    latestBankTotal == 0
+                    bankTotal == 0
                         ? 0
-                        : entry.value / latestBankTotal * 100,
+                        : entry.value / bankTotal * 100,
               ),
             )
             .toList()
@@ -330,7 +249,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
     loanPoints.sort((a, b) => b.remainingAmount.compareTo(a.remainingAmount));
 
-    final totalLiquidity = latest?.totalLiquidity ?? 0;
+    final totalLiquidity = bankTotal + cashTotal + pettyTotal;
 
     final previousLiquidity = previous?.totalLiquidity ?? 0;
 
@@ -339,12 +258,12 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       bankShares: bankShares,
       loans: loanPoints,
       totalLiquidity: totalLiquidity,
-      totalBankLiquidity: latest?.bankBalance ?? 0,
-      totalCashLiquidity: latest?.cashBalance ?? 0,
-      totalPettyCash: latest?.pettyBalance ?? 0,
-      totalDiscrepancy: latest?.discrepancy ?? 0,
-      previousLiquidity: previousLiquidity,
-      liquidityChangePercent: _changePercent(previousLiquidity, totalLiquidity),
+      totalBankLiquidity: bankTotal,
+      totalCashLiquidity: cashTotal,
+      totalPettyCash: pettyTotal,
+      totalDiscrepancy: recorded.fold<double>(0, (total, point) => total + point.discrepancy),
+      recordedPeriods: recorded.length,
+      liquidityChangePercent: _changePercent(previousLiquidity, latest?.totalLiquidity ?? 0),
       bankDebt: bankDebt,
     );
   }
@@ -565,27 +484,27 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   Widget _buildTopCards(bool compact) {
     final cards = [
       _metricCard(
-        title: 'کل نقدینگی',
+        title: 'جمع نقد و بانک دوره‌ها',
         value: _money(_totalLiquidity),
-        subtitle: 'آخرین دوره مالی',
+        subtitle: 'ماندهٔ پایان $_recordedPeriods دورهٔ ثبت‌شده',
         icon: Icons.account_balance_wallet_rounded,
       ),
       _metricCard(
-        title: 'موجودی بانک',
+        title: 'جمع ماندهٔ بانک',
         value: _money(_totalBankLiquidity),
-        subtitle: 'مانده حساب‌های بانکی',
+        subtitle: 'مجموع دوره‌های ثبت‌شده',
         icon: Icons.account_balance_rounded,
       ),
       _metricCard(
-        title: 'موجودی نقد',
+        title: 'جمع ماندهٔ نقد',
         value: _money(_totalCashLiquidity + _totalPettyCash),
-        subtitle: 'صندوق + تنخواه',
+        subtitle: 'صندوق و تنخواه در همهٔ دوره‌ها',
         icon: Icons.payments_rounded,
       ),
       _metricCard(
         title: 'مغایرت',
         value: _money(_totalDiscrepancy),
-        subtitle: 'آخرین دوره',
+        subtitle: 'مجموع دوره‌های ثبت‌شده',
         icon: Icons.compare_arrows_rounded,
         danger: _totalDiscrepancy != 0,
       ),
@@ -682,7 +601,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       ),
       _chartCard(
         title: 'تمرکز موجودی بانک‌ها',
-        subtitle: 'سهم هر بانک از موجودی آخرین دوره',
+        subtitle: 'سهم هر بانک از جمع ماندهٔ پایان دوره‌ها',
         child: _buildBankShareChart(),
       ),
       _chartCard(
@@ -838,7 +757,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
               _summaryItem('بانک', _totalBankLiquidity),
               _summaryItem('صندوق', _totalCashLiquidity),
               _summaryItem('تنخواه', _totalPettyCash),
-              _summaryItem('کل نقدینگی', _totalLiquidity),
+              _summaryItem('جمع ماندهٔ پایان دوره‌ها', _totalLiquidity),
               _summaryItem(
                 'تغییر نسبت به دوره قبل',
                 _liquidityChangePercent,
@@ -982,7 +901,7 @@ class _DashboardData {
 
   final double totalDiscrepancy;
 
-  final double previousLiquidity;
+  final int recordedPeriods;
   final double liquidityChangePercent;
 
   final double bankDebt;
@@ -996,7 +915,7 @@ class _DashboardData {
     required this.totalCashLiquidity,
     required this.totalPettyCash,
     required this.totalDiscrepancy,
-    required this.previousLiquidity,
+    required this.recordedPeriods,
     required this.liquidityChangePercent,
     required this.bankDebt,
   });

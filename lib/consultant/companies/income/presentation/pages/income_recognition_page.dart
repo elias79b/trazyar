@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/application/workspace_providers.dart';
 import 'package:tarazyar/consultant/companies/income/presentation/widgets/income_review_breakdown.dart';
 import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
@@ -144,7 +145,8 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
 
     final access = ref.read(incomeAccessProvider(widget.companyId)).valueOrNull;
 
-    if (access == null || !access.canEnterRecognition) {
+    if (access == null || !access.canEnterRecognition ||
+        ref.read(workspaceAccountProvider).valueOrNull?.reviewsFinancialPeriods != false) {
       _showMessage('شما مجوز ثبت یا ویرایش درآمد را ندارید.', isError: true);
       return;
     }
@@ -342,6 +344,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
   @override
   Widget build(BuildContext context) {
     final accessAsync = ref.watch(incomeAccessProvider(widget.companyId));
+    final account = ref.watch(workspaceAccountProvider).valueOrNull;
 
     return CompanyScaffold(
       companyId: widget.companyId,
@@ -365,7 +368,9 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
               );
             }
 
-            return _buildRecognitionContent(canWrite: access.canEnterRecognition);
+            return _buildRecognitionContent(
+              canWrite: access.canEnterRecognition && account?.reviewsFinancialPeriods == false,
+            );
           },
         ),
       ),

@@ -1,3 +1,5 @@
+import 'package:tarazyar/shared/application/workspace_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tarazyar/shared/presentation/widgets/period_cards_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -7,16 +9,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 import 'cash_monthly_entry_page.dart';
 
-class CashFiscalPeriodsPage extends StatefulWidget {
+class CashFiscalPeriodsPage extends ConsumerStatefulWidget {
   final String companyId;
 
   const CashFiscalPeriodsPage({super.key, required this.companyId});
 
   @override
-  State<CashFiscalPeriodsPage> createState() => _CashFiscalPeriodsPageState();
+  ConsumerState<CashFiscalPeriodsPage> createState() => _CashFiscalPeriodsPageState();
 }
 
-class _CashFiscalPeriodsPageState extends State<CashFiscalPeriodsPage> {
+class _CashFiscalPeriodsPageState extends ConsumerState<CashFiscalPeriodsPage> {
   final SupabaseClient _supabase = Supabase.instance.client;
 
   bool _loading = true;
@@ -177,7 +179,8 @@ class _CashFiscalPeriodsPageState extends State<CashFiscalPeriodsPage> {
       return;
     }
 
-    if (period['status'] != 'open') {
+    final account = ref.read(workspaceAccountProvider).valueOrNull;
+    if (period['status'] != 'open' || account?.reviewsFinancialPeriods != false) {
       await context.push('/consultant/companies/${widget.companyId}/banking/consultant-review/$periodId');
       if (mounted) await _loadYears();
       return;
@@ -253,6 +256,7 @@ class _CashFiscalPeriodsPageState extends State<CashFiscalPeriodsPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(workspaceAccountProvider);
     return CompanyScaffold(
       companyId: widget.companyId,
       currentRoute:

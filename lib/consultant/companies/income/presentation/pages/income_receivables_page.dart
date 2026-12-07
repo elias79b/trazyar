@@ -6,7 +6,6 @@ import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_pe
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:tarazyar/consultant/companies/income/application/income_dashboard_provider.dart';
 import 'package:tarazyar/consultant/companies/income/data/income_receivable_fiscal_provider.dart';
 import 'package:tarazyar/consultant/companies/income/data/income_recognition_provider.dart';
 import 'package:tarazyar/consultant/companies/income/data/income_receivables_provider.dart';
@@ -41,8 +40,6 @@ class IncomeReceivablesPage extends ConsumerStatefulWidget {
 }
 
 class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
-  bool _saving = false;
-
   double _toDouble(dynamic value) {
     if (value == null) return 0;
 
@@ -86,172 +83,6 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
 
   String _money(double value) {
     return '${_formatAmount(value)} ریال';
-  }
-
-  void _message(String text) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Text(text),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
-
-  String _friendlyError(Object error) {
-    final text = error.toString();
-
-    if (text.contains('permission denied')) {
-      return 'دسترسی لازم برای ثبت حساب دریافتنی را ندارید.';
-    }
-
-    if (text.contains('JWT')) {
-      return 'نشست کاربری منقضی شده است. دوباره وارد شوید.';
-    }
-
-    return 'عملیات انجام نشد. دوباره تلاش کنید.';
-  }
-
-  Future<void> _approveReceivable(Map<String, dynamic> row) async {
-    if (row['status']?.toString() != 'submitted_to_consultant') {
-      _message('این حساب در انتظار بررسی مشاور نیست.');
-      return;
-    }
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تأیید حساب دریافتنی'),
-          content: Text(
-            'آیا حساب «${row['title']?.toString() ?? ''}» را تأیید می‌کنید؟',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('انصراف'),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              icon: const Icon(Icons.check_circle_outline),
-              label: const Text('تأیید'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _saving = true);
-    try {
-      await IncomeReceivablesService.approveByConsultant(
-        receivableId: row['id'].toString(),
-      );
-
-      ref.invalidate(incomeReceivablesProvider(widget.periodId));
-      ref.invalidate(incomeReceivablesSummaryProvider(widget.periodId));
-      ref.invalidate(incomeDashboardProvider(widget.companyId));
-
-      _message('حساب دریافتنی تأیید شد.');
-    } catch (error) {
-      _message(_friendlyError(error));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _returnReceivable(Map<String, dynamic> row) async {
-    if (row['status']?.toString() != 'submitted_to_consultant') {
-      _message('این حساب در انتظار بررسی مشاور نیست.');
-      return;
-    }
-
-    final noteController = TextEditingController();
-    try {
-      final note = await showDialog<String>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: AlertDialog(
-            title: const Text('برگشت حساب دریافتنی'),
-            content: SizedBox(
-              width: 440,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'علت برگشت حساب «${row['title']?.toString() ?? ''}» را وارد کنید.',
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: noteController,
-                    autofocus: true,
-                    maxLines: 3,
-                    textDirection: TextDirection.rtl,
-                    decoration: const InputDecoration(
-                      labelText: 'علت برگشت',
-                      hintText: 'توضیح دهید چه چیزی باید اصلاح شود',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('انصراف'),
-              ),
-              FilledButton.icon(
-                onPressed: () {
-                  final value = noteController.text.trim();
-                  if (value.isEmpty) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      const SnackBar(content: Text('علت برگشت را وارد کنید.')),
-                    );
-                    return;
-                  }
-                  Navigator.of(dialogContext).pop(value);
-                },
-                icon: const Icon(Icons.undo_rounded),
-                label: const Text('برگشت به اصلاح'),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      if (note == null || note.trim().isEmpty || !mounted) return;
-
-      setState(() => _saving = true);
-      try {
-        await IncomeReceivablesService.returnByConsultant(
-          receivableId: row['id'].toString(),
-          note: note.trim(),
-        );
-
-        ref.invalidate(incomeReceivablesProvider(widget.periodId));
-        ref.invalidate(incomeReceivablesSummaryProvider(widget.periodId));
-        ref.invalidate(incomeDashboardProvider(widget.companyId));
-
-        _message('حساب برای اصلاح برگشت داده شد.');
-      } catch (error) {
-        _message(_friendlyError(error));
-      } finally {
-        if (mounted) setState(() => _saving = false);
-      }
-    } finally {
-      noteController.dispose();
-    }
   }
 
   @override
@@ -416,9 +247,6 @@ class _IncomeReceivablesPageState extends ConsumerState<IncomeReceivablesPage> {
           else
             _ReceivablesList(
               rows: receivables,
-              saving: _saving,
-              onApprove: _approveReceivable,
-              onReturn: _returnReceivable,
             ),
           const SizedBox(height: 22),
           _SummarySection(
@@ -666,15 +494,9 @@ class _FlowBanner extends StatelessWidget {
 
 class _ReceivablesList extends StatelessWidget {
   final List<Map<String, dynamic>> rows;
-  final bool saving;
-  final Future<void> Function(Map<String, dynamic>) onApprove;
-  final Future<void> Function(Map<String, dynamic>) onReturn;
 
   const _ReceivablesList({
     required this.rows,
-    required this.saving,
-    required this.onApprove,
-    required this.onReturn,
   });
 
   double _toDouble(dynamic value) {
@@ -783,25 +605,7 @@ class _ReceivablesList extends StatelessWidget {
                   ),
                 ),
               ],
-              if (canReview) ...[
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: saving ? null : () => onApprove(row),
-                      icon: const Icon(Icons.check_circle_outline_rounded),
-                      label: const Text('تأیید حساب'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: saving ? null : () => onReturn(row),
-                      icon: const Icon(Icons.undo_rounded),
-                      label: const Text('برگشت برای اصلاح'),
-                    ),
-                  ],
-                ),
-              ],
+
             ],
           ),
         );

@@ -360,7 +360,7 @@ class _LiquidityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _CardShell(
-      title: 'وضعیت نقدینگی',
+      title: 'جمع ماندهٔ نقدینگی دوره‌ها',
       subtitle: 'موجودی فعلی بانک، صندوق و تنخواه',
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -412,7 +412,7 @@ class _LiquidityCard extends StatelessWidget {
               SizedBox(
                 width: itemWidth,
                 child: _LiquidityItem(
-                  title: 'نقدینگی کل',
+                  title: 'جمع ماندهٔ پایان دوره‌ها',
                   value: data.liquidityPart(data.liquidity),
                   icon: Icons.account_balance_wallet_rounded,
                   emphasized: true,

@@ -1,4 +1,4 @@
-import 'package:tarazyar/consultant/companies/data/company_cash_snapshot.dart';
+import 'package:tarazyar/consultant/companies/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
@@ -75,7 +75,7 @@ class CompanyOverviewRepository {
             .select('gross_salary,net_salary,payroll_periods(period_year,period_month)')
             .eq('company_id', companyId),
       ),
-      _loadLiquidity(companyId),
+      loadCompanyCashHistory(_supabase, companyId),
     ]);
 
     final company = results[0] as Map<String, dynamic>;
@@ -88,7 +88,7 @@ class CompanyOverviewRepository {
 
     final payrolls = results[4] as List<Map<String, dynamic>>;
 
-    final liquidity = results[5] as ({double bank, double cash});
+    final liquidity = results[5] as CompanyCashHistory;
     final now = Jalali.now();
     final currentMonthStart = _monthStart(now, 0).toDateTime();
     final nextMonthStart = _monthStart(now, 1).toDateTime();
@@ -167,13 +167,13 @@ class CompanyOverviewRepository {
        بانک
        ----------------------------- */
 
-    final bankBalance = liquidity.bank;
+    final bankBalance = CompanyCashHistory.closingTotal(liquidity.bank);
 
     /* -----------------------------
        صندوق
        ----------------------------- */
 
-    final cashBalance = liquidity.cash;
+    final cashBalance = CompanyCashHistory.closingTotal([...liquidity.cash, ...liquidity.petty]);
 
     final totalLiquidity = bankBalance + cashBalance;
 
@@ -226,7 +226,7 @@ class CompanyOverviewRepository {
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       monthlyPayroll: monthlyPayroll,
-      totalLiquidity: totalLiquidity,
+      totalLiquidity: liquidity.latestLiquidity,
     );
 
     return CompanyOverviewData(
@@ -244,14 +244,6 @@ class CompanyOverviewRepository {
       recentIncomes: recentIncomes,
       recentExpenses: recentExpenses,
       alerts: alerts,
-    );
-  }
-
-  Future<({double bank, double cash})> _loadLiquidity(String companyId) async {
-    final snapshot = await loadCompanyCashSnapshot(_supabase, companyId);
-    return (
-      bank: _sumAmount(snapshot.bank, const ['closing_balance']),
-      cash: _sumAmount([...snapshot.cash, ...snapshot.petty], const ['closing_balance']),
     );
   }
 
@@ -796,7 +788,7 @@ class _LiquidityBadge extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'نقدینگی شرکت',
+            'جمع نقد و بانک دوره‌ها',
             style: TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 2),
@@ -846,9 +838,9 @@ class _KpiGrid extends StatelessWidget {
 
         final cards = [
           _CompactKpiCard(
-            title: 'موجودی بانک و نقد',
+            title: 'جمع ماندهٔ بانک و نقد',
             value: '${_formatAmount(data.totalLiquidity)} ریال',
-            subtitle: 'آخرین دورهٔ دارای سند',
+            subtitle: 'ماندهٔ پایان همهٔ دوره‌های ثبت‌شده',
             icon: Icons.account_balance_rounded,
             color: _Colors.primary,
           ),
@@ -1086,7 +1078,7 @@ class _LiquidityCard extends StatelessWidget {
         total > 0 ? (data.cashBalance / total).clamp(0.0, 1.0) : 0.0;
 
     return _SimpleCard(
-      title: 'وضعیت نقدینگی',
+      title: 'جمع ماندهٔ نقدینگی دوره‌ها',
       subtitle: 'توزیع موجودی بین بانک و صندوق',
       icon: Icons.account_balance_wallet_rounded,
       child: Column(

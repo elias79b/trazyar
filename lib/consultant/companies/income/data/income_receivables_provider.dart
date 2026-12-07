@@ -160,44 +160,6 @@ class IncomeReceivablesService {
     await _client.from('income_receivables').delete().eq('id', id);
   }
 
-  /// تأیید حساب دریافتنی توسط مشاور
-  static Future<Map<String, dynamic>> approveByConsultant({
-    required String receivableId,
-    String? note,
-  }) async {
-    final response = await _client.rpc(
-      'process_income_receivable',
-      params: {
-        'p_receivable_id': receivableId,
-        'p_action': 'approve_by_consultant',
-        'p_note': _cleanText(note),
-      },
-    );
-
-    return Map<String, dynamic>.from(response as Map);
-  }
-
-  /// برگشت حساب دریافتنی توسط مشاور
-  static Future<Map<String, dynamic>> returnByConsultant({
-    required String receivableId,
-    required String note,
-  }) async {
-    if (note.trim().isEmpty) {
-      throw Exception('لطفاً علت برگشت را وارد کنید.');
-    }
-
-    final response = await _client.rpc(
-      'process_income_receivable',
-      params: {
-        'p_receivable_id': receivableId,
-        'p_action': 'return_by_consultant',
-        'p_note': note.trim(),
-      },
-    );
-
-    return Map<String, dynamic>.from(response as Map);
-  }
-
   static void _validate({
     required String title,
     required double amount,

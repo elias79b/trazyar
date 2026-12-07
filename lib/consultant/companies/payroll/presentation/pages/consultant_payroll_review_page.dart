@@ -66,83 +66,6 @@ class _ConsultantPayrollReviewPageState
     }
   }
 
-  Future<void> _confirmLegacyNet(PayrollCostCenterRecordModel unit) async {
-    final form = GlobalKey<FormState>();
-    String amountText = '';
-    final amount = await showDialog<double>(
-      context: context,
-      builder:
-          (context) => AlertDialog(
-            title: Text('خالص پرداختی ${unit.costCenterName ?? 'واحد'}'),
-            scrollable: true,
-            content: Form(
-              key: form,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'مبلغ مستند پرداختی پس از کسورات را از سند حقوق همان دوره وارد کنید.',
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    autofocus: true,
-                    textDirection: TextDirection.ltr,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: const [RialInputFormatter()],
-                    decoration: const InputDecoration(
-                      labelText: 'خالص پرداختی',
-                      suffixText: 'ریال',
-                    ),
-                    onChanged: (value) => amountText = value,
-                    validator: (_) {
-                      final amount = parseAccountingAmount(amountText);
-                      return amount == null || amount < 0
-                          ? 'مبلغ معتبر وارد کنید.'
-                          : null;
-                    },
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('انصراف'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (form.currentState!.validate()) {
-                    Navigator.pop(context, parseAccountingAmount(amountText));
-                  }
-                },
-                child: const Text('تأیید مبلغ'),
-              ),
-            ],
-          ),
-    );
-    if (!mounted || amount == null || _saving) return;
-    setState(() => _saving = true);
-    try {
-      await ref
-          .read(workspaceClientProvider)
-          .rpc<void>(
-            'confirm_legacy_payroll_unit_net',
-            params: {'p_unit_id': unit.id, 'p_net': amount},
-          );
-      if (!mounted) return;
-      ref.invalidate(payrollCostCenterRecordsProvider(widget.periodId));
-      _message('خالص پرداختی تأیید شد.');
-    } on PostgrestException catch (error) {
-      if (mounted) _message(error.message);
-    } on Exception {
-      if (mounted) _message('ثبت مبلغ انجام نشد. دوباره تلاش کنید.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
   void _message(String message) => ScaffoldMessenger.of(
     context,
   ).showSnackBar(SnackBar(content: Text(message)));
@@ -217,10 +140,6 @@ class _ConsultantPayrollReviewPageState
         units.any((unit) => unit.netPaidAmount == null)
             ? null
             : units.fold<double>(0, (sum, unit) => sum + unit.netPaidAmount!);
-    final finalPayroll = const {
-      'consultant_approved',
-      'paid',
-    }.contains(period.normalizedStatus);
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: (units.isEmpty ? data.records.length : units.length) + 2,
@@ -293,11 +212,8 @@ class _ConsultantPayrollReviewPageState
                   ...unit.breakdown,
                   if (unit.netPaidAmount != null) ('خالص پرداختی', unit.netPaidAmount!),
                 ]),
-                if (unit.netPaidAmount == null && finalPayroll)
-                  TextButton(
-                    onPressed: _saving ? null : () => _confirmLegacyNet(unit),
-                    child: const Text('تأیید خالص سابقه'),
-                  ),
+                if (unit.netPaidAmount == null)
+                  const Text('خالص پرداختی ثبت نشده است.'),
               ],
             ),
           );

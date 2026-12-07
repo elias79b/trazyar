@@ -1,3 +1,4 @@
+import 'package:tarazyar/shared/application/workspace_providers.dart';
 import 'package:tarazyar/shared/presentation/widgets/period_review_totals.dart';
 import 'package:tarazyar/shared/domain/payroll_expense.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
@@ -70,6 +71,8 @@ class _ExpenseRecognitionPageState
 
   @override
   Widget build(BuildContext context) {
+    final account = ref.watch(workspaceAccountProvider).valueOrNull;
+    final canEdit = account?.reviewsFinancialPeriods == false;
     final periodAsync = ref.watch(expenseFiscalPeriodProvider(widget.periodId));
 
     final recognitionsAsync = ref.watch(
@@ -95,7 +98,7 @@ class _ExpenseRecognitionPageState
             return const _NotFoundView();
           }
 
-          final isClosed = period['status']?.toString() != 'open';
+          final isClosed = period['status']?.toString() != 'open' || !canEdit;
 
           return recognitionsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -129,7 +132,7 @@ class _ExpenseRecognitionPageState
   }
 
   Future<void> _saveAll() async {
-    if (_saving) return;
+    if (_saving || ref.read(workspaceAccountProvider).valueOrNull?.reviewsFinancialPeriods != false) return;
 
     setState(() {
       _saving = true;
