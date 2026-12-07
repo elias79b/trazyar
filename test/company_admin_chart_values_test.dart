@@ -7,6 +7,60 @@ import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
 void main() {
+  testWidgets(
+    'نمودار تمرکز از حساب اول شروع می‌شود و شمارهٔ حساب را کامل نمایش می‌دهد',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FinancePeriodChart(
+              labels: [
+                for (var index = 1; index <= 6; index++)
+                  'بانک مسکن\n00000000000$index',
+              ],
+              series: const [
+                FinanceSeries('سهم موجودی', Colors.blue, [
+                  40,
+                  30,
+                  10,
+                  10,
+                  5,
+                  5,
+                ]),
+              ],
+              transposed: true,
+              transposedPageSize: 5,
+              categoryLabelWidth: 168,
+              unit: 'درصد',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final chart = tester.widget<SfCartesianChart>(
+        find.byType(SfCartesianChart),
+      );
+      final first = TooltipArgs(0, null, 0, 0);
+      chart.onTooltipRender!(first);
+      expect(first.header, 'بانک مسکن\n000000000001');
+      expect((chart.primaryYAxis as NumericAxis).maximum, 100);
+
+      await tester.tap(find.byTooltip('موارد بعدی'));
+      await tester.pumpAndSettle();
+      final next = TooltipArgs(0, null, 0, 0);
+      tester
+          .widget<SfCartesianChart>(find.byType(SfCartesianChart))
+          .onTooltipRender!(next);
+      expect(next.header, 'بانک مسکن\n000000000006');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('ناخالص حقوق از ذخایر، ایاب‌وذهاب و دو سهم بیمه جداست', () {
     final unit = PayrollCostCenterRecordModel.fromMap({
       'base_salary': 1000.25,

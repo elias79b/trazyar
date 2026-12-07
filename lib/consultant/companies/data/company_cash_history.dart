@@ -35,6 +35,43 @@ class CompanyCashHistory {
     ]);
   }
 
+  List<BankAccountShare> bankAccountShares(
+    List<Map<String, dynamic>> accounts,
+  ) {
+    final metadata = {
+      for (final account in accounts) account['id']?.toString(): account,
+    };
+    final amounts = <String, int>{};
+    for (final row in bank) {
+      final id = row['bank_account_id'].toString();
+      final amount = accountingCents(_amount(row['closing_balance']));
+      amounts.update(id, (total) => total + amount, ifAbsent: () => amount);
+    }
+
+    final total = amounts.values.fold<int>(0, (sum, amount) => sum + amount);
+    final ranked =
+        amounts.entries.toList()..sort((a, b) {
+          final byAmount = b.value.compareTo(a.value);
+          return byAmount == 0 ? a.key.compareTo(b.key) : byAmount;
+        });
+    return [
+      for (final entry in ranked)
+        BankAccountShare(
+          bankName: _label(metadata[entry.key]?['bank_name'], 'بانک'),
+          accountNumber: _label(
+            metadata[entry.key]?['account_number'],
+            'شماره حساب ثبت نشده',
+          ),
+          percent: total == 0 ? 0 : entry.value / total * 100,
+        ),
+    ];
+  }
+
+  static String _label(Object? value, String fallback) {
+    final label = value?.toString().trim() ?? '';
+    return label.isEmpty ? fallback : label;
+  }
+
   List<Map<String, dynamic>> _allRows(String key) => [
     for (final period in periods) ..._rows(period[key]),
   ];
@@ -46,6 +83,20 @@ class CompanyCashHistory {
     final amount = num.tryParse('$value');
     return amount != null && amount.isFinite ? amount : 0;
   }
+}
+
+class BankAccountShare {
+  const BankAccountShare({
+    required this.bankName,
+    required this.accountNumber,
+    required this.percent,
+  });
+
+  final String bankName;
+  final String accountNumber;
+  final double percent;
+
+  String get label => '$bankName\n$accountNumber';
 }
 
 Future<CompanyCashHistory> loadCompanyCashHistory(

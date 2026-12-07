@@ -24,7 +24,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   String? _error;
 
   List<_PeriodPoint> _periods = [];
-  List<_BankShare> _bankShares = [];
+  List<BankAccountShare> _bankShares = [];
   List<_LoanPoint> _loans = [];
 
   double _totalLiquidity = 0;
@@ -198,35 +198,10 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     final recorded = points.where((point) => point.hasBalances).toList();
     final latest = recorded.lastOrNull;
     final previous = recorded.length > 1 ? recorded[recorded.length - 2] : null;
-    final bankSharesMap = <String, double>{};
-    final bankNames = {
-      for (final account in bankAccounts)
-        account['id']?.toString(): account['bank_name']?.toString().trim(),
-    };
-    for (final row in banks) {
-      final name = bankNames[row['bank_account_id']?.toString()];
-      final bankName = name == null || name.isEmpty ? 'بانک' : name;
-      bankSharesMap.update(bankName, (amount) => amount + _num(row['closing_balance']),
-          ifAbsent: () => _num(row['closing_balance']));
-    }
     final bankTotal = CompanyCashHistory.closingTotal(banks);
     final cashTotal = CompanyCashHistory.closingTotal(cashBoxes);
     final pettyTotal = CompanyCashHistory.closingTotal(pettyCash);
-
-    final bankShares =
-        bankSharesMap.entries
-            .map(
-              (entry) => _BankShare(
-                name: entry.key,
-                amount: entry.value,
-                percent:
-                    bankTotal == 0
-                        ? 0
-                        : entry.value / bankTotal * 100,
-              ),
-            )
-            .toList()
-          ..sort((a, b) => b.amount.compareTo(a.amount));
+    final bankShares = history.bankAccountShares(bankAccounts);
 
     final bankDebt = loans.fold<double>(
       0,
@@ -603,8 +578,8 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
         child: _buildLedgerChart(),
       ),
       _chartCard(
-        title: 'تمرکز موجودی بانک‌ها',
-        subtitle: 'سهم هر بانک از جمع ماندهٔ پایان دوره‌ها',
+        title: 'تمرکز موجودی حساب‌های بانکی',
+        subtitle: 'سهم هر حساب از جمع ماندهٔ پایان دوره‌ها',
         child: _buildBankShareChart(),
       ),
       _chartCard(
@@ -688,22 +663,30 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     return FinancePeriodChart(
       labels: points.map((point) => point.label).toList(),
       series: [
-        FinanceSeries('جمع بدهکار با ماندهٔ اول دوره', Brand.chart[1], points.map((point) => point.debitTotal).toList()),
-        FinanceSeries('گردش بستانکار', Brand.chart[3], points.map((point) => point.credit).toList()),
-        FinanceSeries('ماندهٔ دفاتر بانک', Brand.chart[4], points.map((point) => point.ledgerBalance).toList(), line: true),
+        FinanceSeries(
+          'ماندهٔ دفاتر بانک',
+          Brand.chart[4],
+          points.map((point) => point.ledgerBalance).toList(),
+          line: true,
+        ),
       ],
     );
   }
 
   Widget _buildBankShareChart() {
-    final items = _bankShares.take(6).toList();
     return FinancePeriodChart(
-      labels: items.map((item) => item.name).toList(),
+      labels: _bankShares.map((item) => item.label).toList(),
       xTitle: 'حساب بانکی',
       unit: 'درصد',
       transposed: true,
+      transposedPageSize: 5,
+      categoryLabelWidth: 168,
       series: [
-        FinanceSeries('سهم موجودی', Brand.chart[1], items.map((item) => item.percent).toList()),
+        FinanceSeries(
+          'سهم موجودی',
+          Brand.chart[1],
+          _bankShares.map((item) => item.percent).toList(),
+        ),
       ],
     );
   }
@@ -853,7 +836,6 @@ class _PeriodPoint {
   final double opening;
   final double debit;
   final double credit;
-  double get debitTotal => bankDebitTotal(opening, debit);
   double get ledgerBalance => bankLedgerBalance(opening, debit, credit);
   final double discrepancy;
 
@@ -876,18 +858,6 @@ class _PeriodPoint {
   });
 }
 
-class _BankShare {
-  final String name;
-  final double amount;
-  final double percent;
-
-  const _BankShare({
-    required this.name,
-    required this.amount,
-    required this.percent,
-  });
-}
-
 class _LoanPoint {
   final String bankName;
   final double remainingAmount;
@@ -897,7 +867,7 @@ class _LoanPoint {
 
 class _DashboardData {
   final List<_PeriodPoint> periods;
-  final List<_BankShare> bankShares;
+  final List<BankAccountShare> bankShares;
   final List<_LoanPoint> loans;
 
   final double totalLiquidity;

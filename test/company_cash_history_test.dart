@@ -3,6 +3,32 @@ import 'package:tarazyar/consultant/companies/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
 void main() {
+  test('سهم دو حساب هم‌نام با شمارهٔ حساب جداگانه محاسبه می‌شود', () {
+    final history = CompanyCashHistory([
+      {
+        'bank_account_periods': [
+          {'bank_account_id': 'a', 'closing_balance': '30.25'},
+          {'bank_account_id': 'b', 'closing_balance': 50},
+        ],
+      },
+      {
+        'bank_account_periods': [
+          {'bank_account_id': 'a', 'closing_balance': 19.75},
+        ],
+      },
+    ]);
+
+    final shares = history.bankAccountShares([
+      {'id': 'a', 'bank_name': 'بانک مسکن', 'account_number': '001234567890'},
+      {'id': 'b', 'bank_name': 'بانک مسکن', 'account_number': '009876543210'},
+    ]);
+    expect(shares.map((share) => share.label), [
+      'بانک مسکن\n001234567890',
+      'بانک مسکن\n009876543210',
+    ]);
+    expect(shares.map((share) => share.percent), [50, 50]);
+  });
+
   test('ماندهٔ اول دوره در جمع بدهکار و ماندهٔ دفاتر لحاظ می‌شود', () {
     const opening = 5290887253;
     const debit = 7214554725;

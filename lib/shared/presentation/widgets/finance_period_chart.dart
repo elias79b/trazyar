@@ -36,19 +36,23 @@ class FinancePeriodChart extends StatefulWidget {
     this.unit = 'ریال',
     this.xTitle = 'دورهٔ مالی',
     this.transposed = false,
-  });
+    this.transposedPageSize,
+    this.categoryLabelWidth,
+  }) : assert(transposedPageSize == null || transposedPageSize > 0);
   final List<String> labels;
   final List<FinanceSeries> series;
   final String unit;
   final String xTitle;
   final bool transposed;
+  final int? transposedPageSize;
+  final double? categoryLabelWidth;
 
   @override
   State<FinancePeriodChart> createState() => _FinancePeriodChartState();
 }
 
 class _FinancePeriodChartState extends State<FinancePeriodChart> {
-  int _pageFromEnd = 0;
+  int _pageIndex = 0;
 
   List<String> get labels => widget.labels;
   List<FinanceSeries> get series => widget.series;
@@ -75,15 +79,29 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
           final cellWidth = math.max(65.0, columns * 22.0);
           final count =
               widget.transposed
-                  ? labels.length
+                  ? math.min(
+                    labels.length,
+                    widget.transposedPageSize ?? labels.length,
+                  )
                   : ((constraints.maxWidth - axesWidth) / cellWidth)
                       .floor()
                       .clamp(2, labels.length < 2 ? 2 : labels.length);
           final lastPage = (labels.length - 1) ~/ count;
-          final page = _pageFromEnd.clamp(0, lastPage);
-          final end = labels.length - page * count;
-          final start = math.max(0, end - count);
-          final chart = _buildChart(context, start, end);
+          final page = _pageIndex.clamp(0, lastPage);
+          final end =
+              widget.transposed
+                  ? math.min(labels.length, (page + 1) * count)
+                  : labels.length - page * count;
+          final start =
+              widget.transposed ? page * count : math.max(0, end - count);
+          final categoryWidth =
+              widget.categoryLabelWidth == null
+                  ? (widget.transposed ? 92.0 : 72.0)
+                  : math.min(
+                    widget.categoryLabelWidth!,
+                    constraints.maxWidth * .50,
+                  );
+          final chart = _buildChart(context, start, end, categoryWidth);
           if (lastPage == 0) return chart;
 
           // با عوض کردن بازه، هر دو محور مقدار همیشه روی صفحه دیده می‌شوند.
@@ -94,17 +112,24 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
-                    tooltip: 'دوره‌های قدیمی‌تر',
+                    tooltip:
+                        widget.transposed ? 'موارد قبلی' : 'دوره‌های قدیمی‌تر',
                     visualDensity: VisualDensity.compact,
                     onPressed:
-                        page < lastPage
-                            ? () => setState(() => _pageFromEnd = page + 1)
+                        (widget.transposed ? page > 0 : page < lastPage)
+                            ? () => setState(
+                              () =>
+                                  _pageIndex =
+                                      page + (widget.transposed ? -1 : 1),
+                            )
                             : null,
                     icon: const Icon(Icons.chevron_right),
                   ),
                   Flexible(
                     child: Text(
-                      start + 1 == end
+                      widget.transposed
+                          ? '${start + 1} تا $end از ${labels.length}'
+                          : start + 1 == end
                           ? labels[start]
                           : '${labels[start]} تا ${labels[end - 1]}',
                       textAlign: TextAlign.center,
@@ -112,11 +137,16 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'دوره‌های جدیدتر',
+                    tooltip:
+                        widget.transposed ? 'موارد بعدی' : 'دوره‌های جدیدتر',
                     visualDensity: VisualDensity.compact,
                     onPressed:
-                        page > 0
-                            ? () => setState(() => _pageFromEnd = page - 1)
+                        (widget.transposed ? page < lastPage : page > 0)
+                            ? () => setState(
+                              () =>
+                                  _pageIndex =
+                                      page + (widget.transposed ? 1 : -1),
+                            )
                             : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
@@ -129,7 +159,12 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
     );
   }
 
-  Widget _buildChart(BuildContext context, int start, int end) {
+  Widget _buildChart(
+    BuildContext context,
+    int start,
+    int end,
+    double categoryWidth,
+  ) {
     final theme = Theme.of(context);
     final otherAxes = {
       for (final item in series)
@@ -169,13 +204,14 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
         textStyle: theme.textTheme.labelSmall,
       ),
       primaryXAxis: CategoryAxis(
+        isInversed: widget.transposed && widget.transposedPageSize != null,
         title: AxisTitle(
           text: widget.xTitle,
           textStyle: theme.textTheme.labelSmall,
         ),
         labelStyle: theme.textTheme.labelSmall,
         labelIntersectAction: AxisLabelIntersectAction.wrap,
-        maximumLabelWidth: widget.transposed ? 92 : 72,
+        maximumLabelWidth: categoryWidth,
         axisLabelFormatter: (details) {
           final index = int.tryParse(details.text);
           return ChartAxisLabel(
@@ -214,6 +250,7 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
     final range = FinanceChartRange.of([
       ...amounts,
       ...stacks.values,
+      if (label == 'درصد' && name == null) 100,
     ], minimumInterval: label == 'نفر' ? 1 : 0);
     final peak = math.max(range.minimum.abs(), range.maximum.abs());
     final scale =
@@ -247,8 +284,9 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
         final fixed = (details.value / scale).toStringAsFixed(digits);
         final text =
             digits == 0 ? fixed : fixed.replaceFirst(RegExp(r'\.?0+$'), '');
+        final formatted = groupAccountingDigits(text == '-0' ? '0' : text);
         return ChartAxisLabel(
-          groupAccountingDigits(text == '-0' ? '0' : text),
+          label == 'درصد' ? '$formatted٪' : formatted,
           theme.textTheme.labelSmall,
         );
       },
