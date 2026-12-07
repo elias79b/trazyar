@@ -358,21 +358,21 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
                 message: 'دسترسی‌های درآمد قابل بررسی نیست.',
               ),
           data: (access) {
-            if (!access.canEnterRecognition) {
+            if (!access.canViewRecognition) {
               return _AccessDeniedView(
                 companyId: widget.companyId,
-                message: 'شما مجوز ثبت یا ویرایش درآمد را ندارید.',
+                message: 'شما مجوز مشاهدهٔ درآمد این شرکت را ندارید.',
               );
             }
 
-            return _buildRecognitionContent();
+            return _buildRecognitionContent(canWrite: access.canEnterRecognition);
           },
         ),
       ),
     );
   }
 
-  Widget _buildRecognitionContent() {
+  Widget _buildRecognitionContent({required bool canWrite}) {
     final periodAsync = ref.watch(incomeFiscalPeriodProvider(widget.periodId));
 
     final categoriesAsync = ref.watch(
@@ -393,7 +393,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
             },
           ),
       data: (period) {
-        if (period == null) {
+        if (period == null || period['company_id']?.toString() != widget.companyId) {
           return const _ErrorView(message: 'دوره درآمد پیدا نشد.');
         }
 
@@ -427,6 +427,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
                   period: period,
                   categories: categories,
                   recognitions: recognitions,
+                  canWrite: canWrite,
                 );
               },
             );
@@ -441,10 +442,12 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
     required Map<String, dynamic> period,
     required List<Map<String, dynamic>> categories,
     required List<Map<String, dynamic>> recognitions,
+    required bool canWrite,
   }) {
     final status = period['status']?.toString();
     final isClosed = status == 'closed';
-    final canEdit = status == 'open' && !_saving;
+    final reviewOnly = status != 'open' || !canWrite;
+    final canEdit = !reviewOnly && !_saving;
 
     final operational = _totalByType(categories, 'operational');
 
@@ -498,7 +501,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
           const SizedBox(height: 18),
           if (isClosed) const _ClosedPeriodBanner(),
           if (isClosed) const SizedBox(height: 18),
-          if (status != 'open') ...[
+          if (reviewOnly) ...[
             if (recognitions.isEmpty) const Text('در این دوره درآمدی ثبت نشده است.'),
             for (final row in recognitions)
               Card(
@@ -550,7 +553,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
           ),
           const SizedBox(height: 24),
           ],
-          _buildBottomActions(
+          if (!reviewOnly) _buildBottomActions(
             context,
             categories: categories,
             recognitions: recognitions,
