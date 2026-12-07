@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
+const _consultantApproved = 'approved';
+
 final companyAdminBankingProvider =
     FutureProvider.autoDispose<CompanyAdminBankingData>((ref) async {
       final client = Supabase.instance.client;
@@ -29,7 +31,11 @@ final companyAdminBankingProvider =
 
       final (history, banks, received, paid, loans) =
           await (
-            loadCompanyCashHistory(client, companyId),
+            loadCompanyCashHistory(
+              client,
+              companyId,
+              status: _consultantApproved,
+            ),
             client
                 .from('bank_accounts')
                 .select('id,bank_name,account_number')
@@ -172,11 +178,18 @@ class CompanyAdminBankingData {
     required Jalali today,
   }) {
     final currentMonth = (year: today.year, month: today.month);
+    // فقط تأیید نهایی مشاور مجوز انتشار ثبت‌های دوره در نمودار مدیرعامل است.
+    final approvedHistory = CompanyCashHistory([
+      for (final period in history.periods)
+        if (period['status'] == _consultantApproved) period,
+    ]);
     final periods = {
-      for (final period in history.periods) _periodMonth(period): period,
+      for (final period in approvedHistory.periods)
+        _periodMonth(period): period,
     };
     final recorded = {
-      for (final period in history.recordedPeriods) _periodMonth(period),
+      for (final period in approvedHistory.recordedPeriods)
+        _periodMonth(period),
     };
     final received = _checksByDueMonth(receivedChecks);
     final paid = _checksByDueMonth(paidChecks);
@@ -240,12 +253,13 @@ class CompanyAdminBankingData {
 
     // کارت‌های موجودی پایان دوره با آخرین ثبت قطعی گزارش می‌شوند.
     final balanceMonth =
-        months.reversed.where((month) {
-          final status = periods[month]?['status'];
-          return recorded.contains(month) &&
-              _compareMonths(month, currentMonth) <= 0 &&
-              (status == 'approved' || status == 'closed');
-        }).firstOrNull;
+        months.reversed
+            .where(
+              (month) =>
+                  recorded.contains(month) &&
+                  _compareMonths(month, currentMonth) <= 0,
+            )
+            .firstOrNull;
     final balancePeriod = periods[balanceMonth];
     final bankRows = CompanyCashHistory.rowsFor(
       balancePeriod,

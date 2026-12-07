@@ -82,7 +82,7 @@ class _BankingDashboard
           const SizedBox(height: 24),
 
           Text(
-            'نمودارها ثبت‌های موجود در دوره‌های قطعی، باز و در حال بررسی را نمایش می‌دهند.',
+            'ثبت‌های دوره پس از تأیید نهایی مشاور در نمودارهای مالی نمایش داده می‌شوند.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 10),

@@ -106,13 +106,14 @@ class BankAccountShare {
 
 Future<CompanyCashHistory> loadCompanyCashHistory(
   SupabaseClient client,
-  String companyId,
-) async {
+  String companyId, {
+  String? status,
+}) async {
   const pageSize = 100;
   final periods = <Map<String, dynamic>>[];
   // صفحه‌بندی روی دوره است تا جمع مانده به سقف پاسخ API محدود نشود.
   for (var start = 0; ; start += pageSize) {
-    final page = await client
+    final companyPeriods = client
         .from('cash_fiscal_periods')
         .select(
           'id,year,month,status,loan_closing_balance,'
@@ -120,7 +121,10 @@ Future<CompanyCashHistory> loadCompanyCashHistory(
           'cash_box_periods(period_id,cash_box_id,closing_balance,discrepancy),'
           'petty_cash_periods(period_id,petty_cash_id,closing_balance,discrepancy)',
         )
-        .eq('company_id', companyId)
+        .eq('company_id', companyId);
+    final matchingPeriods =
+        status == null ? companyPeriods : companyPeriods.eq('status', status);
+    final page = await matchingPeriods
         .order('year', ascending: true)
         .order('month', ascending: true)
         .order('id', ascending: true)
