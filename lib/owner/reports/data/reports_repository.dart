@@ -1,4 +1,6 @@
+import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 
 import '../domain/models/chart_point.dart';
 import '../domain/models/report_summary_model.dart';
@@ -33,58 +35,28 @@ class ReportsRepository {
     );
   }
 
-  Future<List<ChartPoint>> getUsersChart() async {
+  Future<List<ChartPoint>> getUsersChart() => _countsByMonth('users');
+  Future<List<ChartPoint>> getCompaniesChart() => _countsByMonth('companies');
+  Future<List<ChartPoint>> getSubscriptionsChart() => _countsByMonth('subscriptions');
+
+  Future<List<ChartPoint>> _countsByMonth(String table) async {
     final data = await _client
-        .from('users')
+        .from(table)
         .select('created_at')
         .order('created_at');
 
-    final Map<String, double> chart = {};
-
+    final counts = <(int, int), double>{};
     for (final row in data) {
-      final month = row['created_at'].toString().substring(0, 7);
-      chart[month] = (chart[month] ?? 0) + 1;
+      final date = DateTime.tryParse(row['created_at']?.toString() ?? '');
+      if (date == null) continue;
+      final period = Jalali.fromDateTime(date.toLocal());
+      final key = (period.year, period.month);
+      counts.update(key, (total) => total + 1, ifAbsent: () => 1);
     }
-
-    return chart.entries
-        .map((e) => ChartPoint(x: e.key, y: e.value))
-        .toList();
-  }
-
-  Future<List<ChartPoint>> getCompaniesChart() async {
-    final data = await _client
-        .from('companies')
-        .select('created_at')
-        .order('created_at');
-
-    final Map<String, double> chart = {};
-
-    for (final row in data) {
-      final month = row['created_at'].toString().substring(0, 7);
-      chart[month] = (chart[month] ?? 0) + 1;
-    }
-
-    return chart.entries
-        .map((e) => ChartPoint(x: e.key, y: e.value))
-        .toList();
-  }
-
-  Future<List<ChartPoint>> getSubscriptionsChart() async {
-    final data = await _client
-        .from('subscriptions')
-        .select('created_at')
-        .order('created_at');
-
-    final Map<String, double> chart = {};
-
-    for (final row in data) {
-      final month = row['created_at'].toString().substring(0, 7);
-      chart[month] = (chart[month] ?? 0) + 1;
-    }
-
-    return chart.entries
-        .map((e) => ChartPoint(x: e.key, y: e.value))
-        .toList();
+    return [
+      for (final entry in counts.entries)
+        ChartPoint(x: fiscalChartLabel(entry.key.$1, entry.key.$2), y: entry.value),
+    ];
   }
 
   Future<List<ChartPoint>> getRevenueChart() async {

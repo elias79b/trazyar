@@ -1,5 +1,6 @@
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import '../domain/models/chart_point.dart';
 
 class DashboardRepository {
@@ -82,7 +83,7 @@ class DashboardRepository {
     return List.generate(
       12,
       (index) => DashboardChartPoint(
-        Jalali(year, index + 1, 1).formatter.mN,
+        fiscalChartLabel(year, index + 1),
         counts[index],
       ),
     );
