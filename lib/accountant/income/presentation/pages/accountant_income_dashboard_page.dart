@@ -1,4 +1,5 @@
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -380,7 +381,7 @@ class _DesktopCharts extends StatelessWidget {
         Expanded(
           flex: 1,
           child: _ChartCard(
-            title: 'سهم سرفصل‌های درآمدی از کل درآمد',
+            title: 'سهم سرفصل‌ها از درآمدهای مثبت',
             child: _CategoryShareDonut(data: data),
           ),
         ),
@@ -409,7 +410,7 @@ class _ResponsiveCharts extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         _ChartCard(
-          title: 'سهم سرفصل‌های درآمدی از کل درآمد',
+          title: 'سهم سرفصل‌ها از درآمدهای مثبت',
           child: _CategoryShareDonut(data: data),
         ),
       ],
@@ -459,6 +460,17 @@ class _IncomeTypeDonut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final amounts = [data.operationalIncome, data.nonOperationalIncome];
+    if (amounts.any((amount) => amount < 0)) {
+      return FinancePeriodChart(
+        labels: const ['عملیاتی', 'غیرعملیاتی'],
+        xTitle: 'نوع درآمد',
+        series: [FinanceSeries('درآمد', const Color(0xFF2196F3), amounts)],
+      );
+    }
+    if (amounts.every((amount) => amount == 0)) {
+      return const SizedBox(height: 270, child: _NoData());
+    }
     return SizedBox(
       height: 270,
       child: LayoutBuilder(
@@ -576,304 +588,25 @@ class _LegendRow extends StatelessWidget {
 }
 
 class _CategoryBarChart extends StatelessWidget {
+  const _CategoryBarChart({required this.data});
+
   final AccountantIncomeDashboardData data;
 
-  const _CategoryBarChart({
-    required this.data,
-  });
-
   @override
-  Widget build(BuildContext context) {
-    final items = data.categorySummaries;
-
-    if (items.isEmpty) {
-      return const SizedBox(
-        height: 270,
-        child: _NoData(),
-      );
-    }
-
-    final maxValue = items
-        .map((item) => item.amount)
-        .fold<double>(
-      0.0,
-          (current, value) =>
-          math.max(current, value).toDouble(),
-    );
-
-    return SizedBox(
-      height: 300,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isSmall = constraints.maxWidth < 600;
-
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            child: SizedBox(
-              width: isSmall
-                  ? math.max(
-                constraints.maxWidth,
-                items.length * 125.0,
-              )
-                  : constraints.maxWidth,
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  top: 12,
-                  bottom: 8,
-                  left: 12,
-                  right: 12,
-                ),
-                child: Row(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.stretch,
-                  children: items.map((item) {
-                    return Expanded(
-                      child: _IncomeBarItem(
-                        item: item,
-                        maxValue: maxValue,
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _IncomeBarItem extends StatelessWidget {
-  final AccountantIncomeCategorySummary item;
-  final double maxValue;
-
-  const _IncomeBarItem({
-    required this.item,
-    required this.maxValue,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final barColor = item.isOperational
-        ? const Color(0xFF2196F3)
-        : const Color(0xFF7252C7);
-
-    final ratio = maxValue <= 0
-        ? 0.0
-        : (item.amount / maxValue)
-        .clamp(0.0, 1.0)
-        .toDouble();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-      ),
-      child: Column(
-        children: [
-          // --------------------------------------------------------
-          // مقدار
-          // --------------------------------------------------------
-
-          SizedBox(
-            height: 28,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                _moneyCompact(item.amount),
-                textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF526477),
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 5),
-
-          // --------------------------------------------------------
-          // BAR AREA
-          // --------------------------------------------------------
-
-          Expanded(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: FractionallySizedBox(
-                heightFactor: ratio == 0
-                    ? 0.015
-                    : ratio,
-                widthFactor: .55,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: barColor,
-                    borderRadius:
-                    const BorderRadius.vertical(
-                      top: Radius.circular(5),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // --------------------------------------------------------
-          // CATEGORY NAME
-          // --------------------------------------------------------
-
-          SizedBox(
-            height: 42,
-            child: Tooltip(
-              message: item.categoryName,
-              child: Text(
-                item.categoryName,
-                textAlign: TextAlign.center,
-                textDirection: TextDirection.rtl,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF667789),
-                ),
-              ),
-            ),
-          ),
-
-          // --------------------------------------------------------
-          // TYPE
-          // --------------------------------------------------------
-
-          Text(
-            item.isOperational
-                ? 'عملیاتی'
-                : 'غیرعملیاتی',
-            textDirection: TextDirection.rtl,
-            style: TextStyle(
-              fontSize: 8,
-              color: barColor,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BarChartPainter extends CustomPainter {
-  final List<AccountantIncomeCategorySummary> items;
-  final double maxValue;
-
-  _BarChartPainter({required this.items, required this.maxValue});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..isAntiAlias = true;
-
-    const double chartLeft = 42.0;
-    const double chartRightPadding = 12.0;
-    const double chartTop = 18.0;
-    const double chartBottom = 220.0;
-
-    final double chartRight = size.width - chartRightPadding;
-
-    final double chartWidth = math.max(0.0, chartRight - chartLeft).toDouble();
-
-    final double chartHeight = math.max(0.0, chartBottom - chartTop).toDouble();
-
-    final gridPaint =
-        Paint()
-          ..color = const Color(0xFFE7EDF2)
-          ..strokeWidth = 1;
-
-    final labelPainter = TextPainter(textDirection: TextDirection.rtl);
-
-    for (int i = 0; i <= 4; i++) {
-      final double y = chartBottom - chartHeight * i.toDouble() / 4.0;
-
-      canvas.drawLine(Offset(chartLeft, y), Offset(chartRight, y), gridPaint);
-
-      final double value = maxValue * i.toDouble() / 4.0;
-
-      labelPainter.text = TextSpan(
-        text: _moneyShort(value),
-        style: const TextStyle(fontSize: 8, color: Color(0xFF7C8B9A)),
-      );
-
-      labelPainter.layout();
-
-      labelPainter.paint(canvas, Offset(0, y - labelPainter.height / 2.0));
-    }
-
-    final int count = items.length;
-
-    final double slotWidth =
-        count == 0 ? chartWidth : chartWidth / count.toDouble();
-
-    for (int i = 0; i < count; i++) {
-      final item = items[i];
-
-      final double barHeight =
-          maxValue <= 0.0 ? 0.0 : chartHeight * item.amount / maxValue;
-
-      final double x = chartLeft + i.toDouble() * slotWidth + slotWidth * .25;
-
-      final double width = slotWidth * .5;
-
-      final rect = Rect.fromLTWH(x, chartBottom - barHeight, width, barHeight);
-
-      paint.color =
-          item.isOperational
-              ? const Color(0xFF2196F3)
-              : const Color(0xFF7252C7);
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-        paint,
-      );
-
-      labelPainter.text = TextSpan(
-        text: _moneyShort(item.amount),
-        style: const TextStyle(
-          fontSize: 8,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF526477),
-        ),
-      );
-
-      labelPainter.layout(maxWidth: slotWidth);
-
-      labelPainter.paint(
-        canvas,
-        Offset(
-          x + width / 2.0 - labelPainter.width / 2.0,
-          chartBottom - barHeight - labelPainter.height - 4.0,
-        ),
-      );
-
-      labelPainter.text = TextSpan(
-        text: _shortCategoryName(item.categoryName),
-        style: const TextStyle(fontSize: 8, color: Color(0xFF667789)),
-      );
-
-      labelPainter.layout(maxWidth: slotWidth);
-
-      labelPainter.paint(
-        canvas,
-        Offset(x + width / 2.0 - labelPainter.width / 2.0, chartBottom + 8.0),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BarChartPainter oldDelegate) {
-    return oldDelegate.items != items || oldDelegate.maxValue != maxValue;
-  }
+  Widget build(BuildContext context) => FinancePeriodChart(
+    labels: [for (final item in data.categorySummaries) item.categoryName],
+    xTitle: 'سرفصل درآمد',
+    series: [
+      FinanceSeries('عملیاتی', const Color(0xFF2196F3), [
+        for (final item in data.categorySummaries)
+          item.isOperational ? item.amount : null,
+      ]),
+      FinanceSeries('غیرعملیاتی', const Color(0xFF7252C7), [
+        for (final item in data.categorySummaries)
+          item.isOperational ? null : item.amount,
+      ]),
+    ],
+  );
 }
 
 class _CategoryShareDonut extends StatelessWidget {
@@ -886,7 +619,6 @@ class _CategoryShareDonut extends StatelessWidget {
     final items =
         data.categorySummaries
             .where((item) => item.amount > 0.0)
-            .take(7)
             .toList();
 
     if (items.isEmpty) {
@@ -894,6 +626,7 @@ class _CategoryShareDonut extends StatelessWidget {
     }
 
     final colors = _categoryColors;
+    final total = items.fold<double>(0, (sum, item) => sum + item.amount);
 
     final donut = _Donut(
       values: items.map((item) => item.amount).toList(),
@@ -901,8 +634,8 @@ class _CategoryShareDonut extends StatelessWidget {
         items.length,
         (index) => colors[index % colors.length],
       ),
-      centerValue: _moneyCompact(data.totalIncome),
-      centerLabel: 'کل درآمد',
+      centerValue: _moneyCompact(total),
+      centerLabel: 'درآمد مثبت',
     );
 
     final legend = Column(
@@ -914,7 +647,7 @@ class _CategoryShareDonut extends StatelessWidget {
             child: _CategoryLegendRow(
               item: items[i],
               color: colors[i % colors.length],
-              total: data.totalIncome,
+              total: total,
             ),
           ),
       ],
@@ -1158,14 +891,6 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-String _shortCategoryName(String value) {
-  if (value.length <= 12) {
-    return value;
-  }
-
-  return '${value.substring(0, 11)}…';
-}
-
 String _money(double value) {
   return formatAccountingAmount(value);
 }
@@ -1184,22 +909,6 @@ String _moneyCompact(double value) {
   }
 
   return _money(value);
-}
-
-String _moneyShort(double value) {
-  if (value >= 1000000000.0) {
-    return '${_number(value / 1000000000.0)}B';
-  }
-
-  if (value >= 1000000.0) {
-    return '${_number(value / 1000000.0)}M';
-  }
-
-  if (value >= 1000.0) {
-    return '${_number(value / 1000.0)}K';
-  }
-
-  return _number(value);
 }
 
 String _number(double value) {

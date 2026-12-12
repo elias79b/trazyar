@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final accountantExpenseDashboardProvider =
-    FutureProvider.family<AccountantExpenseDashboardData, String>((
+    FutureProvider.autoDispose.family<AccountantExpenseDashboardData, String>((
       ref,
       companyId,
     ) async {
@@ -29,7 +29,6 @@ class AccountantExpenseDashboardRepository {
           'id, company_id, name, code, description, expense_type, is_active',
         )
         .eq('company_id', companyId)
-        .eq('is_active', true)
         .order('name');
 
     final periodsResponse = await _client
@@ -90,7 +89,12 @@ class AccountantExpenseDashboardRepository {
       );
     }
 
-    final selectedPeriod = _selectCurrentPeriod(periods);
+    final recordedPeriodIds = recognitions.map((item) => item.fiscalPeriodId).toSet();
+    final recordedPeriods =
+        periods.where((period) => recordedPeriodIds.contains(period.id)).toList();
+    final selectedPeriod = _selectCurrentPeriod(
+      recordedPeriods.isEmpty ? periods : recordedPeriods,
+    );
 
     final previousPeriod = _findPreviousPeriod(periods, selectedPeriod);
 

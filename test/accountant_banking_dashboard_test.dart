@@ -3,84 +3,77 @@ import 'package:tarazyar/accountant/banking/application/accountant_banking_dashb
 import 'package:tarazyar/shared/data/company_cash_history.dart';
 
 void main() {
-  test('نمای کلی حسابدار ماندهٔ همهٔ دوره‌های ثبت‌شده را جمع می‌کند', () {
-    final history = CompanyCashHistory([
-      {
-        'month': 1,
-        'bank_account_periods': [
-          {
-            'bank_account_id': 'a',
-            'closing_balance': '2567444425.25',
-            'discrepancy': '50.10',
-          },
-          {
-            'bank_account_id': 'b',
-            'closing_balance': 588199229,
-            'discrepancy': 0,
-          },
-        ],
-        'cash_box_periods': [
-          {'cash_box_id': 'box', 'closing_balance': 120.10},
-        ],
-        'petty_cash_periods': [
-          {'petty_cash_id': 'petty', 'closing_balance': 50},
-        ],
-      },
-      {
-        'month': 2,
-        'bank_account_periods': [
-          {
-            'bank_account_id': 'a',
-            'closing_balance': 1000000000.50,
-            'discrepancy': -10.20,
-          },
-        ],
-        'cash_box_periods': [
-          {'cash_box_id': 'box', 'closing_balance': 200.20},
-        ],
-        'petty_cash_periods': [
-          {'petty_cash_id': 'petty', 'closing_balance': 70.40},
-        ],
-      },
-      {'month': 12, 'title': 'اسفند', 'status': 'open'},
-    ]);
-
+  test('ماندهٔ دفاتر هر دوره از همان دوره محاسبه می‌شود', () {
     final data = AccountantBankingDashboardData.fromHistory(
-      history: history,
+      history: CompanyCashHistory([
+        {
+          'id': 'first',
+          'year': 1405,
+          'month': 1,
+          'bank_account_periods': [
+            {
+              'bank_account_id': 'a',
+              'opening_balance': 2000.25,
+              'debit_turnover': 900,
+              'credit_turnover': 300,
+              'closing_balance': '2600.25',
+            },
+          ],
+        },
+        {
+          'id': 'second',
+          'year': 1405,
+          'month': 2,
+          'bank_account_periods': [
+            {
+              'bank_account_id': 'a',
+              'opening_balance': 2600.25,
+              'debit_turnover': 100,
+              'credit_turnover': 500,
+              'closing_balance': 2100,
+            },
+            {
+              'bank_account_id': 'b',
+              'opening_balance': 0,
+              'debit_turnover': 400,
+              'credit_turnover': 700,
+            },
+          ],
+          'cash_box_periods': [
+            {'closing_balance': 80},
+          ],
+        },
+        {'id': 'empty', 'year': 1405, 'month': 12},
+      ]),
       bankAccounts: [
-        {'id': 'a', 'bank_name': 'مسکن'},
-        {'id': 'b', 'bank_name': 'مسکن'},
+        {'id': 'a', 'bank_name': 'مسکن', 'account_number': '0012345678'},
+        {'id': 'b', 'bank_name': 'مسکن', 'account_number': '0098765432'},
       ],
-      cashBoxes: [
-        {'id': 'box', 'box_name': 'صندوق دفتر'},
-      ],
-      pettyCashAccounts: [
-        {'id': 'petty', 'name': 'تنخواه دفتر'},
-      ],
+      cashBoxes: const [],
+      pettyCashAccounts: const [],
       receivedChecks: [
         {'amount': 950},
       ],
-      paidChecks: [
-        {'amount': 600},
-      ],
+      paidChecks: const [],
       loans: [
         {'bank_name': 'مسکن', 'remaining_amount': 5000},
       ],
     );
 
-    expect(data.totalBankBalance, 4155643654.75);
-    expect(data.banks.map((account) => account.balance), [
-      3567444425.75,
-      588199229,
+    expect(data.periods.map((period) => period.id), ['first', 'second']);
+    expect(data.periods.first.bankBalance, 2600.25);
+    final selected = data.defaultPeriod!;
+    expect(selected.id, 'second');
+    expect(selected.bankBalance, 1900.25);
+    expect(selected.banks.map((bank) => bank.label), [
+      'مسکن\n0012345678',
+      'مسکن\n0098765432',
     ]);
-    expect(data.discrepancies.first.amount, 39.90);
-    expect(data.totalCashBalance, 320.30);
-    expect(data.cashBoxes.single.name, 'صندوق دفتر');
-    expect(data.cashBoxes.single.balance, 320.30);
-    expect(data.totalPettyCashBalance, 120.40);
-    expect(data.pettyCash.single.balance, 120.40);
-    expect(data.receivedChecksTotal, 950);
-    expect(data.paidChecksTotal, 600);
+    expect(selected.banks.map((bank) => bank.ledger), [2200.25, -300]);
+    expect(selected.banks.map((bank) => bank.statement), [2100, null]);
+    expect(selected.cashBalance, 80);
+    expect(data.receivedChecks, 950);
+    expect(data.paidChecks, isNull);
     expect(data.totalBankDebt, 5000);
   });
 }

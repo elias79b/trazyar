@@ -880,9 +880,11 @@ class _AccountantExpenseRecognitionPageState
                 Chip(label: Text('ثبت سیستمی')),
               ],
             ),
-            Text(entry != null && !((entry.description ?? '').contains('ناخالص'))
-                ? 'مبلغ ثبت‌شده در این دوره'
-                : 'ناخالص پرداختی حقوق این دوره'),
+            Text(
+              entry?.description?.startsWith('ناخالص حقوق + بیمهٔ سهم کارفرما') == true
+                  ? 'ناخالص حقوق به‌همراه بیمهٔ سهم کارفرما و بیکاری'
+                  : 'مبلغ ثبت‌شدهٔ حقوق در این دوره',
+            ),
             if (entry != null)
               SelectableText(
                 '${_formatNumber(entry.amount)} ریال',

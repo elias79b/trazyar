@@ -1,4 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -461,9 +463,18 @@ class _CompositionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final amounts = [data.operationalTotal, data.nonOperationalTotal];
     return _DashboardChartCard(
       title: 'ترکیب هزینه‌های عملیاتی و غیرعملیاتی',
-      child: LayoutBuilder(
+      child: amounts.any((amount) => amount < 0)
+          ? FinancePeriodChart(
+              labels: const ['عملیاتی', 'غیرعملیاتی'],
+              xTitle: 'نوع هزینه',
+              series: [FinanceSeries('هزینه', const Color(0xFF1688E8), amounts)],
+            )
+          : amounts.every((amount) => amount == 0)
+              ? const _NoChartData()
+              : LayoutBuilder(
         builder: (context, constraints) {
           final bool compact = constraints.maxWidth < 380;
 
@@ -550,135 +561,23 @@ class _CategoryBarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final categories = data.topCategories;
-
+    final categories = data.categoryBreakdown;
     return _DashboardChartCard(
       title: 'هزینه‌ها به تفکیک سرفصل',
       height: 370,
-      child:
-      categories.isEmpty
-          ? const _NoChartData()
-          : LayoutBuilder(
-        builder: (context, constraints) {
-          final maxValue = categories.fold<double>(
-            0.0,
-                (max, item) => item.amount > max ? item.amount : max,
-          );
-
-          return BarChart(
-            BarChartData(
-              maxY: maxValue == 0 ? 10 : maxValue * 1.22,
-              minY: 0,
-              alignment: BarChartAlignment.spaceAround,
-              groupsSpace: 14,
-              borderData: FlBorderData(show: false),
-              gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                horizontalInterval: _chartInterval(maxValue),
-                getDrawingHorizontalLine: (value) {
-                  return FlLine(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: .55),
-                    strokeWidth: 1,
-                  );
-                },
-              ),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 52,
-                    interval: _chartInterval(maxValue),
-                    getTitlesWidget: (value, meta) {
-                      return Text(
-                        _formatCompactNumber(value),
-                        style: Theme.of(context).textTheme.labelSmall,
-                      );
-                    },
-                  ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 62,
-                    getTitlesWidget: (value, meta) {
-                      final index = value.toInt();
-
-                      if (index < 0 || index >= categories.length) {
-                        return const SizedBox.shrink();
-                      }
-
-                      final category = categories[index];
-
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: SizedBox(
-                          width: 72,
-                          child: Text(
-                            category.categoryName,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(fontSize: 10),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              barTouchData: BarTouchData(
-                enabled: true,
-                touchTooltipData: BarTouchTooltipData(
-                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                    final category = categories[groupIndex];
-
-                    return BarTooltipItem(
-                      '${category.categoryName}\n'
-                          '${_formatMoney(category.amount)} ریال',
-                      const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              barGroups: List.generate(categories.length, (index) {
-                final item = categories[index];
-
-                return BarChartGroupData(
-                  x: index,
-                  barsSpace: 0,
-                  barRods: [
-                    BarChartRodData(
-                      toY: item.amount,
-                      width: categories.length > 10 ? 12 : 20,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(5),
-                      ),
-                      color:
-                      item.expenseType == 'operational'
-                          ? const Color(0xFF1688E8)
-                          : const Color(0xFF7544C7),
-                    ),
-                  ],
-                );
-              }),
-            ),
-          );
-        },
+      child: FinancePeriodChart(
+        labels: [for (final item in categories) item.categoryName],
+        xTitle: 'سرفصل هزینه',
+        series: [
+          FinanceSeries('عملیاتی', const Color(0xFF1688E8), [
+            for (final item in categories)
+              item.expenseType == 'operational' ? item.amount : null,
+          ]),
+          FinanceSeries('غیرعملیاتی', const Color(0xFF7544C7), [
+            for (final item in categories)
+              item.expenseType == 'operational' ? null : item.amount,
+          ]),
+        ],
       ),
     );
   }
@@ -691,10 +590,11 @@ class _CategoryShareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final categories = data.topCategories;
+    final categories = data.categoryBreakdown.where((item) => item.amount > 0).toList();
+    final total = categories.fold<double>(0, (sum, item) => sum + item.amount);
 
     return _DashboardChartCard(
-      title: 'سهم سرفصل‌های هزینه از کل هزینه‌ها',
+      title: 'سهم سرفصل‌ها از هزینه‌های مثبت',
       height: 370,
       child:
       categories.isEmpty
@@ -731,7 +631,7 @@ class _CategoryShareCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _formatCompactMoney(data.totalExpense),
+                          _formatCompactMoney(total),
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w900),
                         ),
@@ -741,7 +641,7 @@ class _CategoryShareCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Text(
-                          'کل هزینه‌ها',
+                          'هزینه‌های مثبت',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -786,7 +686,7 @@ class _CategoryShareCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '${_formatNumber(item.sharePercent, decimals: 1)}٪',
+                              '${_formatNumber(item.amount * 100 / total, decimals: 1)}٪',
                               style: Theme.of(
                                 context,
                               ).textTheme.labelSmall?.copyWith(
@@ -976,54 +876,8 @@ Color _chartColor(int index) {
   return colors[index % colors.length];
 }
 
-double _chartInterval(double maxValue) {
-  if (maxValue <= 0) {
-    return 1;
-  }
-
-  final raw = maxValue / 4;
-
-  if (raw >= 1000000000) {
-    return 1000000000;
-  }
-
-  if (raw >= 500000000) {
-    return 500000000;
-  }
-
-  if (raw >= 100000000) {
-    return 100000000;
-  }
-
-  if (raw >= 50000000) {
-    return 50000000;
-  }
-
-  if (raw >= 10000000) {
-    return 10000000;
-  }
-
-  if (raw >= 1000000) {
-    return 1000000;
-  }
-
-  if (raw >= 100000) {
-    return 100000;
-  }
-
-  if (raw >= 10000) {
-    return 10000;
-  }
-
-  if (raw >= 1000) {
-    return 1000;
-  }
-
-  return 100;
-}
-
 String _formatMoney(double value) {
-  return _formatNumber(value, decimals: 0);
+  return formatAccountingAmount(value);
 }
 
 String _formatCompactMoney(double value) {
@@ -1039,23 +893,7 @@ String _formatCompactMoney(double value) {
     return '${_formatNumber(value / 1000, decimals: 1)} هزار';
   }
 
-  return _formatNumber(value, decimals: 0);
-}
-
-String _formatCompactNumber(double value) {
-  if (value.abs() >= 1000000000) {
-    return '${_formatNumber(value / 1000000000, decimals: 1)}B';
-  }
-
-  if (value.abs() >= 1000000) {
-    return '${_formatNumber(value / 1000000, decimals: 1)}M';
-  }
-
-  if (value.abs() >= 1000) {
-    return '${_formatNumber(value / 1000, decimals: 1)}K';
-  }
-
-  return _formatNumber(value, decimals: 0);
+  return formatAccountingAmount(value);
 }
 
 String _formatNumber(double value, {int decimals = 0}) {

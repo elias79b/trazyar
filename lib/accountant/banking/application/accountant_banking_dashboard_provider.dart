@@ -8,16 +8,12 @@ import 'package:tarazyar/shared/domain/accounting_amount.dart';
 final accountantBankingDashboardProvider = FutureProvider.autoDispose
     .family<AccountantBankingDashboardData, String>((ref, companyId) async {
       final client = Supabase.instance.client;
-      if (client.auth.currentUser == null) {
-        throw Exception('کاربر وارد سیستم نشده است.');
-      }
-
       final (history, banks, cashBoxes, pettyCash, received, paid, loans) =
           await (
             loadCompanyCashHistory(client, companyId),
             client
                 .from('bank_accounts')
-                .select('id,bank_name')
+                .select('id,bank_name,account_number')
                 .eq('company_id', companyId),
             client
                 .from('cash_boxes')
@@ -52,77 +48,54 @@ final accountantBankingDashboardProvider = FutureProvider.autoDispose
       );
     });
 
-Map<String?, List<Map<String, dynamic>>> _groupByAccount(
-  Iterable<Map<String, dynamic>> rows,
-  String idColumn,
-) {
-  final groups = <String?, List<Map<String, dynamic>>>{};
-  for (final row in rows) {
-    groups.putIfAbsent(row[idColumn]?.toString(), () => []).add(row);
-  }
-  return groups;
-}
+typedef AccountingBalance = ({String name, double amount});
 
-Map<String?, String> _accountNames(
-  Iterable<Map<String, dynamic>> accounts,
-  String nameColumn,
-  String fallback,
-) => {
-  for (final account in accounts)
-    account['id']?.toString(): account[nameColumn]?.toString() ?? fallback,
-};
+typedef BankBalanceItem = ({String label, double ledger, double? statement});
 
-List<CashBalanceItem> _cashBalances(
-  List<Map<String, dynamic>> rows,
-  String idColumn,
-  Map<String?, String> names,
-  String fallback,
-) => [
-  for (final group in _groupByAccount(rows, idColumn).entries)
-    CashBalanceItem(
-      name: names[group.key] ?? fallback,
-      balance: CompanyCashHistory.closingTotal(group.value),
-    ),
-];
-
-double _toDouble(Object? value) {
-  final amount = double.tryParse('$value');
-  return amount != null && amount.isFinite ? amount : 0;
-}
-
-double _sumAmounts(Iterable<Map<String, dynamic>> rows, String column) =>
-    rows.fold(
-      0,
-      (int sum, row) => sum + accountingCents(_toDouble(row[column])),
-    ) /
-    100;
-
-class AccountantBankingDashboardData {
-  final List<BankBalanceItem> banks;
-  final List<CashBalanceItem> cashBoxes;
-  final List<CashBalanceItem> pettyCash;
-  final List<BankingDiscrepancy> discrepancies;
-  final double receivedChecksTotal;
-  final double paidChecksTotal;
-  final List<BankDebtItem> bankDebts;
-  final double totalBankBalance;
-  final double totalCashBalance;
-  final double totalPettyCashBalance;
-  final double totalBankDebt;
-
-  const AccountantBankingDashboardData._({
+class AccountantBankingPeriod {
+  const AccountantBankingPeriod({
+    required this.id,
+    required this.year,
+    required this.month,
     required this.banks,
     required this.cashBoxes,
     required this.pettyCash,
-    required this.discrepancies,
-    required this.receivedChecksTotal,
-    required this.paidChecksTotal,
-    required this.bankDebts,
-    required this.totalBankBalance,
-    required this.totalCashBalance,
-    required this.totalPettyCashBalance,
-    required this.totalBankDebt,
   });
+
+  final String id;
+  final int year;
+  final int month;
+  final List<BankBalanceItem> banks;
+  final List<AccountingBalance> cashBoxes;
+  final List<AccountingBalance> pettyCash;
+
+  double? get bankBalance =>
+      banks.isEmpty ? null : _total(banks.map((bank) => bank.ledger));
+  double? get cashBalance =>
+      cashBoxes.isEmpty ? null : _total(cashBoxes.map((box) => box.amount));
+  double? get pettyCashBalance =>
+      pettyCash.isEmpty ? null : _total(pettyCash.map((box) => box.amount));
+}
+
+class AccountantBankingDashboardData {
+  const AccountantBankingDashboardData._({
+    required this.periods,
+    required this.receivedChecks,
+    required this.paidChecks,
+    required this.bankDebts,
+  });
+
+  final List<AccountantBankingPeriod> periods;
+  final double? receivedChecks;
+  final double? paidChecks;
+  final List<AccountingBalance> bankDebts;
+
+  AccountantBankingPeriod? get defaultPeriod =>
+      periods.where((period) => period.banks.isNotEmpty).lastOrNull ??
+      periods.lastOrNull;
+
+  double? get totalBankDebt =>
+      bankDebts.isEmpty ? null : _total(bankDebts.map((debt) => debt.amount));
 
   factory AccountantBankingDashboardData.fromHistory({
     required CompanyCashHistory history,
@@ -133,89 +106,83 @@ class AccountantBankingDashboardData {
     required List<Map<String, dynamic>> paidChecks,
     required List<Map<String, dynamic>> loans,
   }) {
-    final bankNames = _accountNames(bankAccounts, 'bank_name', 'بانک');
-    final bankGroups = _groupByAccount(history.bank, 'bank_account_id');
-    // ماندهٔ پایان هر حساب را در همهٔ دوره‌های ثبت‌شده جمع می‌کنیم.
-    final banks = [
-      for (final group in bankGroups.entries)
-        BankBalanceItem(
-          bankName: bankNames[group.key] ?? 'بانک',
-          balance: CompanyCashHistory.closingTotal(group.value),
+    final bankLabels = {
+      for (final bank in bankAccounts)
+        bank['id']:
+            '${bank['bank_name'] ?? 'بانک'}\n${bank['account_number'] ?? 'شماره حساب ثبت نشده'}',
+    };
+    final cashNames = {for (final box in cashBoxes) box['id']: box['box_name']};
+    final pettyNames = {
+      for (final box in pettyCashAccounts) box['id']: box['name'],
+    };
+    final periods = [
+      for (final period in history.recordedPeriods)
+        AccountantBankingPeriod(
+          id: period['id'].toString(),
+          year: int.parse(period['year'].toString()),
+          month: int.parse(period['month'].toString()),
+          banks: [
+            for (final row in CompanyCashHistory.rowsFor(
+              period,
+              'bank_account_periods',
+            ))
+              (
+                label: bankLabels[row['bank_account_id']] ?? 'بانک',
+                // ماندهٔ دفاتر هر دوره از همان ورودی‌های بانکی محاسبه می‌شود.
+                ledger: CompanyCashHistory.bankLedger(row),
+                statement: _amount(row['closing_balance']),
+              ),
+          ],
+          cashBoxes: [
+            for (final row in CompanyCashHistory.rowsFor(
+              period,
+              'cash_box_periods',
+            ))
+              (
+                name: cashNames[row['cash_box_id']]?.toString() ?? 'صندوق',
+                amount: _amount(row['closing_balance']) ?? 0,
+              ),
+          ],
+          pettyCash: [
+            for (final row in CompanyCashHistory.rowsFor(
+              period,
+              'petty_cash_periods',
+            ))
+              (
+                name: pettyNames[row['petty_cash_id']]?.toString() ?? 'تنخواه',
+                amount: _amount(row['closing_balance']) ?? 0,
+              ),
+          ],
         ),
-    ]..sort((a, b) => b.balance.compareTo(a.balance));
-
-    final bankDebts = [
-      for (final loan in loans)
-        BankDebtItem(
-          bankName: loan['bank_name']?.toString() ?? 'بانک',
-          loanType: loan['loan_type']?.toString(),
-          remainingAmount: _toDouble(loan['remaining_amount']),
-        ),
-    ]..sort((a, b) => b.remainingAmount.compareTo(a.remainingAmount));
+    ];
 
     return AccountantBankingDashboardData._(
-      banks: banks,
-      cashBoxes: _cashBalances(
-        history.cash,
-        'cash_box_id',
-        _accountNames(cashBoxes, 'box_name', 'صندوق'),
-        'صندوق',
-      ),
-      pettyCash: _cashBalances(
-        history.petty,
-        'petty_cash_id',
-        _accountNames(pettyCashAccounts, 'name', 'تنخواه'),
-        'تنخواه',
-      ),
-      discrepancies: [
-        for (final group in bankGroups.entries)
-          BankingDiscrepancy(
-            name: bankNames[group.key] ?? 'بانک',
-            amount: _sumAmounts(group.value, 'discrepancy'),
+      periods: periods,
+      receivedChecks: _checkTotal(receivedChecks),
+      paidChecks: _checkTotal(paidChecks),
+      bankDebts: [
+        for (final loan in loans)
+          (
+            name: [
+              loan['bank_name'] ?? 'بانک',
+              if (loan['loan_type'] != null) loan['loan_type'],
+            ].join(' · '),
+            amount: _amount(loan['remaining_amount']) ?? 0,
           ),
       ],
-      receivedChecksTotal: _sumAmounts(receivedChecks, 'amount'),
-      paidChecksTotal: _sumAmounts(paidChecks, 'amount'),
-      bankDebts: bankDebts,
-      totalBankBalance: CompanyCashHistory.closingTotal(history.bank),
-      totalCashBalance: CompanyCashHistory.closingTotal(history.cash),
-      totalPettyCashBalance: CompanyCashHistory.closingTotal(history.petty),
-      totalBankDebt: _sumAmounts(loans, 'remaining_amount'),
     );
   }
-
-  double get totalChecks => receivedChecksTotal + paidChecksTotal;
 }
 
-class BankBalanceItem {
-  final String bankName;
-  final double balance;
-
-  const BankBalanceItem({required this.bankName, required this.balance});
+double? _amount(Object? value) {
+  final amount = double.tryParse('$value');
+  return amount != null && amount.isFinite ? amount : null;
 }
 
-class CashBalanceItem {
-  final String name;
-  final double balance;
+double _total(Iterable<double> amounts) =>
+    amounts.fold<int>(0, (sum, amount) => sum + accountingCents(amount)) / 100;
 
-  const CashBalanceItem({required this.name, required this.balance});
-}
-
-class BankingDiscrepancy {
-  final String name;
-  final double amount;
-
-  const BankingDiscrepancy({required this.name, required this.amount});
-}
-
-class BankDebtItem {
-  final String bankName;
-  final String? loanType;
-  final double remainingAmount;
-
-  const BankDebtItem({
-    required this.bankName,
-    required this.loanType,
-    required this.remainingAmount,
-  });
-}
+double? _checkTotal(List<Map<String, dynamic>> rows) =>
+    rows.isEmpty
+        ? null
+        : _total(rows.map((row) => _amount(row['amount']) ?? 0));

@@ -25,6 +25,12 @@ class CompanyCashHistory {
       ) /
       100;
 
+  static double bankLedger(Map<String, dynamic> row) => bankLedgerBalance(
+    _amount(row['opening_balance']),
+    _amount(row['debit_turnover']),
+    _amount(row['credit_turnover']),
+  );
+
   double get latestLiquidity {
     final period = recordedPeriods.lastOrNull;
     if (period == null) return 0;

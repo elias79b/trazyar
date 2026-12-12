@@ -38,6 +38,7 @@ class FinancePeriodChart extends StatefulWidget {
     this.transposed = false,
     this.transposedPageSize,
     this.categoryLabelWidth,
+    this.minimumCategoryWidth = 65,
   }) : assert(transposedPageSize == null || transposedPageSize > 0);
   final List<String> labels;
   final List<FinanceSeries> series;
@@ -46,6 +47,7 @@ class FinancePeriodChart extends StatefulWidget {
   final bool transposed;
   final int? transposedPageSize;
   final double? categoryLabelWidth;
+  final double minimumCategoryWidth;
 
   @override
   State<FinancePeriodChart> createState() => _FinancePeriodChartState();
@@ -76,7 +78,10 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
                   .length +
               series.map((item) => item.stackGroup).nonNulls.toSet().length;
           final axesWidth = series.any((item) => item.axis != null) ? 106 : 60;
-          final cellWidth = math.max(65.0, columns * 22.0);
+          final cellWidth = math.max(
+            widget.minimumCategoryWidth,
+            columns * 22.0,
+          );
           final count =
               widget.transposed
                   ? math.min(

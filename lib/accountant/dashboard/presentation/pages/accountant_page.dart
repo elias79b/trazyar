@@ -234,8 +234,8 @@ icon: Icons.account_balance_wallet_outlined,
 title: 'مانده نقد و بانک',
 value: _money(data.totalCashAndBank),
 subtitle:
-data.hasCashPeriod
-? 'بانک، صندوق و تنخواه'
+data.cashPeriodLabel != null
+? 'بانک، صندوق و تنخواه · ${data.cashPeriodLabel}'
     : 'دوره نقد و بانک ثبت نشده',
 ),
 ),

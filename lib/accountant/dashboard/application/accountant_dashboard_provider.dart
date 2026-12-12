@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/data/company_cash_history.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 
 final accountantDashboardProvider =
 FutureProvider.autoDispose<AccountantDashboardData>((ref) async {
@@ -129,13 +132,10 @@ FutureProvider.autoDispose<AccountantDashboardData>((ref) async {
     month: currentMonth,
   );
 
-  final cashPeriod = await _loadPeriod(
-    client: client,
-    table: 'cash_fiscal_periods',
-    companyId: companyId,
-    year: currentYear,
-    month: currentMonth,
-  );
+  final cashHistory = await loadCompanyCashHistory(client, companyId);
+  final cashPeriod = cashHistory.recordedPeriods.where((period) =>
+    CompanyCashHistory.rowsFor(period, 'bank_account_periods').isNotEmpty,
+  ).lastOrNull ?? cashHistory.recordedPeriods.lastOrNull;
 
   // ============================================================
   // INCOME
@@ -191,67 +191,14 @@ FutureProvider.autoDispose<AccountantDashboardData>((ref) async {
   // CASH + BANK
   // ============================================================
 
-  double bankBalance = 0;
-  double cashBoxBalance = 0;
-  double pettyCashBalance = 0;
-
-  if (cashPeriod != null) {
-    final periodId =
-    cashPeriod['id']?.toString();
-
-    if (periodId != null && periodId.isNotEmpty) {
-      final bankRows = await client
-          .from('bank_account_periods')
-          .select('closing_balance')
-          .eq(
-        'company_id',
-        companyId,
-      )
-          .eq(
-        'period_id',
-        periodId,
-      );
-
-      bankBalance = _sumAmount(
-        bankRows,
-        'closing_balance',
-      );
-
-      final cashRows = await client
-          .from('cash_box_periods')
-          .select('closing_balance')
-          .eq(
-        'company_id',
-        companyId,
-      )
-          .eq(
-        'period_id',
-        periodId,
-      );
-
-      cashBoxBalance = _sumAmount(
-        cashRows,
-        'closing_balance',
-      );
-
-      final pettyRows = await client
-          .from('petty_cash_periods')
-          .select('closing_balance')
-          .eq(
-        'company_id',
-        companyId,
-      )
-          .eq(
-        'period_id',
-        periodId,
-      );
-
-      pettyCashBalance = _sumAmount(
-        pettyRows,
-        'closing_balance',
-      );
-    }
-  }
+  final bankBalance = CompanyCashHistory.rowsFor(cashPeriod, 'bank_account_periods')
+      .fold<int>(0, (total, row) => total + accountingCents(CompanyCashHistory.bankLedger(row))) / 100;
+  final cashBoxBalance = CompanyCashHistory.closingTotal(
+    CompanyCashHistory.rowsFor(cashPeriod, 'cash_box_periods'),
+  );
+  final pettyCashBalance = CompanyCashHistory.closingTotal(
+    CompanyCashHistory.rowsFor(cashPeriod, 'petty_cash_periods'),
+  );
 
   final totalCashAndBank =
       bankBalance +
@@ -332,7 +279,9 @@ FutureProvider.autoDispose<AccountantDashboardData>((ref) async {
     pendingPayables: pendingPayables,
     hasIncomePeriod: incomePeriod != null,
     hasExpensePeriod: expensePeriod != null,
-    hasCashPeriod: cashPeriod != null,
+    cashPeriodLabel: cashPeriod == null
+        ? null
+        : fiscalChartLabel(cashPeriod['year'] as int, cashPeriod['month'] as int),
   );
 });
 
@@ -474,7 +423,7 @@ class AccountantDashboardData {
 
   final bool hasIncomePeriod;
   final bool hasExpensePeriod;
-  final bool hasCashPeriod;
+  final String? cashPeriodLabel;
 
   const AccountantDashboardData({
     required this.userId,
@@ -502,7 +451,7 @@ class AccountantDashboardData {
     required this.pendingPayables,
     required this.hasIncomePeriod,
     required this.hasExpensePeriod,
-    required this.hasCashPeriod,
+    required this.cashPeriodLabel,
   });
 }
 
