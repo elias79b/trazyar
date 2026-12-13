@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
@@ -289,7 +291,7 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 Text(
                   data.title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -297,15 +299,18 @@ class _SummaryCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  data.isPercent
-                      ? '${_formatNumber(data.amount, decimals: 1)}٪'
-                      : _formatMoney(data.amount),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: theme.colorScheme.onSurface,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    data.isPercent
+                        ? '${_formatNumber(data.amount, decimals: 1)}٪'
+                        : _formatMoney(data.amount),
+                    maxLines: 1,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: theme.colorScheme.onSurface,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -341,12 +346,14 @@ class _SummaryCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      Flexible(child: Text(
                         'نسبت به ماه قبل',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
-                      ),
+                      )),
                     ],
                   ),
                 ],
@@ -453,7 +460,6 @@ class _CompositionCard extends StatelessWidget {
               ? const _NoChartData()
               : LayoutBuilder(
         builder: (context, constraints) {
-          final bool compact = constraints.maxWidth < 380;
 
           return Column(
             children: [
@@ -461,25 +467,11 @@ class _CompositionCard extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius: compact ? 58 : 72,
-                        sections: [
-                          PieChartSectionData(
-                            value: data.operationalTotal,
-                            title: '',
-                            radius: compact ? 55 : 68,
-                            color: const Color(0xFF1688E8),
-                          ),
-                          PieChartSectionData(
-                            value: data.nonOperationalTotal,
-                            title: '',
-                            radius: compact ? 55 : 68,
-                            color: const Color(0xFF7544C7),
-                          ),
-                        ],
-                      ),
+                    _ExpenseDonut(
+                      slices: [
+                        (data.operationalTotal, const Color(0xFF1688E8)),
+                        (data.nonOperationalTotal, const Color(0xFF7544C7)),
+                      ],
                     ),
                     Column(
                       mainAxisSize: MainAxisSize.min,
@@ -529,6 +521,35 @@ class _CompositionCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ExpenseDonut extends StatelessWidget {
+  const _ExpenseDonut({required this.slices});
+
+  final List<(double, Color)> slices;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final diameter = math.min(constraints.maxWidth, constraints.maxHeight);
+      final radius = math.min(125.0, math.max(0.0, (diameter - 12) / 2));
+      return PieChart(
+        PieChartData(
+          sectionsSpace: 2,
+          centerSpaceRadius: radius * .59,
+          sections: [
+            for (final (amount, color) in slices)
+              PieChartSectionData(
+                value: amount,
+                title: '',
+                color: color,
+                radius: radius * .41,
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _CategoryBreakdownCard extends StatelessWidget {
@@ -629,25 +650,11 @@ class _CategoryShareCard extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 2,
-                        centerSpaceRadius:
-                        constraints.maxWidth < 360 ? 52 : 64,
-                        sections: List.generate(categories.length, (
-                            index,
-                            ) {
-                          final item = categories[index];
-
-                          return PieChartSectionData(
-                            value: item.amount,
-                            title: '',
-                            radius:
-                            constraints.maxWidth < 360 ? 50 : 62,
-                            color: _chartColor(index),
-                          );
-                        }),
-                      ),
+                    _ExpenseDonut(
+                      slices: [
+                        for (final (index, item) in categories.indexed)
+                          (item.amount, _chartColor(index)),
+                      ],
                     ),
                     Column(
                       mainAxisSize: MainAxisSize.min,

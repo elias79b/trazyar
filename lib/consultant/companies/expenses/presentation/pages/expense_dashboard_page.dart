@@ -592,7 +592,7 @@ class _ExpenseAnalytics extends StatelessWidget {
       children: [
         _DashboardChartCard(
           title: 'روند کل هزینه‌ها و درصد رشد ماهانه',
-          icon: Icons.multiline_chart_rounded,
+          icon: Icons.show_chart_rounded,
           height: 400,
           child: FinancePeriodChart(
             labels: [for (final item in monthly) fiscalChartLabel(item.year, item.month)],
