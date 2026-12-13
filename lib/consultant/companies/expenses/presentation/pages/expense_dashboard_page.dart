@@ -1,5 +1,6 @@
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -121,9 +122,23 @@ class _ExpenseDashboardBody extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 _KpiGrid(data: data),
+                if (data.currentMonthExpense == null && data.latest != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'آخرین ماه دارای هزینه • ${fiscalChartLabel(data.latest!.year, data.latest!.month)} • ${_formatAmount(data.latest!.total)} ریال',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ],
 
                 const SizedBox(height: 20),
 
+                _ExpenseAnalytics(data: data, width: width),
+                const SizedBox(height: 20),
+                if (data.latest case final period?) ...[
+                  Text('تفکیک هزینهٔ ${fiscalChartLabel(period.year, period.month)}',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                ],
                 _ChartsLayout(data: data, width: width),
               ],
             ),
@@ -281,14 +296,18 @@ class _KpiGrid extends StatelessWidget {
     final cards = <Widget>[
       _KpiCard(
         title: 'کل هزینه‌های ماه جاری',
-        value: '${_formatAmount(data.currentMonthExpense)} ریال',
+        value: data.currentMonthExpense == null
+            ? '—'
+            : '${_formatAmount(data.currentMonthExpense!)} ریال',
         icon: Icons.payments_rounded,
         color: _ExpenseColors.primary,
-        subtitle: _growthText(data.monthlyGrowth),
+        subtitle: data.currentMonthExpense == null
+            ? 'ثبت قابل گزارش برای ماه جاری وجود ندارد'
+            : _growthText(data.monthlyGrowth),
       ),
 
       _KpiCard(
-        title: 'هزینه‌های عملیاتی',
+        title: 'هزینه‌های عملیاتی دوره',
         value: '${_formatAmount(data.operationalExpense)} ریال',
         icon: Icons.settings_rounded,
         color: _ExpenseColors.operational,
@@ -296,7 +315,7 @@ class _KpiGrid extends StatelessWidget {
       ),
 
       _KpiCard(
-        title: 'هزینه‌های غیرعملیاتی',
+        title: 'هزینه‌های غیرعملیاتی دوره',
         value: '${_formatAmount(data.nonOperationalExpense)} ریال',
         icon: Icons.trending_down_rounded,
         color: _ExpenseColors.nonOperational,
@@ -535,6 +554,148 @@ class _KpiCard extends StatelessWidget {
 // CHARTS LAYOUT
 // ============================================================
 
+class _ExpenseAnalytics extends StatelessWidget {
+  const _ExpenseAnalytics({required this.data, required this.width});
+
+  final ExpenseDashboardData data;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final monthly = data.monthlySummaries;
+    final report = data.latest;
+    final movement = _DashboardChartCard(
+      title: 'رشد و کاهش سرفصل‌ها نسبت به ماه قبل',
+      icon: Icons.compare_arrows_rounded,
+      height: 400,
+      child: data.categoryChanges.isEmpty
+          ? const Center(
+              child: Text('برای مقایسه، هزینهٔ دو ماه پیاپی با مبنای مثبت لازم است.', textAlign: TextAlign.center),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(fiscalChartLabel(report!.year, report.month), style: Theme.of(context).textTheme.labelSmall),
+                const SizedBox(height: 4),
+                Expanded(child: _CategoryChangeChart(changes: data.categoryChanges)),
+              ],
+            ),
+    );
+    final continuous = _DashboardChartCard(
+      title: 'سرفصل‌های دارای رشد مستمر',
+      icon: Icons.trending_up_rounded,
+      height: 400,
+      child: _ContinuousGrowthList(changes: data.continuousGrowth),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DashboardChartCard(
+          title: 'روند کل هزینه‌ها و درصد رشد ماهانه',
+          icon: Icons.multiline_chart_rounded,
+          height: 400,
+          child: FinancePeriodChart(
+            labels: [for (final item in monthly) fiscalChartLabel(item.year, item.month)],
+            series: [
+              FinanceSeries('کل هزینه‌ها', Brand.chart[1], [for (final item in monthly) item.total]),
+              if (monthly.any((item) => item.growth != null))
+                FinanceSeries('رشد نسبت به ماه قبل', Brand.chart[2], [
+                  for (final item in monthly) item.growth,
+                ], line: true, percent: true),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (width >= 820)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 2, child: movement),
+              const SizedBox(width: 14),
+              Expanded(child: continuous),
+            ],
+          )
+        else ...[movement, const SizedBox(height: 14), continuous],
+      ],
+    );
+  }
+}
+
+class _CategoryChangeChart extends StatelessWidget {
+  const _CategoryChangeChart({required this.changes});
+
+  final List<ExpenseCategoryChange> changes;
+
+  @override
+  Widget build(BuildContext context) => FinancePeriodChart(
+    labels: [for (final item in changes) item.name],
+    xTitle: 'سرفصل هزینه',
+    unit: '٪',
+    minimumCategoryWidth: 95,
+    categoryLabelWidth: 90,
+    series: [
+      FinanceSeries('رشد عملیاتی', Brand.chart[1], [
+        for (final item in changes)
+          item.percent >= 0 && item.isOperational ? item.percent : null,
+      ]),
+      FinanceSeries('رشد غیرعملیاتی', Brand.chart[4], [
+        for (final item in changes)
+          item.percent >= 0 && !item.isOperational ? item.percent : null,
+      ]),
+      FinanceSeries('کاهش', const Color(0xFFD65763), [
+        for (final item in changes) item.percent < 0 ? item.percent : null,
+      ]),
+    ],
+  );
+}
+
+class _ContinuousGrowthList extends StatelessWidget {
+  const _ContinuousGrowthList({required this.changes});
+
+  final List<ExpenseCategoryChange> changes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (changes.isEmpty) {
+      return const Center(
+        child: Text('سرفصلی با رشد پیوسته در سه ماه متوالی یافت نشد.', textAlign: TextAlign.center),
+      );
+    }
+    return Column(
+      children: [
+        Row(
+          children: [
+            const Expanded(child: Text('سرفصل هزینه')),
+            Text('رشد ۳ ماه اخیر', style: Theme.of(context).textTheme.labelMedium),
+          ],
+        ),
+        const Divider(),
+        Expanded(
+          child: ListView.separated(
+            primary: false,
+            itemCount: changes.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final item = changes[index];
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(item.name)),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.arrow_upward, color: Color(0xFFB3434E), size: 16),
+                    Text(_formatPercent(item.percent)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ChartsLayout extends StatelessWidget {
   const _ChartsLayout({required this.data, required this.width});
 
@@ -663,7 +824,7 @@ class _DashboardChartCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: _ExpenseColors.text,
@@ -700,7 +861,17 @@ class _TypeCompositionChart extends StatelessWidget {
       icon: Icons.donut_large_rounded,
       height: 400,
       child:
-          data.totalExpense <= 0
+          data.operationalExpense < 0 || data.nonOperationalExpense < 0
+              ? FinancePeriodChart(
+                labels: const ['عملیاتی', 'غیرعملیاتی'],
+                xTitle: 'نوع هزینه',
+                series: [
+                  FinanceSeries('هزینه', Brand.chart[1], [
+                    data.operationalExpense, data.nonOperationalExpense,
+                  ]),
+                ],
+              )
+              : data.totalExpense <= 0
               ? const _NoDataView()
               : LayoutBuilder(
                 builder: (context, constraints) {
@@ -979,11 +1150,12 @@ class _CategoryBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final categories = data.categorySummaries.take(8).toList();
+    final categories = data.categorySummaries;
     return FinancePeriodChart(
       labels: categories.map((item) => item.name).toList(),
       xTitle: 'دستهٔ هزینه',
       transposed: true,
+      transposedPageSize: 7,
       series: [
         FinanceSeries('مبلغ هزینه', Brand.chart[1], categories.map((item) => item.amount).toList()),
       ],
@@ -1003,8 +1175,19 @@ class _CategoryPieChartCard extends StatelessWidget {
       icon: Icons.pie_chart_rounded,
       height: 400,
       child:
-          data.categorySummaries.isEmpty
+          data.totalExpense <= 0
               ? const _NoDataView()
+              : data.categorySummaries.any((item) => item.amount < 0)
+              ? FinancePeriodChart(
+                labels: [for (final item in data.categorySummaries) item.name],
+                xTitle: 'سرفصل هزینه',
+                unit: '٪',
+                series: [
+                  FinanceSeries('سهم از جمع هزینه', Brand.chart[1], [
+                    for (final item in data.categorySummaries) item.percentage,
+                  ]),
+                ],
+              )
               : LayoutBuilder(
                 builder: (context, constraints) {
                   if (constraints.maxWidth < 340) {
@@ -1323,7 +1506,7 @@ class _ErrorView extends StatelessWidget {
 
 String _growthText(num? growth) {
   if (growth == null) {
-    return 'نسبت به ماه قبل';
+    return 'مبنای مقایسهٔ ماه قبل ثبت نشده';
   }
 
   final value = growth.toDouble();
@@ -1411,7 +1594,7 @@ String _formatCompact(double value) {
 // ============================================================
 
 String _formatPercent(num value) {
-  return '${_persianDigits(value.toDouble().toStringAsFixed(1))}%';
+  return '${_persianDigits(value.toDouble().toStringAsFixed(1))}٪';
 }
 
 // ============================================================

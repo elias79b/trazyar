@@ -87,7 +87,6 @@ class _ExpenseDashboardContent extends StatelessWidget {
               _ChartsSection(
                 data: data,
                 isMobile: isMobile,
-                isTablet: isTablet,
               ),
             ],
           ),
@@ -361,55 +360,33 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _ChartsSection extends StatelessWidget {
-  const _ChartsSection({
-    required this.data,
-    required this.isMobile,
-    required this.isTablet,
-  });
+  const _ChartsSection({required this.data, required this.isMobile});
 
   final AccountantExpenseDashboardData data;
   final bool isMobile;
-  final bool isTablet;
 
   @override
   Widget build(BuildContext context) {
-    if (isMobile) {
-      return Column(
-        children: [
-          _CompositionCard(data: data),
+    final composition = _CompositionCard(data: data);
+    final share = _CategoryShareCard(data: data);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CategoryBreakdownCard(data: data),
+        const SizedBox(height: 14),
+        if (isMobile) ...[
+          composition,
           const SizedBox(height: 14),
-          _CategoryBarCard(data: data),
-          const SizedBox(height: 14),
-          _CategoryShareCard(data: data),
-        ],
-      );
-    }
-
-    if (isTablet) {
-      return Column(
-        children: [
+          share,
+        ] else
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _CompositionCard(data: data)),
+              Expanded(child: composition),
               const SizedBox(width: 14),
-              Expanded(child: _CategoryShareCard(data: data)),
+              Expanded(child: share),
             ],
           ),
-          const SizedBox(height: 14),
-          _CategoryBarCard(data: data),
-        ],
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(flex: 4, child: _CompositionCard(data: data)),
-        const SizedBox(width: 14),
-        Expanded(flex: 6, child: _CategoryBarCard(data: data)),
-        const SizedBox(width: 14),
-        Expanded(flex: 5, child: _CategoryShareCard(data: data)),
       ],
     );
   }
@@ -554,30 +531,75 @@ class _CompositionCard extends StatelessWidget {
   }
 }
 
-class _CategoryBarCard extends StatelessWidget {
-  const _CategoryBarCard({required this.data});
+class _CategoryBreakdownCard extends StatelessWidget {
+  const _CategoryBreakdownCard({required this.data});
 
   final AccountantExpenseDashboardData data;
 
   @override
   Widget build(BuildContext context) {
     final categories = data.categoryBreakdown;
-    return _DashboardChartCard(
-      title: 'هزینه‌ها به تفکیک سرفصل',
-      height: 370,
-      child: FinancePeriodChart(
-        labels: [for (final item in categories) item.categoryName],
-        xTitle: 'سرفصل هزینه',
-        series: [
-          FinanceSeries('عملیاتی', const Color(0xFF1688E8), [
-            for (final item in categories)
-              item.expenseType == 'operational' ? item.amount : null,
-          ]),
-          FinanceSeries('غیرعملیاتی', const Color(0xFF7544C7), [
-            for (final item in categories)
-              item.expenseType == 'operational' ? null : item.amount,
-          ]),
-        ],
+    final maxAmount = categories.fold<double>(0, (max, item) {
+      final amount = item.amount.abs();
+      return amount > max ? amount : max;
+    });
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('هزینه‌ها به تفکیک سرفصل', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            if (categories.isEmpty)
+              const SizedBox(height: 96, child: _NoChartData())
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 18.0;
+                  final columns = constraints.maxWidth >= 820 ? 2 : 1;
+                  final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: 12,
+                    children: [
+                      for (final item in categories)
+                        SizedBox(
+                          width: width,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(child: Text(item.categoryName)),
+                                  const SizedBox(width: 8),
+                                  Text('${formatAccountingAmount(item.amount)} ریال',
+                                      style: theme.textTheme.labelLarge),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              LinearProgressIndicator(
+                                value: maxAmount == 0 ? 0 : item.amount.abs() / maxAmount,
+                                minHeight: 5,
+                                borderRadius: BorderRadius.circular(4),
+                                color: item.amount < 0
+                                    ? theme.colorScheme.error
+                                    : item.expenseType == 'operational'
+                                        ? const Color(0xFF1688E8)
+                                        : const Color(0xFF7544C7),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

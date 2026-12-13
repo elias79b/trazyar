@@ -48,7 +48,7 @@ class CompanyOverviewPage extends ConsumerWidget {
    ============================================================ */
 
 final companyOverviewProvider =
-    FutureProvider.family<CompanyOverviewData, String>((ref, companyId) async {
+    FutureProvider.autoDispose.family<CompanyOverviewData, String>((ref, companyId) async {
       return CompanyOverviewRepository().load(companyId);
     });
 
@@ -90,49 +90,13 @@ class CompanyOverviewRepository {
 
     final liquidity = results[5] as CompanyCashHistory;
     final now = Jalali.now();
-    final currentMonthStart = _monthStart(now, 0).toDateTime();
-    final nextMonthStart = _monthStart(now, 1).toDateTime();
     final activeEmployees = employees.where((row) => row['status'] == 'active').length;
 
-    /* -----------------------------
-       درآمد ماه جاری
-       ----------------------------- */
-
-    final currentMonthIncomes =
-        incomes.where((row) {
-          final date = _readDate(row, const [
-            'income_date',
-            'date',
-            'created_at',
-          ]);
-
-          if (date == null) {
-            return false;
-          }
-
-          return !date.isBefore(currentMonthStart) &&
-              date.isBefore(nextMonthStart);
-        }).toList();
-
-    /* -----------------------------
-       هزینه ماه جاری
-       ----------------------------- */
-
-    final currentMonthExpenses =
-        expenses.where((row) {
-          final date = _readDate(row, const [
-            'expense_date',
-            'date',
-            'created_at',
-          ]);
-
-          if (date == null) {
-            return false;
-          }
-
-          return !date.isBefore(currentMonthStart) &&
-              date.isBefore(nextMonthStart);
-        }).toList();
+    final incomeByMonth = companyMonthlyFinancialCents(incomes, CompanyMovement.income);
+    final expenseByMonth = companyMonthlyFinancialCents(expenses, CompanyMovement.expense);
+    final currentMonth = (now.year, now.month);
+    final currentIncome = incomeByMonth[currentMonth];
+    final currentExpense = expenseByMonth[currentMonth];
 
     /* -----------------------------
        حقوق ماه جاری
@@ -146,18 +110,8 @@ class CompanyOverviewRepository {
               period['period_month'] == now.month;
         }).toList();
 
-    final monthlyIncome = _sumAmount(currentMonthIncomes, const [
-      'amount',
-      'total_amount',
-      'income_amount',
-    ]);
-
-    final monthlyExpense = _sumAmount(currentMonthExpenses, const [
-      'amount',
-      'total_amount',
-      'expense_amount',
-    ]);
-
+    final monthlyIncome = (currentIncome ?? 0) / 100;
+    final monthlyExpense = (currentExpense ?? 0) / 100;
     final monthlyPayroll = _sumAmount(currentMonthPayroll, const [
       'gross_salary',
       'net_salary',
@@ -192,10 +146,7 @@ class CompanyOverviewRepository {
        نمودار
        ----------------------------- */
 
-    final monthlySeries = _buildMonthlySeries(
-      incomes: incomes,
-      expenses: expenses,
-    );
+    final monthlySeries = _buildMonthlySeries(incomeByMonth, expenseByMonth);
 
     /* -----------------------------
        آخرین درآمدها
@@ -234,6 +185,10 @@ class CompanyOverviewRepository {
       employeeCount: activeEmployees,
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
+      hasCurrentIncome: currentIncome != null,
+      hasCurrentExpense: currentExpense != null,
+      totalIncome: incomeByMonth.values.fold<int>(0, (sum, amount) => sum + amount) / 100,
+      totalExpense: expenseByMonth.values.fold<int>(0, (sum, amount) => sum + amount) / 100,
       monthlyPayroll: monthlyPayroll,
       monthlyProfit: monthlyProfit,
       monthlyProfitMargin: monthlyProfitMargin,
@@ -245,11 +200,6 @@ class CompanyOverviewRepository {
       recentExpenses: recentExpenses,
       alerts: alerts,
     );
-  }
-
-  Jalali _monthStart(Jalali date, int offset) {
-    final month = date.month - 1 + offset;
-    return Jalali(date.year + (month / 12).floor(), month % 12 + 1, 1);
   }
 
   Future<Map<String, dynamic>> _loadCompany(String companyId) async {
@@ -285,72 +235,22 @@ class CompanyOverviewRepository {
     }
   }
 
-  List<MonthlyFinancialPoint> _buildMonthlySeries({
-    required List<Map<String, dynamic>> incomes,
-    required List<Map<String, dynamic>> expenses,
-  }) {
-    final now = Jalali.now();
-
-    final points = <MonthlyFinancialPoint>[];
-
-    for (int index = 5; index >= 0; index--) {
-      final jalali = _monthStart(now, -index);
-      final monthDate = jalali.toDateTime();
-      final nextMonth = _monthStart(now, 1 - index).toDateTime();
-
-      final incomeRows =
-          incomes.where((row) {
-            final date = _readDate(row, const [
-              'income_date',
-              'date',
-              'created_at',
-            ]);
-
-            return date != null &&
-                !date.isBefore(monthDate) &&
-                date.isBefore(nextMonth);
-          }).toList();
-
-      final expenseRows =
-          expenses.where((row) {
-            final date = _readDate(row, const [
-              'expense_date',
-              'date',
-              'created_at',
-            ]);
-
-            return date != null &&
-                !date.isBefore(monthDate) &&
-                date.isBefore(nextMonth);
-          }).toList();
-
-      final income = _sumAmount(incomeRows, const [
-        'amount',
-        'total_amount',
-        'income_amount',
-      ]);
-
-      final expense = _sumAmount(expenseRows, const [
-        'amount',
-        'total_amount',
-        'expense_amount',
-      ]);
-
-      final profit = income - expense;
-
-      points.add(
+  List<MonthlyFinancialPoint> _buildMonthlySeries(
+    Map<(int, int), int> incomes,
+    Map<(int, int), int> expenses,
+  ) {
+    final months = {...incomes.keys, ...expenses.keys}.toList()
+      ..sort((a, b) => (a.$1 * 12 + a.$2).compareTo(b.$1 * 12 + b.$2));
+    return [
+      for (final (year, month) in months)
         MonthlyFinancialPoint(
-          year: jalali.year,
-          month: jalali.month,
-          label: _monthName(jalali.month),
-          income: income.toDouble(),
-          expense: expense.toDouble(),
-          profit: profit.toDouble(),
+          year: year,
+          month: month,
+          income: incomes[(year, month)] == null ? null : incomes[(year, month)]! / 100,
+          expense: expenses[(year, month)] == null ? null : expenses[(year, month)]! / 100,
+          profit: ((incomes[(year, month)] ?? 0) - (expenses[(year, month)] ?? 0)) / 100,
         ),
-      );
-    }
-
-    return points;
+    ];
   }
 
   List<Map<String, dynamic>> _recentRows(
@@ -451,6 +351,10 @@ class CompanyOverviewData {
     required this.employeeCount,
     required this.monthlyIncome,
     required this.monthlyExpense,
+    required this.hasCurrentIncome,
+    required this.hasCurrentExpense,
+    required this.totalIncome,
+    required this.totalExpense,
     required this.monthlyPayroll,
     required this.monthlyProfit,
     required this.monthlyProfitMargin,
@@ -470,6 +374,10 @@ class CompanyOverviewData {
   final double monthlyIncome;
 
   final double monthlyExpense;
+  final bool hasCurrentIncome;
+  final bool hasCurrentExpense;
+  final double totalIncome;
+  final double totalExpense;
 
   final double monthlyPayroll;
 
@@ -513,7 +421,6 @@ class MonthlyFinancialPoint {
   const MonthlyFinancialPoint({
     required this.year,
     required this.month,
-    required this.label,
     required this.income,
     required this.expense,
     required this.profit,
@@ -521,10 +428,8 @@ class MonthlyFinancialPoint {
 
   final int year;
   final int month;
-  final String label;
-
-  final double income;
-  final double expense;
+  final double? income;
+  final double? expense;
   final double profit;
 }
 
@@ -846,15 +751,29 @@ class _KpiGrid extends StatelessWidget {
           ),
           _CompactKpiCard(
             title: 'درآمد ماه جاری',
-            value: '${_formatAmount(data.monthlyIncome)} ریال',
-            subtitle: 'ثبت‌شده در ماه جاری',
+            value: data.hasCurrentIncome ? '${_formatAmount(data.monthlyIncome)} ریال' : '—',
+            subtitle: data.hasCurrentIncome ? 'ثبت‌شده در ماه جاری' : 'بدون ثبت در ماه جاری',
             icon: Icons.trending_up_rounded,
             color: _Colors.income,
           ),
           _CompactKpiCard(
             title: 'هزینه ماه جاری',
-            value: '${_formatAmount(data.monthlyExpense)} ریال',
-            subtitle: 'ثبت‌شده در ماه جاری',
+            value: data.hasCurrentExpense ? '${_formatAmount(data.monthlyExpense)} ریال' : '—',
+            subtitle: data.hasCurrentExpense ? 'ثبت‌شده در ماه جاری' : 'بدون ثبت در ماه جاری',
+            icon: Icons.receipt_long_rounded,
+            color: _Colors.expense,
+          ),
+          _CompactKpiCard(
+            title: 'جمع درآمد شرکت',
+            value: '${_formatAmount(data.totalIncome)} ریال',
+            subtitle: 'همهٔ دوره‌های دارای ثبت',
+            icon: Icons.trending_up_rounded,
+            color: _Colors.income,
+          ),
+          _CompactKpiCard(
+            title: 'جمع هزینهٔ شرکت',
+            value: '${_formatAmount(data.totalExpense)} ریال',
+            subtitle: 'همهٔ دوره‌های دارای ثبت',
             icon: Icons.receipt_long_rounded,
             color: _Colors.expense,
           ),
@@ -1010,7 +929,7 @@ class _FinancialChartCard extends StatelessWidget {
       children: [
         _CardHeader(
           title: 'روند مالی شرکت',
-          subtitle: 'درآمد، هزینه و سود یا زیان دوره‌های اخیر',
+          subtitle: 'درآمد، هزینه و سود یا زیان دوره‌های دارای ثبت',
           icon: Icons.show_chart_rounded,
         ),
         const SizedBox(height: 12),
@@ -1909,28 +1828,6 @@ String _formatJalaliDate(DateTime date) {
   return '${_persianDigits(jalali.year.toString())}/${_persianDigits(jalali.month.toString().padLeft(2, '0'))}/${_persianDigits(jalali.day.toString().padLeft(2, '0'))}';
 }
 
-String _monthName(int month) {
-  const months = [
-    'فروردین',
-    'اردیبهشت',
-    'خرداد',
-    'تیر',
-    'مرداد',
-    'شهریور',
-    'مهر',
-    'آبان',
-    'آذر',
-    'دی',
-    'بهمن',
-    'اسفند',
-  ];
-
-  if (month < 1 || month > 12) {
-    return '';
-  }
-
-  return months[month - 1];
-}
 
 String _persianDigits(String value) {
   const english = '0123456789';

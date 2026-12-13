@@ -291,7 +291,7 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
             digits == 0 ? fixed : fixed.replaceFirst(RegExp(r'\.?0+$'), '');
         final formatted = groupAccountingDigits(text == '-0' ? '0' : text);
         return ChartAxisLabel(
-          label == 'درصد' ? '$formatted٪' : formatted,
+          label == 'درصد' || label == '٪' ? '$formatted٪' : formatted,
           theme.textTheme.labelSmall,
         );
       },

@@ -124,39 +124,7 @@ class _PayrollOverviewState extends State<_PayrollOverview> {
             minWidth: 430,
             maxColumns: 2,
             children: [
-              AccountantFinancePanel(
-                title: 'روند حقوق دوره‌های تأییدشده',
-                child: FinancePeriodChart(
-                  labels: [for (final item in months) _label(item)],
-                  series: [
-                    FinanceSeries('ناخالص', Brand.chart[1], [
-                      for (final item in months) item.gross,
-                    ], line: true),
-                    if (months.any((item) => item.net != null))
-                      FinanceSeries('خالص', Brand.chart[2], [
-                        for (final item in months) item.net,
-                      ], line: true),
-                    FinanceSeries('ناخالص و بیمهٔ کارفرما', Brand.chart[4], [
-                      for (final item in months) item.expenseAmount,
-                    ], line: true),
-                  ],
-                ),
-              ),
               _unitChart(selected),
-              AccountantFinancePanel(
-                title: 'ترکیب ناخالص پرداختی',
-                child: FinancePeriodChart(
-                  labels: const ['حقوق پایه', 'اضافه‌کاری', 'سایر مزایا'],
-                  xTitle: 'اجزای ناخالص',
-                  series: [
-                    FinanceSeries('ناخالص پرداختی', Brand.chart[1], [
-                      selected.base,
-                      selected.overtime,
-                      selected.benefits,
-                    ]),
-                  ],
-                ),
-              ),
               AccountantFinancePanel(
                 title: 'بیمهٔ کارفرما و بیمهٔ بیکاری',
                 child: FinancePeriodChart(
