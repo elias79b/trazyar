@@ -51,7 +51,7 @@ final incomeReceivablesSummaryProvider =
       return IncomeReceivablesSummary(
         total: total,
         receivedDocumentsAmount: received,
-        remainingAmount: (total - received).clamp(0.0, double.infinity),
+        remainingAmount: total - received,
         documentCount: rows.length,
       );
     });
@@ -174,11 +174,11 @@ class IncomeReceivablesService {
     }
 
     if (receivedDocumentsAmount < 0) {
-      throw Exception('مبلغ مدارک دریافت‌شده نمی‌تواند منفی باشد.');
+      throw Exception('مبلغ وصولی نمی‌تواند منفی باشد.');
     }
 
     if (receivedDocumentsAmount > amount) {
-      throw Exception('مبلغ مدارک دریافت‌شده نمی‌تواند از مبلغ کل بیشتر باشد.');
+      throw Exception('وصولی این مطالبه نمی‌تواند از مبلغ کل بیشتر باشد.');
     }
   }
 

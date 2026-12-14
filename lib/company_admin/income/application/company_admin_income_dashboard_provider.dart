@@ -272,7 +272,7 @@ class CompanyAdminIncomeDashboardData {
       final amount = _number(item['amount']);
       final documents = _number(item['received_documents_amount']);
       final remaining =
-          (amount - documents).clamp(0, double.infinity).toDouble();
+          amount - documents;
 
       totalReceivables += amount;
       receivedDocuments += documents;

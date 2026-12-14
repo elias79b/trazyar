@@ -299,7 +299,7 @@ FutureProvider.autoDispose<CompanyAdminDashboardData>((ref) async {
 
   final receivables = _currentBalanceEntries(balances[1]).fold<double>(0, (sum, row) {
     final remaining = _toDouble(row['amount']) - _toDouble(row['received_documents_amount']);
-    return remaining > 0 ? sum + remaining : sum;
+    return sum + remaining;
   });
 
   // ============================================================

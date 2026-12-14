@@ -267,7 +267,7 @@ class _AccountantIncomeReportPageState
             _InfoRow(title: 'کل مطالبات', value: _money(year.receivablesTotal)),
             const Divider(height: 1),
             _InfoRow(
-              title: 'اسناد دریافت‌شده مطالبات',
+              title: 'وصولی مطالبات',
               value: _money(year.totalReceivedDocuments),
             ),
             const Divider(height: 1),
@@ -871,7 +871,7 @@ class _ReceivableRow extends StatelessWidget {
               if (receivable.receivedDocumentsAmount > 0) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'اسناد: ${_formatMoney(receivable.receivedDocumentsAmount)}',
+                  'وصولی: ${_formatMoney(receivable.receivedDocumentsAmount)}',
                   style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                 ),
               ],

@@ -125,10 +125,7 @@ final incomeMonthlyReportProvider = FutureProvider.family<
     }
 
     final total = operational + nonOperational;
-    final remainingReceivable = (receivableTotal - receivedDocuments).clamp(
-      0,
-      double.infinity,
-    );
+    final remainingReceivable = receivableTotal - receivedDocuments;
 
     rows.add(
       IncomeMonthlyReportRow(

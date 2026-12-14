@@ -154,7 +154,7 @@ class _IncomeMonthlyReportPageState
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'نمایش عملکرد درآمد، دریافتنی‌ها و مبالغ دریافت‌شده',
+                  'نمایش عملکرد درآمد، دریافتنی‌ها و وصولی‌ها',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -229,7 +229,7 @@ class _IncomeMonthlyReportPageState
         icon: Icons.receipt_long_outlined,
       ),
       _KpiData(
-        title: 'دریافت‌شده',
+        title: 'وصولی',
         value: received,
         icon: Icons.check_circle_outline,
       ),
@@ -334,7 +334,7 @@ class _IncomeMonthlyReportPageState
                     DataColumn(label: Text('غیرعملیاتی')),
                     DataColumn(label: Text('کل درآمد')),
                     DataColumn(label: Text('دریافتنی')),
-                    DataColumn(label: Text('دریافت‌شده')),
+                    DataColumn(label: Text('وصولی')),
                     DataColumn(label: Text('مانده')),
                     DataColumn(label: Text('وضعیت')),
                     DataColumn(label: Text('')),
@@ -566,7 +566,7 @@ class _MonthlyMobileCard extends StatelessWidget {
               const Divider(height: 22),
               _InfoLine(title: 'کل درآمد', value: row.total, bold: true),
               _InfoLine(title: 'کل دریافتنی', value: row.receivableTotal),
-              _InfoLine(title: 'دریافت‌شده', value: row.receivedDocuments),
+              _InfoLine(title: 'وصولی', value: row.receivedDocuments),
               _InfoLine(
                 title: 'مانده دریافتنی',
                 value: row.remainingReceivable,

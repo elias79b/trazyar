@@ -221,9 +221,9 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
         background: const Color(0xFFF0EBFC),
       ),
       _IncomeMetric(
-        title: 'اسناد دریافتی',
+        title: 'وصولی',
         value: _money(data.receivedDocuments),
-        subtitle: 'مبلغ اسناد دریافت‌شده',
+        subtitle: 'مبلغ وصولی',
         icon: Icons.description_outlined,
         color: const Color(0xFF2878D0),
         background: const Color(0xFFE9F2FD),
@@ -421,14 +421,14 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
 
   Widget _buildReceivablesChart(CompanyAdminIncomeDashboardData data) {
     return _ChartCard(
-      title: 'روند حساب‌ها و اسناد دریافتنی',
-      subtitle: 'مبلغ ثبت‌شده، اسناد وصول و ماندهٔ هر ماه',
+      title: 'روند مطالبات و وصولی‌ها',
+      subtitle: 'مبلغ ثبت‌شده، وصولی و ماندهٔ هر ماه',
       icon: Icons.receipt_long_outlined,
       child: FinancePeriodChart(
         labels: data.receivablesTrend.map((point) => fiscalChartLabel(data.selectedYear ?? 0, point.month)).toList(),
         series: [
           FinanceSeries('کل مطالبات ثبت‌شده', Brand.chart[1], data.receivablesTrend.map((point) => point.hasData ? point.amount : null).toList(), line: true),
-          FinanceSeries('اسناد وصول‌شده', Brand.chart[4], data.receivablesTrend.map((point) => point.hasData ? point.secondaryAmount : null).toList(), line: true),
+          FinanceSeries('وصولی', Brand.chart[4], data.receivablesTrend.map((point) => point.hasData ? point.secondaryAmount : null).toList(), line: true),
           FinanceSeries('ماندهٔ دریافتنی', Brand.chart[2], data.receivablesTrend.map((point) => point.hasData ? point.remainingAmount : null).toList(), line: true),
         ],
       ),

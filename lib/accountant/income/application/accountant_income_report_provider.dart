@@ -286,10 +286,7 @@ class AccountantIncomeReportPeriod {
   }
 
   double get receivablesRemaining {
-    return receivables.fold<double>(
-      0,
-          (sum, item) => sum + item.remainingAmount,
-    );
+    return receivablesTotal - totalReceivedDocuments;
   }
 
   AccountantIncomeReportCategory? categoryById(String categoryId,) {

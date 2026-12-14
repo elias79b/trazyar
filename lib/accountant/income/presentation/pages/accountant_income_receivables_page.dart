@@ -22,6 +22,8 @@ class AccountantIncomeReceivablesPage extends ConsumerStatefulWidget {
 
 class _AccountantIncomeReceivablesPageState
     extends ConsumerState<AccountantIncomeReceivablesPage> {
+  bool _savingEntry = false;
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(
@@ -56,6 +58,9 @@ class _AccountantIncomeReceivablesPageState
           },
           onAdd: data.period.isOpen
               ? () => _openReceivableDialog()
+              : null,
+          onCollection: data.period.isOpen
+              ? () => _openReceivableDialog(collection: true)
               : null,
           onEdit: data.period.isOpen
               ? (item) => _openReceivableDialog(item: item)
@@ -303,26 +308,32 @@ class _AccountantIncomeReceivablesPageState
 
   Future<void> _openReceivableDialog({
     AccountantIncomeReceivable? item,
+    bool collection = false,
   }) async {
+    if (_savingEntry) return;
+    final isCollection = collection || item?.isCollection == true;
     final result = await showDialog<_ReceivableFormResult>(
       context: context,
       builder: (context) {
-        return _ReceivableDialog(item: item);
+        return _ReceivableDialog(item: item, isCollection: isCollection);
       },
     );
 
-    if (result == null) {
-      return;
-    }
-
+    if (!mounted || result == null || _savingEntry) return;
+    _savingEntry = true;
     try {
-      if (item == null) {
+      if (isCollection) {
+        await AccountantIncomeReceivablesRepository.saveCollection(
+          periodId: widget.periodId,
+          amount: result.amount,
+          id: item?.id,
+        );
+      } else if (item == null) {
         await AccountantIncomeReceivablesRepository.create(
           periodId: widget.periodId,
           title: result.title,
           amount: result.amount,
-          receivedDocumentsAmount:
-          result.receivedDocumentsAmount,
+          receivedDocumentsAmount: 0,
           description: result.description,
         );
       } else {
@@ -331,31 +342,17 @@ class _AccountantIncomeReceivablesPageState
           periodId: widget.periodId,
           title: result.title,
           amount: result.amount,
-          receivedDocumentsAmount:
-          result.receivedDocumentsAmount,
+          receivedDocumentsAmount: item.receivedDocumentsAmount,
           description: result.description,
         );
       }
-
-      ref.invalidate(
-        accountantIncomeReceivablesProvider(widget.periodId),
-      );
-
-      if (!mounted) {
-        return;
-      }
-
-      _showMessage(
-        item == null
-            ? 'مطالبه با موفقیت ثبت شد.'
-            : 'مطالبه با موفقیت ویرایش شد.',
-      );
+      if (!mounted) return;
+      ref.invalidate(accountantIncomeReceivablesProvider(widget.periodId));
+      _showMessage(isCollection ? 'وصولی ذخیره شد.' : 'مطالبه ذخیره شد.');
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      _showError(error);
+      if (mounted) _showError(error);
+    } finally {
+      _savingEntry = false;
     }
   }
 
@@ -366,8 +363,8 @@ class _AccountantIncomeReceivablesPageState
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text(
-            'حذف مطالبه',
+          title: Text(
+            item.isCollection ? 'حذف وصولی' : 'حذف مطالبه',
             textDirection: TextDirection.rtl,
           ),
           content: Text(
@@ -410,7 +407,7 @@ class _AccountantIncomeReceivablesPageState
         return;
       }
 
-      _showMessage('مطالبه حذف شد.');
+      _showMessage(item.isCollection ? 'وصولی حذف شد.' : 'مطالبه حذف شد.');
     } catch (error) {
       if (!mounted) {
         return;
@@ -457,6 +454,7 @@ class _PageContent extends StatelessWidget {
   final AccountantIncomeReceivablesData data;
   final Future<void> Function() onRefresh;
   final VoidCallback? onAdd;
+  final VoidCallback? onCollection;
   final VoidCallback onTransferred;
   final void Function(AccountantIncomeReceivable item)? onEdit;
   final void Function(AccountantIncomeReceivable item)? onDelete;
@@ -466,6 +464,7 @@ class _PageContent extends StatelessWidget {
     required this.data,
     required this.onRefresh,
     required this.onAdd,
+    required this.onCollection,
     required this.onTransferred,
     required this.onEdit,
     required this.onDelete,
@@ -497,6 +496,17 @@ class _PageContent extends StatelessWidget {
                     onAdd: onAdd,
                     onWorkflow: onWorkflow,
                   ),
+                  if (onCollection != null) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        onPressed: onCollection,
+                        icon: const Icon(Icons.payments_outlined),
+                        label: const Text('ثبت وصولی'),
+                      ),
+                    ),
+                  ],
                   if (data.period.isOpen && data.period.month == 1) ...[
                     const SizedBox(height: 12),
                     OpeningBalanceActions(
@@ -510,10 +520,7 @@ class _PageContent extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  _SummaryGrid(
-                    data: data,
-                    isMobile: isMobile,
-                  ),
+                  _SummaryGrid(data: data),
                   const SizedBox(height: 24),
                   if (data.receivables.isEmpty)
                     _EmptyState(
@@ -716,63 +723,49 @@ class _PeriodWorkflowButton extends StatelessWidget {
 
 class _SummaryGrid extends StatelessWidget {
   final AccountantIncomeReceivablesData data;
-  final bool isMobile;
 
-  const _SummaryGrid({
-    required this.data,
-    required this.isMobile,
-  });
+  const _SummaryGrid({required this.data});
 
   @override
   Widget build(BuildContext context) {
+    final totals = data.totals;
     final cards = [
       _SummaryCard(
-        title: 'تعداد مطالبات',
-        value: _formatInteger(data.totalCount),
-        icon: Icons.receipt_long_outlined,
+        title: 'ماندهٔ دورهٔ قبل',
+        value: _formatMoney(totals.opening),
+        icon: Icons.history_rounded,
       ),
       _SummaryCard(
-        title: 'کل مطالبات',
-        value: _formatMoney(data.totalAmount),
+        title: 'مطالبات دورهٔ جاری',
+        value: _formatMoney(totals.claims),
         icon: Icons.account_balance_wallet_outlined,
       ),
       _SummaryCard(
-        title: 'اسناد دریافتی',
-        value: _formatMoney(
-          data.totalReceivedDocuments,
-        ),
-        icon: Icons.description_outlined,
+        title: 'وصولی دوره',
+        value: _formatMoney(totals.collections),
+        icon: Icons.payments_outlined,
       ),
       _SummaryCard(
-        title: 'مانده مطالبات',
-        value: _formatMoney(data.totalRemaining),
+        title: 'ماندهٔ دورهٔ جاری',
+        value: _formatMoney(totals.closing),
         icon: Icons.pending_actions_outlined,
       ),
     ];
 
-    if (isMobile) {
-      return Column(
-        children: cards
-            .map(
-              (card) => Padding(
-            padding:
-            const EdgeInsets.only(bottom: 12),
-            child: card,
-          ),
-        )
-            .toList(),
-      );
-    }
-
-    return GridView.count(
-      crossAxisCount: 4,
-      crossAxisSpacing: 14,
-      mainAxisSpacing: 14,
-      childAspectRatio: 1.8,
-      shrinkWrap: true,
-      physics:
-      const NeverScrollableScrollPhysics(),
-      children: cards,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 14.0;
+        final width = constraints.maxWidth;
+        final columns = width >= 1000 ? 4 : width >= 490 ? 2 : 1;
+        final cardWidth = (width - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final card in cards) SizedBox(width: cardWidth, child: card),
+          ],
+        );
+      },
     );
   }
 }
@@ -820,6 +813,7 @@ class _SummaryCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment:
               CrossAxisAlignment.start,
               children: [
@@ -830,16 +824,15 @@ class _SummaryCard extends StatelessWidget {
                       .bodySmall,
                 ),
                 const SizedBox(height: 5),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow:
-                  TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(
-                    fontWeight: FontWeight.bold,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -893,7 +886,7 @@ class _DesktopTable extends StatelessWidget {
               label: Text('مبلغ مطالبه'),
             ),
             DataColumn(
-              label: Text('اسناد دریافتی'),
+              label: Text('وصولی'),
             ),
             DataColumn(
               label: Text('مانده'),
@@ -1023,7 +1016,7 @@ class _MobileList extends StatelessWidget {
                   _formatMoney(item.amount),
                 ),
                 _MobileValue(
-                  title: 'اسناد دریافتی',
+                  title: 'وصولی',
                   value: _formatMoney(
                     item.receivedDocumentsAmount,
                   ),
@@ -1182,244 +1175,125 @@ class _ReceivableActions extends StatelessWidget {
 // ============================================================
 
 class _ReceivableDialog extends StatefulWidget {
-  final AccountantIncomeReceivable? item;
+  const _ReceivableDialog({required this.item, required this.isCollection});
 
-  const _ReceivableDialog({
-    required this.item,
-  });
+  final AccountantIncomeReceivable? item;
+  final bool isCollection;
 
   @override
-  State<_ReceivableDialog> createState() =>
-      _ReceivableDialogState();
+  State<_ReceivableDialog> createState() => _ReceivableDialogState();
 }
 
-class _ReceivableDialogState
-    extends State<_ReceivableDialog> {
-  late final TextEditingController
-  _titleController;
-  late final TextEditingController
-  _amountController;
-  late final TextEditingController
-  _receivedController;
-  late final TextEditingController
-  _descriptionController;
-
-  final _formKey =
-  GlobalKey<FormState>();
-
-  @override
-  void initState() {
-    super.initState();
-
-    _titleController =
-        TextEditingController(
-          text: widget.item?.title ?? '',
-        );
-
-    _amountController =
-        RialEditingController(
-          text: widget.item == null
-              ? ''
-              : _numberText(widget.item!.amount),
-        );
-
-    _receivedController =
-        RialEditingController(
-          text: widget.item == null
-              ? '0'
-              : _numberText(
-            widget.item!.receivedDocumentsAmount,
-          ),
-        );
-
-    _descriptionController =
-        TextEditingController(
-          text: widget.item?.description ?? '',
-        );
-  }
+class _ReceivableDialogState extends State<_ReceivableDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.item?.title);
+  late final _description = TextEditingController(text: widget.item?.description);
+  late final _amount = RialEditingController(
+    text: widget.item == null
+        ? ''
+        : _numberText(widget.isCollection
+            ? widget.item!.receivedDocumentsAmount
+            : widget.item!.amount),
+  );
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _amountController.dispose();
-    _receivedController.dispose();
-    _descriptionController.dispose();
+    _title.dispose();
+    _description.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEdit = widget.item != null;
-
+    final entry = widget.isCollection ? 'وصولی' : 'مطالبه';
     return AlertDialog(
-      title: Text(
-        isEdit
-            ? 'ویرایش مطالبه'
-            : 'ثبت مطالبه جدید',
-        textDirection: TextDirection.rtl,
-      ),
-      content: Directionality(
-        textDirection: TextDirection.rtl,
-        child: SizedBox(
-          width: 500,
-          child: Form(
-            key: _formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller:
-                    _titleController,
-                    decoration:
-                    const InputDecoration(
-                      labelText: 'عنوان مطالبه',
-                      hintText:
-                      'مثلاً مطالبات فروش فروردین',
-                    ),
-                    validator: (value) {
-                      if (value == null ||
-                          value.trim().isEmpty) {
-                        return 'عنوان مطالبه را وارد کنید.';
-                      }
-
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller:
-                    _amountController,
-                    keyboardType:
-                    TextInputType.number,
-                    inputFormatters: const [RialInputFormatter()],
-                    textDirection: TextDirection.ltr,
-                    decoration:
-                    const InputDecoration(
-                      labelText: 'مبلغ مطالبه',
-                      suffixText: 'ریال',
-                    ),
-                    validator: (value) {
-                      final amount =
-                      _parseNumber(value);
-
-                      if (amount <= 0) {
-                        return 'مبلغ باید بیشتر از صفر باشد.';
-                      }
-
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller:
-                    _receivedController,
-                    keyboardType:
-                    TextInputType.number,
-                    inputFormatters: const [RialInputFormatter()],
-                    textDirection: TextDirection.ltr,
-                    decoration:
-                    const InputDecoration(
-                      labelText: 'اسناد دریافتی',
-                      suffixText: 'ریال',
-                    ),
-                    validator: (value) {
-                      final received =
-                      _parseNumber(value);
-
-                      if (received < 0) {
-                        return 'مبلغ نمی‌تواند منفی باشد.';
-                      }
-
-                      final total =
-                      _parseNumber(
-                        _amountController.text,
-                      );
-
-                      if (received > total) {
-                        return 'اسناد دریافتی بیشتر از مطالبه است.';
-                      }
-
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller:
-                    _descriptionController,
-                    maxLines: 3,
-                    decoration:
-                    const InputDecoration(
-                      labelText: 'توضیحات',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                ],
+      title: Text(widget.item == null ? 'ثبت $entry' : 'ویرایش $entry'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!widget.isCollection) ...[
+                TextFormField(
+                  controller: _title,
+                  decoration: const InputDecoration(labelText: 'عنوان مطالبه'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'عنوان مطالبه را وارد کنید.'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+              ],
+              TextFormField(
+                controller: _amount,
+                autofocus: widget.isCollection,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: const [RialInputFormatter()],
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: 'مبلغ $entry',
+                  suffixText: 'ریال',
+                ),
+                validator: (_) {
+                  final amount = _parseNumber(_amount.text);
+                  if (amount <= 0) return 'مبلغ باید بیشتر از صفر باشد.';
+                  if (!widget.isCollection &&
+                      amount < (widget.item?.receivedDocumentsAmount ?? 0)) {
+                    return 'مبلغ مطالبه از وصولی ثبت‌شده کمتر است.';
+                  }
+                  return null;
+                },
               ),
-            ),
+              if (!widget.isCollection) ...[
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _description,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'توضیحات'),
+                ),
+              ],
+            ],
           ),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
+          onPressed: () => Navigator.pop(context),
           child: const Text('انصراف'),
         ),
         FilledButton(
-          onPressed: _submit,
-          child: Text(
-            isEdit
-                ? 'ذخیره تغییرات'
-                : 'ثبت مطالبه',
-          ),
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.pop(
+              context,
+              _ReceivableFormResult(
+                title: _title.text.trim(),
+                amount: _parseNumber(_amount.text),
+                description: _description.text.trim(),
+              ),
+            );
+          },
+          child: const Text('ذخیره'),
         ),
       ],
-    );
-  }
-
-  void _submit() {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    final amount =
-    _parseNumber(_amountController.text);
-
-    final received =
-    _parseNumber(_receivedController.text);
-
-    Navigator.of(context).pop(
-      _ReceivableFormResult(
-        title: _titleController.text.trim(),
-        amount: amount,
-        receivedDocumentsAmount: received,
-        description:
-        _descriptionController.text
-            .trim(),
-      ),
     );
   }
 }
 
 class _ReceivableFormResult {
-  final String title;
-  final double amount;
-  final double receivedDocumentsAmount;
-  final String? description;
-
   const _ReceivableFormResult({
     required this.title,
     required this.amount,
-    required this.receivedDocumentsAmount,
-    required this.description,
+    this.description,
   });
-}
 
-// ============================================================
-// STATUS
-// ============================================================
+  final String title;
+  final double amount;
+  final String? description;
+}
 
 class _StatusChip extends StatelessWidget {
   final String title;
@@ -1472,7 +1346,9 @@ class _ReceivableCollectionChip
 
   @override
   Widget build(BuildContext context) {
-    final title = item.isFullyReceived
+    final title = item.isCollection
+        ? 'وصولی دوره'
+        : item.isFullyReceived
         ? 'تسویه‌شده'
         : item.hasReceivedDocuments
         ? 'بخشی وصول شده'
@@ -1727,13 +1603,6 @@ IconData _workflowIcon(String action) {
 
 String _formatMoney(double value) {
   return '${formatAccountingAmount(value)} ریال';
-}
-
-String _formatInteger(int value) {
-  return value.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-        (match) => ',',
-  );
 }
 
 String _numberText(double value) {

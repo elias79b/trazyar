@@ -306,10 +306,7 @@ FutureProvider.family<IncomeDashboardData, String>(
       final received =
           receivedByMonth[month] ?? 0;
 
-      final remaining =
-      (receivables - received)
-          .clamp(0.0, double.infinity)
-          .toDouble();
+      final remaining = receivables - received;
 
       final status =
           period?['status']?.toString() ??

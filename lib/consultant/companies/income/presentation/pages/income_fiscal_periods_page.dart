@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:tarazyar/consultant/companies/income/application/income_access_provider.dart';
 import 'package:tarazyar/consultant/companies/income/data/income_fiscal_provider.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
+import 'package:tarazyar/consultant/dashboard/presentation/widgets/consultant_period_decision.dart';
 
 class IncomeFiscalPeriodsPage extends ConsumerStatefulWidget {
   final String companyId;
@@ -690,14 +691,7 @@ class _PeriodCard extends StatelessWidget {
   bool get _isOpen =>
       period['status']?.toString() != 'closed';
 
-  bool get _canEnter =>
-      yearOpen &&
-          _isOpen &&
-          access.canEnterPeriods;
-
-  bool get _canOpenReceivables =>
-      yearOpen &&
-          access.canViewReceivables;
+  bool get _canEnter => _periodId.isNotEmpty && access.canViewRecognition;
 
   @override
   Widget build(BuildContext context) {
@@ -797,9 +791,7 @@ class _PeriodCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          _isOpen
-                              ? 'دوره باز'
-                              : 'دوره بسته',
+                          consultantPeriodStatusTitle(period['status']?.toString()),
                           style: theme
                               .textTheme
                               .bodySmall
@@ -864,92 +856,23 @@ class _PeriodCard extends StatelessWidget {
 
           const SizedBox(height: 14),
 
-          // =====================================================
-          // ACTIONS
-          // =====================================================
-
-          Row(
-            children: [
-              // -------------------------------------------------
-              // ثبت درآمد
-              // -------------------------------------------------
-
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _canEnter
-                      ? () {
-                    context.push(
-                      '/consultant/companies/'
-                          '$companyId'
-                          '/income/recognition/'
-                          '$_periodId',
-                    );
-                  }
-                      : null,
-                  icon: const Icon(
-                    Icons.fact_check_rounded,
-                    size: 18,
-                  ),
-                  label: const Text(
-                    'ثبت درآمد',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding:
-                    const EdgeInsets.symmetric(
-                      vertical: 12,
-                    ),
-                    shape:
-                    RoundedRectangleBorder(
-                      borderRadius:
-                      BorderRadius.circular(
-                        11,
-                      ),
-                    ),
-                  ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _canEnter
+                  ? () => context.push(
+                      '/consultant/companies/$companyId/income/recognition/$_periodId',
+                    )
+                  : null,
+              icon: const Icon(Icons.fact_check_rounded, size: 18),
+              label: const Text('مشاهدهٔ دوره'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
                 ),
               ),
-
-              const SizedBox(width: 8),
-
-              // -------------------------------------------------
-              // حساب‌های دریافتنی
-              // -------------------------------------------------
-
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed:
-                  _canOpenReceivables
-                      ? () {
-                    context.go(
-                      '/consultant/companies/'
-                          '$companyId'
-                          '/income/receivables',
-                    );
-                  }
-                      : null,
-                  icon: const Icon(
-                    Icons.receipt_long_rounded,
-                    size: 18,
-                  ),
-                  label: const Text(
-                    'دریافتنی‌ها',
-                  ),
-                  style: FilledButton.styleFrom(
-                    padding:
-                    const EdgeInsets.symmetric(
-                      vertical: 12,
-                    ),
-                    shape:
-                    RoundedRectangleBorder(
-                      borderRadius:
-                      BorderRadius.circular(
-                        11,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
 
           // =====================================================

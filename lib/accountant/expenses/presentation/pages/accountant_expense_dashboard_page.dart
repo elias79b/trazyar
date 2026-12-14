@@ -637,11 +637,23 @@ class _CategoryShareCard extends StatelessWidget {
     final total = categories.fold<double>(0, (sum, item) => sum + item.amount);
 
     return _DashboardChartCard(
-      title: 'سهم سرفصل‌ها از هزینه‌های مثبت',
+      title: 'سهم سرفصل‌های هزینه از کل هزینه',
       height: 370,
       child:
-      categories.isEmpty
+      data.totalExpense <= 0
           ? const _NoChartData()
+          : data.categoryBreakdown.any((item) => item.amount < 0)
+          ? FinancePeriodChart(
+              labels: [for (final item in data.categoryBreakdown) item.categoryName],
+              xTitle: 'سرفصل هزینه',
+              unit: '٪',
+              series: [
+                FinanceSeries('سهم از کل هزینه', const Color(0xFF1688E8), [
+                  for (final item in data.categoryBreakdown)
+                    item.amount * 100 / data.totalExpense,
+                ]),
+              ],
+            )
           : LayoutBuilder(
         builder: (context, constraints) {
           return Column(
@@ -670,7 +682,7 @@ class _CategoryShareCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Text(
-                          'هزینه‌های مثبت',
+                          'کل هزینه',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

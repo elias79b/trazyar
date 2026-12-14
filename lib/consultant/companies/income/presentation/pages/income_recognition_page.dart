@@ -350,7 +350,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
       companyId: widget.companyId,
       currentRoute:
           '/consultant/companies/${widget.companyId}/income/recognition/${widget.periodId}',
-      title: 'ثبت درآمد ماهانه',
+      title: account?.reviewsFinancialPeriods == true ? 'بررسی دورهٔ درآمد' : 'ثبت درآمد ماهانه',
       body: Directionality(
         textDirection: TextDirection.rtl,
         child: accessAsync.when(
@@ -370,6 +370,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
 
             return _buildRecognitionContent(
               canWrite: access.canEnterRecognition && account?.reviewsFinancialPeriods == false,
+              canDecide: account?.role == 'consultant',
             );
           },
         ),
@@ -377,7 +378,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
     );
   }
 
-  Widget _buildRecognitionContent({required bool canWrite}) {
+  Widget _buildRecognitionContent({required bool canWrite, required bool canDecide}) {
     final periodAsync = ref.watch(incomeFiscalPeriodProvider(widget.periodId));
 
     final categoriesAsync = ref.watch(
@@ -433,6 +434,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
                   categories: categories,
                   recognitions: recognitions,
                   canWrite: canWrite,
+                  canDecide: canDecide,
                 );
               },
             );
@@ -448,6 +450,7 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
     required List<Map<String, dynamic>> categories,
     required List<Map<String, dynamic>> recognitions,
     required bool canWrite,
+    required bool canDecide,
   }) {
     final status = period['status']?.toString();
     final isClosed = status == 'closed';
@@ -497,11 +500,15 @@ class _IncomeRecognitionPageState extends ConsumerState<IncomeRecognitionPage> {
         ),
         children: [
           _buildHeader(context, period: period),
-          if (status == 'submitted_to_consultant')
+          if (canDecide && status == 'submitted_to_consultant')
             ConsultantPeriodDecision(
               periodId: widget.periodId,
               rpc: 'process_income_fiscal_period',
-              onChanged: () => ref.invalidate(incomeFiscalPeriodProvider(widget.periodId)),
+              onChanged: () {
+                ref.invalidate(incomeFiscalPeriodProvider(widget.periodId));
+                final year = period['fiscal_year_id']?.toString();
+                if (year != null) ref.invalidate(incomeFiscalPeriodsProvider(year));
+              },
             ),
           const SizedBox(height: 18),
           if (isClosed) const _ClosedPeriodBanner(),

@@ -740,7 +740,7 @@ class _CompanyAdminReceivablePeriodDetailPageState
                                             const SizedBox(height: 8),
                                             Wrap(spacing: 14, runSpacing: 6, children: [
                                               Text('مبلغ: ${_money(amount)} ریال'),
-                                              Text('اسناد دریافت‌شده: ${_money(docs)} ریال'),
+                                              Text('وصولی: ${_money(docs)} ریال'),
                                               Text('مانده: ${_money(amount - docs)} ریال'),
                                             ]),
                                           ])),
@@ -755,7 +755,7 @@ class _CompanyAdminReceivablePeriodDetailPageState
                           Wrap(spacing: 12, runSpacing: 12, children: [
                             _MetricCard(label: 'تعداد مطالبات', value: '${_receivables.length}', icon: Icons.receipt_long_outlined),
                             _MetricCard(label: 'کل مطالبات', value: '${_money(_sum('amount'))} ریال', icon: Icons.account_balance_wallet_outlined),
-                            _MetricCard(label: 'اسناد دریافت‌شده', value: '${_money(_sum('received_documents_amount'))} ریال', icon: Icons.description_outlined),
+                            _MetricCard(label: 'وصولی', value: '${_money(_sum('received_documents_amount'))} ریال', icon: Icons.description_outlined),
                             _MetricCard(label: 'مانده مطالبات', value: '${_money(_sum('amount') - _sum('received_documents_amount'))} ریال', icon: Icons.pending_actions_outlined),
                           ]),
                           const SizedBox(height: 20),

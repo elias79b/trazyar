@@ -391,7 +391,7 @@ class _SummarySection extends StatelessWidget {
             icon: Icons.request_quote_rounded,
           ),
           _SummaryItem(
-            title: 'اسناد دریافت‌شده',
+            title: 'وصولی',
             value: _money(receivedDocuments),
             icon: Icons.task_alt_rounded,
           ),
@@ -589,7 +589,7 @@ class _ReceivablesList extends StatelessWidget {
               const SizedBox(height: 14),
               _InfoLine(title: 'مبلغ دریافتنی', value: _money(amount)),
               const SizedBox(height: 8),
-              _InfoLine(title: 'اسناد دریافت‌شده', value: _money(received)),
+              _InfoLine(title: 'وصولی', value: _money(received)),
               const SizedBox(height: 8),
               _InfoLine(
                 title: 'مانده',

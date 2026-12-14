@@ -249,7 +249,7 @@ class _TopSummary extends StatelessWidget {
           _SummaryCard(
             title: 'مانده دریافتنی',
             value: _money(data.remainingReceivables),
-            subtitle: 'اسناد دریافت‌شده کسر شده',
+            subtitle: 'وصولی کسر شده',
             icon: Icons.receipt_long_rounded,
           ),
         ];
@@ -682,7 +682,7 @@ class _ReceivablesSection extends StatelessWidget {
               ),
               Expanded(
                 child: _ReceivableMetric(
-                  title: 'دریافت‌شده',
+                  title: 'وصولی',
                   value: _money(received),
                 ),
               ),

@@ -83,12 +83,12 @@ class IncomeReceivablesService {
     }
 
     if (receivedDocumentsAmount < 0) {
-      throw Exception('مبلغ اسناد دریافت‌شده نمی‌تواند منفی باشد.');
+      throw Exception('مبلغ وصولی نمی‌تواند منفی باشد.');
     }
 
     if (receivedDocumentsAmount > amount) {
       throw Exception(
-        'مبلغ اسناد دریافت‌شده نمی‌تواند بیشتر از مبلغ دریافتنی باشد.',
+        'مبلغ وصولی نمی‌تواند بیشتر از مبلغ دریافتنی باشد.',
       );
     }
 
@@ -137,12 +137,12 @@ class IncomeReceivablesService {
     }
 
     if (receivedDocumentsAmount < 0) {
-      throw Exception('مبلغ اسناد دریافت‌شده نمی‌تواند منفی باشد.');
+      throw Exception('مبلغ وصولی نمی‌تواند منفی باشد.');
     }
 
     if (receivedDocumentsAmount > amount) {
       throw Exception(
-        'مبلغ اسناد دریافت‌شده نمی‌تواند بیشتر از مبلغ دریافتنی باشد.',
+        'مبلغ وصولی نمی‌تواند بیشتر از مبلغ دریافتنی باشد.',
       );
     }
 
