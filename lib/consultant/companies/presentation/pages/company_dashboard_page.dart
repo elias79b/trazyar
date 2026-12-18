@@ -1,5 +1,6 @@
 import 'package:tarazyar/shared/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
@@ -65,15 +66,14 @@ class CompanyOverviewRepository {
       _safeRows(
         () => _supabase.from('employees').select('status').eq('company_id', companyId),
       ),
-      loadCompanyFinancialRows(_supabase, companyId, CompanyMovement.income)
-          .then((data) => data.rows),
-      loadCompanyFinancialRows(_supabase, companyId, CompanyMovement.expense)
-          .then((data) => data.rows),
+      loadCompanyFinancialRows(_supabase, companyId, CompanyMovement.income),
+      loadCompanyFinancialRows(_supabase, companyId, CompanyMovement.expense),
       _safeRows(
         () => _supabase
             .from('payroll_records')
-            .select('gross_salary,net_salary,payroll_periods(period_year,period_month)')
-            .eq('company_id', companyId),
+            .select('gross_salary,net_salary,payroll_periods!inner(period_year,period_month)')
+            .eq('company_id', companyId)
+            .inFilter('payroll_periods.status', finalizedPayrollPeriodStatuses),
       ),
       loadCompanyCashHistory(_supabase, companyId),
     ]);
@@ -248,7 +248,6 @@ class CompanyOverviewRepository {
           month: month,
           income: incomes[(year, month)] == null ? null : incomes[(year, month)]! / 100,
           expense: expenses[(year, month)] == null ? null : expenses[(year, month)]! / 100,
-          profit: ((incomes[(year, month)] ?? 0) - (expenses[(year, month)] ?? 0)) / 100,
         ),
     ];
   }
@@ -423,14 +422,17 @@ class MonthlyFinancialPoint {
     required this.month,
     required this.income,
     required this.expense,
-    required this.profit,
   });
 
   final int year;
   final int month;
   final double? income;
   final double? expense;
-  final double profit;
+  double? get profit {
+    final income = this.income;
+    final expense = this.expense;
+    return income == null || expense == null ? null : income - expense;
+  }
 }
 
 enum CompanyAlertType { success, warning, danger, info }
@@ -929,7 +931,7 @@ class _FinancialChartCard extends StatelessWidget {
       children: [
         _CardHeader(
           title: 'روند مالی شرکت',
-          subtitle: 'درآمد، هزینه و سود یا زیان دوره‌های دارای ثبت',
+          subtitle: 'درآمد، هزینه و سود یا زیان دوره‌های تأییدشده',
           icon: Icons.show_chart_rounded,
         ),
         const SizedBox(height: 12),

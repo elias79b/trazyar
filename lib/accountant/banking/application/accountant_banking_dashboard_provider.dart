@@ -25,11 +25,11 @@ final accountantBankingDashboardProvider = FutureProvider.autoDispose
                 .eq('company_id', companyId),
             client
                 .from('received_checks')
-                .select('amount')
+                .select('amount,due_date,status')
                 .eq('company_id', companyId),
             client
                 .from('paid_checks')
-                .select('amount')
+                .select('amount,due_date,status')
                 .eq('company_id', companyId),
             client
                 .from('bank_loans')
@@ -60,6 +60,7 @@ class AccountantBankingPeriod {
     required this.banks,
     required this.cashBoxes,
     required this.pettyCash,
+    required this.loanBalance,
   });
 
   final String id;
@@ -68,6 +69,7 @@ class AccountantBankingPeriod {
   final List<BankBalanceItem> banks;
   final List<AccountingBalance> cashBoxes;
   final List<AccountingBalance> pettyCash;
+  final double? loanBalance;
 
   double? get bankBalance =>
       banks.isEmpty ? null : _total(banks.map((bank) => bank.ledger));
@@ -115,51 +117,68 @@ class AccountantBankingDashboardData {
     final pettyNames = {
       for (final box in pettyCashAccounts) box['id']: box['name'],
     };
+    final approvedHistory = history.approved;
     final periods = [
-      for (final period in history.recordedPeriods)
-        AccountantBankingPeriod(
-          id: period['id'].toString(),
-          year: int.parse(period['year'].toString()),
-          month: int.parse(period['month'].toString()),
-          banks: [
-            for (final row in CompanyCashHistory.rowsFor(
+      for (final period in approvedHistory.periods)
+        if (CompanyCashHistory.rowsFor(
               period,
               'bank_account_periods',
-            ))
-              (
-                label: bankLabels[row['bank_account_id']] ?? 'بانک',
-                // ماندهٔ دفاتر هر دوره از همان ورودی‌های بانکی محاسبه می‌شود.
-                ledger: CompanyCashHistory.bankLedger(row),
-                statement: _amount(row['closing_balance']),
-              ),
-          ],
-          cashBoxes: [
-            for (final row in CompanyCashHistory.rowsFor(
-              period,
-              'cash_box_periods',
-            ))
-              (
-                name: cashNames[row['cash_box_id']]?.toString() ?? 'صندوق',
-                amount: _amount(row['closing_balance']) ?? 0,
-              ),
-          ],
-          pettyCash: [
-            for (final row in CompanyCashHistory.rowsFor(
+            ).isNotEmpty ||
+            CompanyCashHistory.rowsFor(period, 'cash_box_periods').isNotEmpty ||
+            CompanyCashHistory.rowsFor(
               period,
               'petty_cash_periods',
-            ))
-              (
-                name: pettyNames[row['petty_cash_id']]?.toString() ?? 'تنخواه',
-                amount: _amount(row['closing_balance']) ?? 0,
-              ),
-          ],
-        ),
+            ).isNotEmpty ||
+            _amount(period['loan_closing_balance']) != null)
+          AccountantBankingPeriod(
+            id: period['id'].toString(),
+            year: int.parse(period['year'].toString()),
+            month: int.parse(period['month'].toString()),
+            loanBalance: _amount(period['loan_closing_balance']),
+            banks: [
+              for (final row in CompanyCashHistory.rowsFor(
+                period,
+                'bank_account_periods',
+              ))
+                (
+                  label: bankLabels[row['bank_account_id']] ?? 'بانک',
+                  // ماندهٔ دفاتر هر دوره از همان ورودی‌های بانکی محاسبه می‌شود.
+                  ledger: CompanyCashHistory.bankLedger(row),
+                  statement: _amount(row['closing_balance']),
+                ),
+            ],
+            cashBoxes: [
+              for (final row in CompanyCashHistory.rowsFor(
+                period,
+                'cash_box_periods',
+              ))
+                (
+                  name: cashNames[row['cash_box_id']]?.toString() ?? 'صندوق',
+                  amount: _amount(row['closing_balance']) ?? 0,
+                ),
+            ],
+            pettyCash: [
+              for (final row in CompanyCashHistory.rowsFor(
+                period,
+                'petty_cash_periods',
+              ))
+                (
+                  name:
+                      pettyNames[row['petty_cash_id']]?.toString() ?? 'تنخواه',
+                  amount: _amount(row['closing_balance']) ?? 0,
+                ),
+            ],
+          ),
     ];
 
     return AccountantBankingDashboardData._(
       periods: periods,
-      receivedChecks: _checkTotal(receivedChecks),
-      paidChecks: _checkTotal(paidChecks),
+      receivedChecks: _checkTotal(
+        checksInFinalizedCashMonths(receivedChecks, approvedHistory),
+      ),
+      paidChecks: _checkTotal(
+        checksInFinalizedCashMonths(paidChecks, approvedHistory),
+      ),
       bankDebts: [
         for (final loan in loans)
           (
@@ -182,7 +201,7 @@ double? _amount(Object? value) {
 double _total(Iterable<double> amounts) =>
     amounts.fold<int>(0, (sum, amount) => sum + accountingCents(amount)) / 100;
 
-double? _checkTotal(List<Map<String, dynamic>> rows) =>
+double? _checkTotal(Iterable<Map<String, dynamic>> rows) =>
     rows.isEmpty
         ? null
         : _total(rows.map((row) => _amount(row['amount']) ?? 0));

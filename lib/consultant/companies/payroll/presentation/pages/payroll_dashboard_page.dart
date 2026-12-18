@@ -1,4 +1,6 @@
 import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
+import 'package:tarazyar/consultant/companies/payroll/data/payroll_record_model.dart';
 import 'package:tarazyar/consultant/companies/payroll/data/payroll_cost_center_record_model.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
@@ -42,6 +44,14 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     ).lastOrNull ?? _periods.firstOrNull;
   }
 
+  Iterable<PayrollCostCenterRecordModel> get _finalizedRecords {
+    final approvedIds = {
+      for (final period in _periods)
+        if (finalizedPayrollPeriodStatuses.contains(period.status)) period.id,
+    };
+    return _records.where((record) => approvedIds.contains(record.payrollPeriodId));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -58,6 +68,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
 
     try {
       await Future.wait([_loadPeriods(), _loadRecords(), _loadEmployeeCount()]);
+      await _loadFinalizedIndividualRecords();
 
       _calculateTotals();
 
@@ -150,6 +161,37 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     }
   }
 
+  Future<void> _loadFinalizedIndividualRecords() async {
+    final unitPeriodIds = _records.map((record) => record.payrollPeriodId).toSet();
+    final legacyPeriodIds = [
+      for (final period in _periods)
+        if (finalizedPayrollPeriodStatuses.contains(period.status) &&
+            !unitPeriodIds.contains(period.id))
+          period.id,
+    ];
+    if (legacyPeriodIds.isEmpty) return;
+
+    // ثبت واحدی اولویت دارد تا سابقهٔ فردی همان دوره دوباره جمع نشود.
+    const pageSize = 100;
+    for (var start = 0; ; start += pageSize) {
+      final page = await _supabase
+          .from('payroll_records')
+          .select(
+            'id,company_id,payroll_period_id,employee_id,base_salary,'
+            'overtime_amount,bonus_amount,allowance_amount,gross_salary,'
+            'employer_insurance,net_salary,created_at,updated_at',
+          )
+          .eq('company_id', widget.companyId)
+          .inFilter('payroll_period_id', legacyPeriodIds)
+          .order('id')
+          .range(start, start + pageSize - 1);
+      for (final row in page) {
+        _records.add(_IndividualPayrollChartRecord(PayrollRecordModel.fromMap(row)));
+      }
+      if (page.length < pageSize) return;
+    }
+  }
+
   void _calculateTotals() {
     double gross = 0;
     double employerInsurance = 0;
@@ -157,7 +199,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
 
     final Map<String, _CostCenterSummary> centerMap = {};
 
-    for (final record in _records) {
+    for (final record in _finalizedRecords) {
       gross += record.grossPay;
       employerInsurance += record.employerInsurance;
       unemploymentInsurance += record.unemploymentInsurance;
@@ -189,7 +231,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
       final latest = _latestPeriod;
 
       if (latest != null) {
-        _employeeCount = _records
+        _employeeCount = _finalizedRecords
             .where((record) => record.payrollPeriodId == latest.id)
             .fold<int>(0, (sum, record) => sum + record.employeeCount);
       }
@@ -199,7 +241,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
     _employerInsurance = employerInsurance;
     _unemploymentInsurance = unemploymentInsurance;
 
-    _totalPersonnelCost = _records.fold(0, (total, record) => total + record.totalPayrollCost);
+    _totalPersonnelCost = _finalizedRecords.fold(0, (total, record) => total + record.totalPayrollCost);
 
     _costCenters =
         centerMap.values.toList()
@@ -209,7 +251,7 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
   List<_PeriodChartData> _buildPeriodChartData() {
     final periods = {for (final period in _periods) period.id: period};
     final map = <int, _PeriodChartData>{};
-    for (final record in _records) {
+    for (final record in _finalizedRecords) {
       final period = periods[record.payrollPeriodId];
       if (period == null) continue;
       final item = map.putIfAbsent(period.sortKey, () => _PeriodChartData(period: period));
@@ -1173,6 +1215,45 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
 /* ========================================================================== */
 /* MODELS                                                                     */
 /* ========================================================================== */
+
+class _IndividualPayrollChartRecord extends PayrollCostCenterRecordModel {
+  _IndividualPayrollChartRecord(PayrollRecordModel record)
+    : grossPay = record.grossSalary,
+      allowances = record.allowanceAmount,
+      super(
+        id: record.id,
+        companyId: record.companyId,
+        payrollPeriodId: record.payrollPeriodId,
+        costCenterId: '',
+        costCenterName: 'سوابق فردی',
+        employeeCount: 1,
+        baseSalary: record.baseSalary,
+        senioritySalary: 0,
+        mealAllowance: 0,
+        housingAllowance: 0,
+        maritalAllowance: 0,
+        overtimeAmount: record.overtimeAmount,
+        missionAllowance: 0,
+        performanceBonus: record.bonusAmount,
+        productionIncreaseBonus: 0,
+        monthlySeniorityBenefit: 0,
+        monthlyEndServiceBonus: 0,
+        missionTravelCost: 0,
+        employerInsurance: record.employerInsurance,
+        unemploymentInsurance: 0,
+        netPaidAmount: record.netSalary,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+      );
+
+  final double allowances;
+
+  @override
+  double get regularBenefits => allowances;
+
+  @override
+  final double grossPay;
+}
 
 class _PayrollPeriod {
   const _PayrollPeriod({

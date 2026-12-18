@@ -64,7 +64,7 @@ class _AccountantExpenseReportsPageState
       BuildContext context,
       AccountantExpenseReportsData data,
       ) {
-    final years = data.openYears;
+    final years = data.years;
 
     if (years.isEmpty) {
       return const _EmptyView(
@@ -111,7 +111,7 @@ class _AccountantExpenseReportsPageState
             const SizedBox(height: 24),
             const _EmptyView(
               title: 'دوره مالی یافت نشد',
-              description: 'برای این سال مالی هنوز دوره‌ای ایجاد نشده است.',
+              description: 'برای این سال مالی هنوز دورهٔ تأییدشده‌ای وجود ندارد.',
             ),
           ],
         ),
@@ -1009,18 +1009,18 @@ class _AccountantExpenseReportsPageState
       AccountantExpenseReportsData data,
       ) {
     if (_selectedYearId != null) {
-      for (final year in data.openYears) {
+      for (final year in data.years) {
         if (year.id == _selectedYearId) {
           return year;
         }
       }
     }
 
-    if (data.openYears.isEmpty) {
+    if (data.years.isEmpty) {
       return null;
     }
 
-    return data.openYears.first;
+    return data.years.first;
   }
 
   AccountantExpenseReportFiscalPeriod? _resolvePeriod(

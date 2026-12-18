@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/consultant/companies/payroll/data/payroll_cost_center_record_model.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 final accountantPayrollDashboardProvider = FutureProvider.autoDispose.family<
   AccountantPayrollDashboardData,
@@ -144,8 +145,9 @@ class AccountantPayrollDashboardData {
     final peopleByPeriod = _byPeriod(individuals);
     final monthlyEntries = <(int, int), List<AccountantPayrollEntry>>{};
     for (final period in periods) {
-      if (!const ['consultant_approved', 'paid'].contains(period['status']))
+      if (!finalizedPayrollPeriodStatuses.contains(period['status'])) {
         continue;
+      }
       final year = int.tryParse('${period['period_year']}');
       final month = int.tryParse('${period['period_month']}');
       if (year == null || month == null || month < 1 || month > 12) continue;

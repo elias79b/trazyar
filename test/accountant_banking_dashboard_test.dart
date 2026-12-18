@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shamsi_date/shamsi_date.dart';
 import 'package:tarazyar/accountant/banking/application/accountant_banking_dashboard_provider.dart';
 import 'package:tarazyar/shared/data/company_cash_history.dart';
 
@@ -10,6 +11,7 @@ void main() {
           'id': 'first',
           'year': 1405,
           'month': 1,
+          'status': 'approved',
           'bank_account_periods': [
             {
               'bank_account_id': 'a',
@@ -24,6 +26,8 @@ void main() {
           'id': 'second',
           'year': 1405,
           'month': 2,
+          'status': 'approved',
+          'loan_closing_balance': 2000,
           'bank_account_periods': [
             {
               'bank_account_id': 'a',
@@ -43,6 +47,16 @@ void main() {
             {'closing_balance': 80},
           ],
         },
+        {
+          'id': 'waiting',
+          'year': 1405,
+          'month': 3,
+          'status': 'submitted_to_consultant',
+          'loan_closing_balance': 8000,
+          'bank_account_periods': [
+            {'bank_account_id': 'a', 'opening_balance': 9000},
+          ],
+        },
         {'id': 'empty', 'year': 1405, 'month': 12},
       ]),
       bankAccounts: [
@@ -52,7 +66,14 @@ void main() {
       cashBoxes: const [],
       pettyCashAccounts: const [],
       receivedChecks: [
-        {'amount': 950},
+        {
+          'amount': 950,
+          'due_date': Jalali(1405, 2, 8).toDateTime().toIso8601String(),
+        },
+        {
+          'amount': 300,
+          'due_date': Jalali(1405, 3, 5).toDateTime().toIso8601String(),
+        },
       ],
       paidChecks: const [],
       loans: [
@@ -72,6 +93,7 @@ void main() {
     expect(selected.banks.map((bank) => bank.ledger), [2200.25, -300]);
     expect(selected.banks.map((bank) => bank.statement), [2100, null]);
     expect(selected.cashBalance, 80);
+    expect(selected.loanBalance, 2000);
     expect(data.receivedChecks, 950);
     expect(data.paidChecks, isNull);
     expect(data.totalBankDebt, 5000);

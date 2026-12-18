@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/consultant/companies/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
-final financialAnalysisProvider = FutureProvider.family<
+final financialAnalysisProvider = FutureProvider.autoDispose.family<
     FinancialAnalysisData, String>((ref, companyId) async {
   final client = Supabase.instance.client;
 
@@ -31,18 +32,21 @@ final financialAnalysisProvider = FutureProvider.family<
     client
         .from('payroll_records')
         .select(
-      'gross_salary, employer_insurance, payroll_period_id, payroll_periods(period_year,period_month)',
+      'gross_salary, employer_insurance, payroll_period_id, payroll_periods!inner(period_year,period_month)',
     )
+        .eq('company_id', companyId)
+        .inFilter('payroll_periods.status', finalizedPayrollPeriodStatuses),
+    client
+        .from('income_records')
+        .select('amount,status')
         .eq('company_id', companyId),
   ]);
 
-  final income = results[0] as CompanyFinancialRows;
-  final expense = results[1] as CompanyFinancialRows;
   final balances = results[2] as CompanyCashHistory;
   return FinancialAnalysisData.fromRaw(
-    incomeRows: income.rows,
-    incomeSettlementRows: income.historicalRows,
-    expenseRows: expense.rows,
+    incomeRows: _rows(results[0]),
+    incomeSettlementRows: _rows(results[8]),
+    expenseRows: _rows(results[1]),
     bankRows: balances.bank,
     cashRows: balances.cash,
     pettyRows: balances.petty,
@@ -192,9 +196,6 @@ class FinancialAnalysisData {
         year: month.year,
         month: month.month,
         label: _monthName(month.month),
-        income: 0,
-        expense: 0,
-        profit: 0,
       );
     }
 
@@ -226,7 +227,7 @@ class FinancialAnalysisData {
         if (monthly.containsKey(key)) {
           final old = monthly[key]!;
 
-          monthly[key] = old.copyWith(income: old.income + amount);
+          monthly[key] = old.copyWith(income: (old.income ?? 0) + amount);
         }
 
         if (jalali.year == currentJalali.year &&
@@ -286,7 +287,7 @@ class FinancialAnalysisData {
         if (monthly.containsKey(key)) {
           final old = monthly[key]!;
 
-          monthly[key] = old.copyWith(expense: old.expense + amount);
+          monthly[key] = old.copyWith(expense: (old.expense ?? 0) + amount);
         }
 
         if (jalali.year == currentJalali.year &&
@@ -422,14 +423,6 @@ class FinancialAnalysisData {
     final profitMargin = totalIncome <= 0 ? 0.0 : (profit / totalIncome) * 100;
 
     /*
-     * تکمیل سود ماهانه
-     */
-    final monthlyData =
-    monthly.values.map((item) {
-      return item.copyWith(profit: item.income - item.expense);
-    }).toList();
-
-    /*
      * دسته‌بندی درآمد
      */
     final incomeCategories =
@@ -483,7 +476,7 @@ class FinancialAnalysisData {
       activeEmployees: activeEmployees,
       personnelCost: personnelCost,
 
-      monthlyData: monthlyData,
+      monthlyData: monthly.values.toList(),
 
       incomeCategories: incomeCategories,
 
@@ -647,23 +640,26 @@ class FinancialMonthData {
   final int month;
   final String label;
 
-  final double income;
-  final double expense;
-  final double profit;
+  final double? income;
+  final double? expense;
+
+  double? get profit {
+    final income = this.income;
+    final expense = this.expense;
+    return income == null || expense == null ? null : income - expense;
+  }
 
   const FinancialMonthData({
     required this.year,
     required this.month,
     required this.label,
-    required this.income,
-    required this.expense,
-    required this.profit,
+    this.income,
+    this.expense,
   });
 
   FinancialMonthData copyWith({
     double? income,
     double? expense,
-    double? profit,
   }) {
     return FinancialMonthData(
       year: year,
@@ -671,7 +667,6 @@ class FinancialMonthData {
       label: label,
       income: income ?? this.income,
       expense: expense ?? this.expense,
-      profit: profit ?? this.profit,
     );
   }
 }

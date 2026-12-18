@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
 
 /// داشبورد هزینه مدیرعامل؛ فقط از جداول موجود دیتابیس استفاده می‌کند.
@@ -125,8 +126,10 @@ class _CompanyAdminExpenseDashboardPageState
           .order('month');
 
       final periods = List<Map<String, dynamic>>.from(periodsResponse);
-      final periodIds =
-          periods.map((p) => p['id'].toString()).toList(growable: false);
+      final periodIds = periods
+          .where((period) => finalizedFiscalPeriodStatuses.contains(period['status']))
+          .map((period) => period['id'].toString())
+          .toList(growable: false);
 
       List<Map<String, dynamic>> recognitions = [];
       if (periodIds.isNotEmpty) {
@@ -145,7 +148,8 @@ class _CompanyAdminExpenseDashboardPageState
           .from('expense_fiscal_periods')
           .select('id, month')
           .eq('company_id', companyId)
-          .eq('year', previousYear);
+          .eq('year', previousYear)
+          .inFilter('status', finalizedFiscalPeriodStatuses);
       final previousPeriodIds = previousPeriodRows
           .map((row) => row['id'].toString())
           .toList(growable: false);

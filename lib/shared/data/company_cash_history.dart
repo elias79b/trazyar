@@ -1,10 +1,20 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shamsi_date/shamsi_date.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 class CompanyCashHistory {
   CompanyCashHistory(this.periods);
 
   final List<Map<String, dynamic>> periods;
+  CompanyCashHistory get approved => CompanyCashHistory([
+    for (final period in periods)
+      if (period['status'] == finalizedCashPeriodStatus) period,
+  ]);
+  late final fiscalMonths = {
+    for (final period in periods)
+      (int.tryParse('${period['year']}'), int.tryParse('${period['month']}')),
+  };
   late final bank = _allRows('bank_account_periods');
   late final cash = _allRows('cash_box_periods');
   late final petty = _allRows('petty_cash_periods');
@@ -96,6 +106,25 @@ class CompanyCashHistory {
   }
 }
 
+// چک دورهٔ مستقل ندارد و در نمودار به ماه مالی سررسید نسبت داده می‌شود.
+Iterable<Map<String, dynamic>> checksInFinalizedCashMonths(
+  Iterable<Map<String, dynamic>> checks,
+  CompanyCashHistory approvedHistory,
+) sync* {
+  for (final check in checks) {
+    if (check['status'] == 'cancelled') continue;
+    final due = DateTime.tryParse('${check['due_date']}');
+    if (due == null) continue;
+    final fiscalDate = Jalali.fromDateTime(due);
+    if (approvedHistory.fiscalMonths.contains((
+      fiscalDate.year,
+      fiscalDate.month,
+    ))) {
+      yield check;
+    }
+  }
+}
+
 class BankAccountShare {
   const BankAccountShare({
     required this.bankName,
@@ -112,14 +141,13 @@ class BankAccountShare {
 
 Future<CompanyCashHistory> loadCompanyCashHistory(
   SupabaseClient client,
-  String companyId, {
-  String? status,
-}) async {
+  String companyId,
+) async {
   const pageSize = 100;
   final periods = <Map<String, dynamic>>[];
   // صفحه‌بندی روی دوره است تا جمع مانده به سقف پاسخ API محدود نشود.
   for (var start = 0; ; start += pageSize) {
-    final companyPeriods = client
+    final page = await client
         .from('cash_fiscal_periods')
         .select(
           'id,year,month,status,loan_closing_balance,'
@@ -127,10 +155,8 @@ Future<CompanyCashHistory> loadCompanyCashHistory(
           'cash_box_periods(period_id,cash_box_id,closing_balance,discrepancy),'
           'petty_cash_periods(period_id,petty_cash_id,closing_balance,discrepancy)',
         )
-        .eq('company_id', companyId);
-    final matchingPeriods =
-        status == null ? companyPeriods : companyPeriods.eq('status', status);
-    final page = await matchingPeriods
+        .eq('company_id', companyId)
+        .eq('status', finalizedCashPeriodStatus)
         .order('year', ascending: true)
         .order('month', ascending: true)
         .order('id', ascending: true)

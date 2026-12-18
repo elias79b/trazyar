@@ -25,7 +25,6 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
   List<_PeriodPoint> _periods = [];
   List<BankAccountShare> _bankShares = [];
-  List<_LoanPoint> _loans = [];
 
   double _totalLiquidity = 0;
   double _totalBankLiquidity = 0;
@@ -84,7 +83,6 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       setState(() {
         _periods = loaded.periods;
         _bankShares = loaded.bankShares;
-        _loans = loaded.loans;
 
         _totalLiquidity = loaded.totalLiquidity;
         _totalBankLiquidity = loaded.totalBankLiquidity;
@@ -150,8 +148,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       double debit = 0;
       double credit = 0;
       final hasBalances = bankRows.isNotEmpty || cashRows.isNotEmpty || pettyRows.isNotEmpty;
-      final loan = const ['approved', 'closed'].contains(period['status'])
-          ? period['loan_closing_balance'] as num? : null;
+      final loan = num.tryParse('${period['loan_closing_balance']}');
       if (!hasBalances && loan == null) continue;
 
       for (final row in bankRows) {
@@ -208,25 +205,6 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       (sum, loan) => sum + _num(loan['remaining_amount']),
     );
 
-    final loanPoints = <_LoanPoint>[];
-
-    final loanGroups = <String, double>{};
-
-    for (final loan in loans) {
-      final bankName = loan['bank_name']?.toString().trim();
-
-      final name = bankName == null || bankName.isEmpty ? 'سایر' : bankName;
-
-      loanGroups[name] =
-          (loanGroups[name] ?? 0) + _num(loan['remaining_amount']);
-    }
-
-    loanGroups.forEach((name, amount) {
-      loanPoints.add(_LoanPoint(bankName: name, remainingAmount: amount));
-    });
-
-    loanPoints.sort((a, b) => b.remainingAmount.compareTo(a.remainingAmount));
-
     final totalLiquidity = bankTotal + cashTotal + pettyTotal;
 
     final previousLiquidity = previous?.totalLiquidity ?? 0;
@@ -234,7 +212,6 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     return _DashboardData(
       periods: points.reversed.take(12).toList().reversed.toList(),
       bankShares: bankShares,
-      loans: loanPoints,
       totalLiquidity: totalLiquidity,
       totalBankLiquidity: bankTotal,
       totalCashLiquidity: cashTotal,
@@ -589,7 +566,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       ),
       _chartCard(
         title: 'تسهیلات و بدهی بانکی',
-        subtitle: 'ماندهٔ ثبت‌شدهٔ دوره یا ماندهٔ فعلی قراردادها',
+        subtitle: 'ماندهٔ تسهیلات در پایان دوره‌های تأییدشده',
         child: _buildDebtChart(),
       ),
     ];
@@ -699,26 +676,13 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     ],
   );
 
-  Widget _buildDebtChart() {
-    if (_periods.any((period) => period.loanBalance != null)) {
-      return FinancePeriodChart(
-        labels: _chartPeriods,
-        series: [
-          FinanceSeries('ماندهٔ پایان دوره', Brand.chart[1],
-            _periods.map((period) => period.loanBalance).toList(), line: true),
-        ],
-      );
-    }
-    final items = _loans.take(6).toList();
-    return FinancePeriodChart(
-      labels: items.map((item) => item.bankName).toList(),
-      xTitle: 'تسهیلات بانکی',
-      transposed: true,
-      series: [
-        FinanceSeries('ماندهٔ فعلی', Brand.chart[1], items.map((item) => item.remainingAmount).toList()),
-      ],
-    );
-  }
+  Widget _buildDebtChart() => FinancePeriodChart(
+    labels: _chartPeriods,
+    series: [
+      FinanceSeries('ماندهٔ پایان دوره', Brand.chart[1],
+        _periods.map((period) => period.loanBalance).toList(), line: true),
+    ],
+  );
 
   Widget _buildLiquiditySummary() {
     return Container(
@@ -858,17 +822,9 @@ class _PeriodPoint {
   });
 }
 
-class _LoanPoint {
-  final String bankName;
-  final double remainingAmount;
-
-  const _LoanPoint({required this.bankName, required this.remainingAmount});
-}
-
 class _DashboardData {
   final List<_PeriodPoint> periods;
   final List<BankAccountShare> bankShares;
-  final List<_LoanPoint> loans;
 
   final double totalLiquidity;
   final double totalBankLiquidity;
@@ -885,7 +841,6 @@ class _DashboardData {
   const _DashboardData({
     required this.periods,
     required this.bankShares,
-    required this.loans,
     required this.totalLiquidity,
     required this.totalBankLiquidity,
     required this.totalCashLiquidity,

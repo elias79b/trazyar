@@ -340,7 +340,7 @@ class _TrendChart extends StatelessWidget {
       child: FinancePeriodChart(
         labels: data.months.map((month) => fiscalChartLabel(month.year, month.month)).toList(),
         series: [
-          FinanceSeries('درآمد', Brand.chart[1], data.months.map((month) => month.totalIncome).toList()),
+          FinanceSeries('درآمد', Brand.chart[1], data.months.map((month) => month.hasIncome ? month.totalIncome : null).toList()),
         ],
       ),
     );
@@ -527,8 +527,8 @@ class _ComparisonChart extends StatelessWidget {
       child: FinancePeriodChart(
         labels: months.map((month) => fiscalChartLabel(month.year, month.month)).toList(),
         series: [
-          FinanceSeries('درآمد', Brand.chart[1], months.map((month) => month.totalIncome).toList()),
-          FinanceSeries('دریافتنی', Brand.chart[4], months.map((month) => month.receivables).toList()),
+          FinanceSeries('درآمد', Brand.chart[1], months.map((month) => month.hasIncome ? month.totalIncome : null).toList()),
+          FinanceSeries('دریافتنی', Brand.chart[4], months.map((month) => month.hasReceivables ? month.receivables : null).toList()),
         ],
       ),
     );

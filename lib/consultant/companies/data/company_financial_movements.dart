@@ -1,16 +1,11 @@
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 enum CompanyMovement { income, expense }
 
-typedef CompanyFinancialRows =
-    ({
-      List<Map<String, dynamic>> rows,
-      List<Map<String, dynamic>> historicalRows,
-    });
-
-Future<CompanyFinancialRows> loadCompanyFinancialRows(
+Future<List<Map<String, dynamic>>> loadCompanyFinancialRows(
   SupabaseClient client,
   String companyId,
   CompanyMovement movement,
@@ -21,68 +16,38 @@ Future<CompanyFinancialRows> loadCompanyFinancialRows(
   final categoryTable = '${prefix}_categories';
   final periodTable = '${prefix}_fiscal_periods';
   final categoryFields = income ? 'id,name' : 'id,name,expense_type';
-  final results = await Future.wait([
-    _loadRows(
-      client,
-      companyId,
-      '${prefix}_recognitions',
-      'id,category_id,amount,description,$categoryTable($categoryFields),'
-          '$periodTable!inner(year,month)',
-    ),
-    _loadRows(
-      client,
-      companyId,
-      income ? 'income_records' : 'expenses',
-      '*, $categoryTable($categoryFields)',
-    ),
-  ]);
   final recognized = <Map<String, dynamic>>[];
-  final recognizedPeriods = <(int, int)>{};
-  for (final entry in results.first) {
-    final period = entry[periodTable];
-    if (period is! Map) continue;
-    final fiscalMonth = companyFinancialMonth(entry, movement);
-    if (fiscalMonth == null) continue;
-    final (year, month) = fiscalMonth;
-    recognizedPeriods.add(fiscalMonth);
-    final category = entry[categoryTable];
-    recognized.add({
-      ...entry,
-      'title': category is Map ? category['name'] : null,
-      if (!income && category is Map) 'expense_type': category['expense_type'],
-      dateColumn: Jalali(year, month, 1).toDateTime().toIso8601String(),
-    });
-  }
-  final historical = results.last;
-  return (
-    rows: [
-      ...recognized,
-      // در ماه دارای سند شناسایی، ثبت‌های قدیمی دوباره در جمع نمی‌آیند.
-      for (final row in historical)
-        if (!recognizedPeriods.contains(companyFinancialMonth(row, movement)))
-          row,
-    ],
-    historicalRows: historical,
-  );
-}
-
-Future<List<Map<String, dynamic>>> _loadRows(
-  SupabaseClient client,
-  String companyId,
-  String table,
-  String columns,
-) async {
   const pageSize = 100;
-  final rows = <Map<String, dynamic>>[];
   for (var offset = 0; ; offset += pageSize) {
     final batch = await client
-        .from(table)
-        .select(columns)
+        .from('${prefix}_recognitions')
+        .select(
+          'id,category_id,amount,description,$categoryTable($categoryFields),'
+          '$periodTable!inner(year,month,status)',
+        )
         .eq('company_id', companyId)
+        .inFilter('$periodTable.status', finalizedFiscalPeriodStatuses)
         .order('id')
         .range(offset, offset + pageSize - 1);
-    rows.addAll(batch);
-    if (batch.length < pageSize) return rows;
+    for (final entry in batch) {
+      final period = entry[periodTable];
+      if (period is! Map ||
+          !finalizedFiscalPeriodStatuses.contains(period['status'])) {
+        continue;
+      }
+      final fiscalMonth = companyFinancialMonth(entry, movement);
+      if (fiscalMonth == null) continue;
+      final (year, month) = fiscalMonth;
+      final category = entry[categoryTable];
+      recognized.add({
+        ...entry,
+        'title': category is Map ? category['name'] : null,
+        if (!income && category is Map)
+          'expense_type': category['expense_type'],
+        dateColumn: Jalali(year, month, 1).toDateTime().toIso8601String(),
+      });
+    }
+    if (batch.length < pageSize) return recognized;
   }
 }
 

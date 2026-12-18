@@ -80,20 +80,15 @@ void main() {
     );
 
     final before = build();
-    expect(before.months, [
-      (year: 1405, month: 1),
-      (year: 1405, month: 2),
-      (year: 1405, month: 6),
-    ]);
+    expect(before.months, [(year: 1405, month: 1)]);
     expect(before.bankBalanceSeries.single.bankName, 'مسکن ****1234');
-    expect(before.bankBalanceSeries.single.values, [12000000.20, null, null]);
-    expect(before.bankDebitTotals, [15000000.30, null, null]);
-    expect(before.bankLedgerBalances, [12000000.20, null, null]);
-    expect(before.bankCredits.last, isNull);
-    expect(before.cashBoxBalances, [1000000, null, null]);
+    expect(before.bankBalanceSeries.single.values, [12000000.20]);
+    expect(before.bankDebitTotals, [15000000.30]);
+    expect(before.bankLedgerBalances, [12000000.20]);
+    expect(before.cashBoxBalances, [1000000]);
     expect(before.pettyCashBalances, everyElement(isNull));
-    expect(before.paidCheckValues, [null, null, 900000]);
-    expect(before.receivedCheckValues, [null, 700000, null]);
+    expect(before.paidCheckValues, [null]);
+    expect(before.receivedCheckValues, [null]);
     expect(before.loanBalances, everyElement(isNull));
     expect(before.currentLoanBalance, 2400000);
     expect(before.balanceMonth, (year: 1405, month: 1));
@@ -101,14 +96,11 @@ void main() {
 
     history.periods[1]['status'] = 'approved';
     final after = build();
-    expect(after.months, before.months);
-    expect(after.bankBalanceSeries.single.values, [
-      12000000.20,
-      14000000,
-      null,
-    ]);
-    expect(after.pettyCashBalances, [null, 400000, null]);
-    expect(after.loanBalances, [null, 2200000, null]);
+    expect(after.months, [(year: 1405, month: 1), (year: 1405, month: 2)]);
+    expect(after.bankBalanceSeries.single.values, [12000000.20, 14000000]);
+    expect(after.pettyCashBalances, [null, 400000]);
+    expect(after.loanBalances, [null, 2200000]);
+    expect(after.receivedCheckValues, [null, 700000]);
     expect(after.balanceMonth, (year: 1405, month: 2));
     expect(after.totalLiquidity, 14400000);
   });

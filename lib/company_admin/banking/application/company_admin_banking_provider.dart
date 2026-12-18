@@ -6,8 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/data/company_cash_history.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
-const _consultantApproved = 'approved';
-
 final companyAdminBankingProvider =
     FutureProvider.autoDispose<CompanyAdminBankingData>((ref) async {
       final client = Supabase.instance.client;
@@ -31,11 +29,7 @@ final companyAdminBankingProvider =
 
       final (history, banks, received, paid, loans) =
           await (
-            loadCompanyCashHistory(
-              client,
-              companyId,
-              status: _consultantApproved,
-            ),
+            loadCompanyCashHistory(client, companyId),
             client
                 .from('bank_accounts')
                 .select('id,bank_name,account_number')
@@ -103,7 +97,6 @@ Map<BankingMonth, int> _checksByDueMonth(
 ) {
   final amounts = <BankingMonth, int>{};
   for (final check in checks) {
-    if (check['status'] == 'cancelled') continue;
     final due = DateTime.tryParse('${check['due_date']}');
     final amount = _amount(check['amount']);
     if (due == null || amount == null) continue;
@@ -179,10 +172,7 @@ class CompanyAdminBankingData {
   }) {
     final currentMonth = (year: today.year, month: today.month);
     // فقط تأیید نهایی مشاور مجوز انتشار ثبت‌های دوره در نمودار مدیرعامل است.
-    final approvedHistory = CompanyCashHistory([
-      for (final period in history.periods)
-        if (period['status'] == _consultantApproved) period,
-    ]);
+    final approvedHistory = history.approved;
     final periods = {
       for (final period in approvedHistory.periods)
         _periodMonth(period): period,
@@ -191,8 +181,12 @@ class CompanyAdminBankingData {
       for (final period in approvedHistory.recordedPeriods)
         _periodMonth(period),
     };
-    final received = _checksByDueMonth(receivedChecks);
-    final paid = _checksByDueMonth(paidChecks);
+    final received = _checksByDueMonth(
+      checksInFinalizedCashMonths(receivedChecks, approvedHistory),
+    );
+    final paid = _checksByDueMonth(
+      checksInFinalizedCashMonths(paidChecks, approvedHistory),
+    );
     final months =
         {
               ...recorded,

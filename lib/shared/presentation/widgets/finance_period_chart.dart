@@ -66,7 +66,7 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
         !series.any(
           (item) => item.values.any((value) => value?.isFinite == true),
         )) {
-      return const Center(child: Text('داده‌ای برای این دوره ثبت نشده است.'));
+      return const Center(child: Text('دادهٔ تأییدشده‌ای برای این نمودار وجود ندارد.'));
     }
     return SizedBox(
       height: 300,

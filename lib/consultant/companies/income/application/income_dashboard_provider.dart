@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 final incomeDashboardProvider =
-FutureProvider.family<IncomeDashboardData, String>(
+FutureProvider.autoDispose.family<IncomeDashboardData, String>(
       (ref, companyId) async {
     final client = Supabase.instance.client;
 
@@ -92,6 +93,7 @@ FutureProvider.family<IncomeDashboardData, String>(
     }
 
     final periodIds = periodRows
+        .where((period) => finalizedFiscalPeriodStatuses.contains(period['status']))
         .map((e) => e['id']?.toString())
         .whereType<String>()
         .toList();
@@ -107,6 +109,7 @@ FutureProvider.family<IncomeDashboardData, String>(
             category_id,
             amount
           ''')
+          .eq('company_id', companyId)
           .inFilter(
         'fiscal_period_id',
         periodIds,
@@ -121,9 +124,10 @@ FutureProvider.family<IncomeDashboardData, String>(
     // دریافتنی‌ها دورهٔ مستقل دارند و با شناسهٔ دورهٔ درآمد قابل گروه‌بندی نیستند.
     final receivableRows = await client
         .from('income_receivables')
-        .select('amount, received_documents_amount, income_receivable_fiscal_periods!inner(year,month)')
+        .select('amount, received_documents_amount, income_receivable_fiscal_periods!inner(year,month,status)')
         .eq('company_id', companyId)
-        .eq('income_receivable_fiscal_periods.year', fiscalYear);
+        .eq('income_receivable_fiscal_periods.year', fiscalYear)
+        .inFilter('income_receivable_fiscal_periods.status', finalizedFiscalPeriodStatuses);
 
     final categoryIds = recognitionRows
         .map(
@@ -201,7 +205,7 @@ FutureProvider.family<IncomeDashboardData, String>(
         orElse: () => <String, dynamic>{},
       );
 
-      if (period.isEmpty) {
+      if (!finalizedFiscalPeriodStatuses.contains(period['status'])) {
         continue;
       }
 
@@ -256,7 +260,10 @@ FutureProvider.family<IncomeDashboardData, String>(
 
     for (final row in receivableRows) {
       final period = row['income_receivable_fiscal_periods'];
-      if (period is! Map) continue;
+      if (period is! Map ||
+          !finalizedFiscalPeriodStatuses.contains(period['status'])) {
+        continue;
+      }
       final month = _toInt(period['month']);
 
       if (month < 1 || month > 12) {
@@ -325,6 +332,8 @@ FutureProvider.family<IncomeDashboardData, String>(
           receivedDocuments: received,
           remainingReceivables:
           remaining,
+          hasIncome: incomeByMonth.containsKey(month),
+          hasReceivables: receivablesByMonth.containsKey(month),
           isClosed: status == 'closed',
         ),
       );
@@ -526,6 +535,8 @@ class IncomeDashboardMonth {
   final double receivedDocuments;
   final double remainingReceivables;
 
+  final bool hasIncome;
+  final bool hasReceivables;
   final bool isClosed;
 
   const IncomeDashboardMonth({
@@ -538,12 +549,13 @@ class IncomeDashboardMonth {
     required this.receivables,
     required this.receivedDocuments,
     required this.remainingReceivables,
+    required this.hasIncome,
+    required this.hasReceivables,
     required this.isClosed,
   });
 
   bool get isEmpty =>
-      totalIncome <= 0 &&
-          receivables <= 0;
+      !hasIncome && !hasReceivables;
 }
 
 class IncomeCategoryTotal {

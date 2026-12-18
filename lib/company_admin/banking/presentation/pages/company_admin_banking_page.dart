@@ -314,26 +314,12 @@ class _BankingDashboard
     ]),
   );
 
-  Widget _buildLoanChart() {
-    final current = data.currentLoanBalance;
-    if (current != null && !data.loanBalances.any((value) => value != null)) {
-      return _ChartCard(
-        title: 'ماندهٔ جاری تسهیلات',
-        child: FinancePeriodChart(
-          labels: const ['ماندهٔ جاری'],
-          xTitle: 'تسهیلات',
-          series: [FinanceSeries('ماندهٔ جاری', Brand.chart[1], [current])],
-        ),
-      );
-    }
-
-    return _ChartCard(
+  Widget _buildLoanChart() => _ChartCard(
       title: 'ماندهٔ تسهیلات در پایان دوره',
       child: _periodChart([
         FinanceSeries('ماندهٔ پایان دوره', Brand.chart[1], data.loanBalances, line: true),
       ]),
     );
-  }
 
   Widget _buildChecksChart() => _ChartCard(
     title: 'مبلغ چک‌های دریافتی و پرداختی بر اساس سررسید',

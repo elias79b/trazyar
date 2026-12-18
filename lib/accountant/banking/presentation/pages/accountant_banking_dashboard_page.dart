@@ -155,7 +155,7 @@ class _BankingOverviewState extends State<_BankingOverview> {
           maxColumns: 2,
           children: [
             AccountantFinancePanel(
-              title: 'روند ماندهٔ دفاتر بانک در دوره‌های ثبت‌شده',
+              title: 'روند ماندهٔ دفاتر بانک در دوره‌های تأییدشده',
               child: FinancePeriodChart(
                 labels: [
                   for (final item in bankPeriods)
@@ -186,14 +186,23 @@ class _BankingOverviewState extends State<_BankingOverview> {
               items: [...?period?.cashBoxes, ...?period?.pettyCash],
             ),
             _amountChart(
-              title: 'چک‌های دریافتی و پرداختی',
+              title: 'چک‌های سررسیدشده در ماه‌های تأییدشده',
               axis: 'نوع چک',
               items: checks,
             ),
-            _amountChart(
-              title: 'ماندهٔ جاری بدهی بانکی',
-              axis: 'تسهیلات',
-              items: data.bankDebts,
+            AccountantFinancePanel(
+              title: 'ماندهٔ تسهیلات در پایان دوره',
+              child: FinancePeriodChart(
+                labels: [
+                  for (final item in data.periods)
+                    fiscalChartLabel(item.year, item.month),
+                ],
+                series: [
+                  FinanceSeries('ماندهٔ پایان دوره', Brand.chart[1], [
+                    for (final item in data.periods) item.loanBalance,
+                  ], line: true),
+                ],
+              ),
             ),
           ],
         ),

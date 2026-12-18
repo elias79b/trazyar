@@ -1,11 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
-final accountantExpenseDashboardProvider =
-    FutureProvider.autoDispose.family<AccountantExpenseDashboardData, String>((
-      ref,
-      companyId,
-    ) async {
+final accountantExpenseDashboardProvider = FutureProvider.autoDispose
+    .family<AccountantExpenseDashboardData, String>((ref, companyId) async {
       return AccountantExpenseDashboardRepository(
         Supabase.instance.client,
       ).load(companyId);
@@ -35,15 +33,21 @@ class AccountantExpenseDashboardRepository {
         .from('expense_fiscal_periods')
         .select('id, fiscal_year_id, company_id, year, month, title, status')
         .eq('company_id', companyId)
+        .inFilter('status', finalizedFiscalPeriodStatuses)
         .order('year', ascending: false)
         .order('month', ascending: false);
 
     final recognitionsResponse = await _client
         .from('expense_recognitions')
         .select(
-          'id, company_id, fiscal_period_id, category_id, amount, description',
+          'id, company_id, fiscal_period_id, category_id, amount, description,'
+          'expense_fiscal_periods!inner(status)',
         )
-        .eq('company_id', companyId);
+        .eq('company_id', companyId)
+        .inFilter(
+          'expense_fiscal_periods.status',
+          finalizedFiscalPeriodStatuses,
+        );
 
     final years =
         (yearsResponse as List)
@@ -70,6 +74,9 @@ class AccountantExpenseDashboardRepository {
                 Map<String, dynamic>.from(row),
               ),
             )
+            .where(
+              (period) => finalizedFiscalPeriodStatuses.contains(period.status),
+            )
             .toList();
 
     final recognitions =
@@ -89,9 +96,12 @@ class AccountantExpenseDashboardRepository {
       );
     }
 
-    final recordedPeriodIds = recognitions.map((item) => item.fiscalPeriodId).toSet();
+    final recordedPeriodIds =
+        recognitions.map((item) => item.fiscalPeriodId).toSet();
     final recordedPeriods =
-        periods.where((period) => recordedPeriodIds.contains(period.id)).toList();
+        periods
+            .where((period) => recordedPeriodIds.contains(period.id))
+            .toList();
     final selectedPeriod = _selectCurrentPeriod(
       recordedPeriods.isEmpty ? periods : recordedPeriods,
     );

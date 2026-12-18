@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
 final companyAdminPayrollDashboardProvider =
@@ -48,7 +49,7 @@ class CompanyAdminPayrollDashboardRepository {
         .from('payroll_periods')
         .select('id, company_id, period_year, period_month, status, notes')
         .eq('company_id', companyId)
-        .inFilter('status', ['consultant_approved', 'paid'])
+        .inFilter('status', finalizedPayrollPeriodStatuses)
         .order('period_year', ascending: true)
         .order('period_month', ascending: true);
 

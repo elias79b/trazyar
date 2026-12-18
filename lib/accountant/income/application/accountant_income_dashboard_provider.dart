@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 final accountantIncomeDashboardProvider =
 FutureProvider.autoDispose.family<AccountantIncomeDashboardData, String>((
@@ -187,6 +188,7 @@ class AccountantIncomeDashboardRepository {
       'fiscal_year_id',
       fiscalYearId,
     )
+        .inFilter('status', finalizedFiscalPeriodStatuses)
         .order(
       'month',
       ascending: true,
@@ -196,6 +198,7 @@ class AccountantIncomeDashboardRepository {
         .map(
           (row) => Map<String, dynamic>.from(row),
     )
+        .where((row) => finalizedFiscalPeriodStatuses.contains(row['status']))
         .toList();
 
     if (periods.isEmpty) {

@@ -12,7 +12,7 @@ final expenseDashboardProvider = FutureProvider.autoDispose
       );
       final today = Jalali.now();
       return ExpenseDashboardData.fromRows(
-        financialRows.rows,
+        financialRows,
         year: today.year,
         month: today.month,
       );

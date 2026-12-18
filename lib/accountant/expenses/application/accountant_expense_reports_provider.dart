@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 final accountantExpenseReportsProvider = FutureProvider.autoDispose
     .family<AccountantExpenseReportsData, String>((ref, companyId) async {
@@ -26,6 +27,7 @@ class AccountantExpenseReportsRepository {
         .from('expense_fiscal_periods')
         .select('id, fiscal_year_id, company_id, year, month, title, status')
         .eq('company_id', companyId)
+        .inFilter('status', finalizedFiscalPeriodStatuses)
         .order('year', ascending: false)
         .order('month', ascending: false);
 
@@ -38,23 +40,34 @@ class AccountantExpenseReportsRepository {
     final recognitionsResponse = await supabase
         .from('expense_recognitions')
         .select(
-          'id, company_id, fiscal_period_id, category_id, amount, description',
+          'id, company_id, fiscal_period_id, category_id, amount, description,'
+          'expense_fiscal_periods!inner(status)',
         )
-        .eq('company_id', companyId);
+        .eq('company_id', companyId)
+        .inFilter(
+          'expense_fiscal_periods.status',
+          finalizedFiscalPeriodStatuses,
+        );
 
     final payablePeriodsResponse = await supabase
         .from('payable_fiscal_periods')
         .select('id, company_id, fiscal_year_id, year, month, title, status')
         .eq('company_id', companyId)
+        .inFilter('status', finalizedFiscalPeriodStatuses)
         .order('year', ascending: false)
         .order('month', ascending: false);
 
     final payablesResponse = await supabase
         .from('payables')
         .select(
-          'id, company_id, fiscal_period_id, creditor_name, title, amount, due_date, reference_number, description, status',
+          'id, company_id, fiscal_period_id, creditor_name, title, amount, due_date, reference_number, description, status,'
+          'payable_fiscal_periods!inner(status)',
         )
-        .eq('company_id', companyId);
+        .eq('company_id', companyId)
+        .inFilter(
+          'payable_fiscal_periods.status',
+          finalizedFiscalPeriodStatuses,
+        );
 
     final years =
         (yearsResponse as List)
@@ -137,10 +150,6 @@ class AccountantExpenseReportsData {
     required this.payablePeriods,
     required this.payables,
   });
-
-  List<AccountantExpenseReportFiscalYear> get openYears {
-    return years.where((item) => item.status == 'open').toList();
-  }
 
   AccountantExpenseReportFiscalPeriod? periodById(String id) {
     for (final period in periods) {
