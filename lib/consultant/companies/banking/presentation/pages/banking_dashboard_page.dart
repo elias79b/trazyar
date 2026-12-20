@@ -33,7 +33,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
   double _totalDiscrepancy = 0;
 
-  int _recordedPeriods = 0;
+  String? _balancePeriodLabel;
   double _liquidityChangePercent = 0;
 
   double _bankDebt = 0;
@@ -91,7 +91,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
 
         _totalDiscrepancy = loaded.totalDiscrepancy;
 
-        _recordedPeriods = loaded.recordedPeriods;
+        _balancePeriodLabel = loaded.balancePeriodLabel;
         _liquidityChangePercent = loaded.liquidityChangePercent;
 
         _bankDebt = loaded.bankDebt;
@@ -195,9 +195,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
     final recorded = points.where((point) => point.hasBalances).toList();
     final latest = recorded.lastOrNull;
     final previous = recorded.length > 1 ? recorded[recorded.length - 2] : null;
-    final bankTotal = CompanyCashHistory.closingTotal(banks);
-    final cashTotal = CompanyCashHistory.closingTotal(cashBoxes);
-    final pettyTotal = CompanyCashHistory.closingTotal(pettyCash);
+    final closing = history.closingBalances.lastOrNull;
     final bankShares = history.bankAccountShares(bankAccounts);
 
     final bankDebt = loans.fold<double>(
@@ -205,19 +203,19 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
       (sum, loan) => sum + _num(loan['remaining_amount']),
     );
 
-    final totalLiquidity = bankTotal + cashTotal + pettyTotal;
-
     final previousLiquidity = previous?.totalLiquidity ?? 0;
 
     return _DashboardData(
       periods: points.reversed.take(12).toList().reversed.toList(),
       bankShares: bankShares,
-      totalLiquidity: totalLiquidity,
-      totalBankLiquidity: bankTotal,
-      totalCashLiquidity: cashTotal,
-      totalPettyCash: pettyTotal,
+      totalLiquidity: closing?.total ?? 0,
+      totalBankLiquidity: closing?.bank ?? 0,
+      totalCashLiquidity: closing?.cash ?? 0,
+      totalPettyCash: closing?.petty ?? 0,
       totalDiscrepancy: recorded.fold<double>(0, (total, point) => total + point.discrepancy),
-      recordedPeriods: recorded.length,
+      balancePeriodLabel: closing == null
+          ? null
+          : fiscalChartLabel(closing.year, closing.month),
       liquidityChangePercent: _changePercent(previousLiquidity, latest?.totalLiquidity ?? 0),
       bankDebt: bankDebt,
     );
@@ -437,23 +435,27 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
   }
 
   Widget _buildTopCards(bool compact) {
+    final period = _balancePeriodLabel;
+    final balanceSubtitle = period == null
+        ? 'دورهٔ تأییدشدهٔ دارای مانده یافت نشد'
+        : 'ماندهٔ پایان $period';
     final cards = [
       _metricCard(
-        title: 'جمع نقد و بانک دوره‌ها',
-        value: _money(_totalLiquidity),
-        subtitle: 'ماندهٔ پایان $_recordedPeriods دورهٔ ثبت‌شده',
+        title: 'جمع نقد و بانک',
+        value: period == null ? '—' : _money(_totalLiquidity),
+        subtitle: balanceSubtitle,
         icon: Icons.account_balance_wallet_rounded,
       ),
       _metricCard(
         title: 'جمع ماندهٔ بانک',
-        value: _money(_totalBankLiquidity),
-        subtitle: 'مجموع دوره‌های ثبت‌شده',
+        value: period == null ? '—' : _money(_totalBankLiquidity),
+        subtitle: balanceSubtitle,
         icon: Icons.account_balance_rounded,
       ),
       _metricCard(
         title: 'جمع ماندهٔ نقد',
-        value: _money(_totalCashLiquidity + _totalPettyCash),
-        subtitle: 'صندوق و تنخواه در همهٔ دوره‌ها',
+        value: period == null ? '—' : _money(_totalCashLiquidity + _totalPettyCash),
+        subtitle: balanceSubtitle,
         icon: Icons.payments_rounded,
       ),
       _metricCard(
@@ -707,7 +709,7 @@ class _BankingDashboardPageState extends State<BankingDashboardPage> {
               _summaryItem('بانک', _totalBankLiquidity),
               _summaryItem('صندوق', _totalCashLiquidity),
               _summaryItem('تنخواه', _totalPettyCash),
-              _summaryItem('جمع ماندهٔ پایان دوره‌ها', _totalLiquidity),
+              _summaryItem('جمع ماندهٔ پایان دوره', _totalLiquidity),
               _summaryItem(
                 'تغییر نسبت به دوره قبل',
                 _liquidityChangePercent,
@@ -833,7 +835,7 @@ class _DashboardData {
 
   final double totalDiscrepancy;
 
-  final int recordedPeriods;
+  final String? balancePeriodLabel;
   final double liquidityChangePercent;
 
   final double bankDebt;
@@ -846,7 +848,7 @@ class _DashboardData {
     required this.totalCashLiquidity,
     required this.totalPettyCash,
     required this.totalDiscrepancy,
-    required this.recordedPeriods,
+    required this.balancePeriodLabel,
     required this.liquidityChangePercent,
     required this.bankDebt,
   });

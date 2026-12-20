@@ -2,7 +2,7 @@ import 'package:tarazyar/shared/data/company_cash_history.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tarazyar/consultant/companies/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
 import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 final financialAnalysisProvider = FutureProvider.autoDispose.family<
@@ -47,9 +47,7 @@ final financialAnalysisProvider = FutureProvider.autoDispose.family<
     incomeRows: _rows(results[0]),
     incomeSettlementRows: _rows(results[8]),
     expenseRows: _rows(results[1]),
-    bankRows: balances.bank,
-    cashRows: balances.cash,
-    pettyRows: balances.petty,
+    closingBalance: balances.closingBalances.lastOrNull,
     loanRows: _rows(results[3]),
     receivedCheckRows: _rows(results[4]),
     paidCheckRows: _rows(results[5]),
@@ -81,10 +79,11 @@ class FinancialAnalysisData {
   final double profit;
   final double profitMargin;
 
-  final double liquidity;
-  final double bankBalance;
-  final double cashBalance;
-  final double pettyCashBalance;
+  final CashPeriodBalance? closingBalance;
+  double get liquidity => closingBalance?.total ?? 0;
+  double get bankBalance => closingBalance?.bank ?? 0;
+  double get cashBalance => closingBalance?.cash ?? 0;
+  double get pettyCashBalance => closingBalance?.petty ?? 0;
   final double loans;
   final double receivedChecks;
   final double paidChecks;
@@ -112,10 +111,7 @@ class FinancialAnalysisData {
     required this.nonOperationalExpense,
     required this.profit,
     required this.profitMargin,
-    required this.liquidity,
-    required this.bankBalance,
-    required this.cashBalance,
-    required this.pettyCashBalance,
+    required this.closingBalance,
     required this.loans,
     required this.receivedChecks,
     required this.paidChecks,
@@ -134,9 +130,7 @@ class FinancialAnalysisData {
     required List<Map<String, dynamic>> incomeRows,
     required List<Map<String, dynamic>> incomeSettlementRows,
     required List<Map<String, dynamic>> expenseRows,
-    required List<Map<String, dynamic>> bankRows,
-    required List<Map<String, dynamic>> cashRows,
-    required List<Map<String, dynamic>> pettyRows,
+    required CashPeriodBalance? closingBalance,
     required List<Map<String, dynamic>> loanRows,
     required List<Map<String, dynamic>> receivedCheckRows,
     required List<Map<String, dynamic>> paidCheckRows,
@@ -151,10 +145,6 @@ class FinancialAnalysisData {
     double operationalExpense = 0;
     double nonOperationalExpense = 0;
 
-    double bankBalance = 0;
-    double cashBalance = 0;
-    double pettyCashBalance = 0;
-    double liquidity = 0;
     double loans = 0;
 
     double receivedChecks = 0;
@@ -321,29 +311,6 @@ class FinancialAnalysisData {
     }
 
     /*
-     * موجودی بانک
-     */
-    for (final row in bankRows) {
-      bankBalance += _num(row['closing_balance']);
-    }
-
-    /*
-     * موجودی صندوق
-     */
-    for (final row in cashRows) {
-      cashBalance += _num(row['closing_balance']);
-    }
-
-    /*
-     * موجودی تنخواه
-     */
-    for (final row in pettyRows) {
-      pettyCashBalance += _num(row['closing_balance']);
-    }
-
-    liquidity = bankBalance + cashBalance + pettyCashBalance;
-
-    /*
      * وام‌ها
      */
     for (final row in loanRows) {
@@ -464,10 +431,7 @@ class FinancialAnalysisData {
       profit: profit,
       profitMargin: profitMargin,
 
-      liquidity: liquidity,
-      bankBalance: bankBalance,
-      cashBalance: cashBalance,
-      pettyCashBalance: pettyCashBalance,
+      closingBalance: closingBalance,
       loans: loans,
 
       receivedChecks: receivedChecks,

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tarazyar/consultant/companies/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
 
 final expenseDashboardProvider = FutureProvider.autoDispose
     .family<ExpenseDashboardData, String>((ref, companyId) async {

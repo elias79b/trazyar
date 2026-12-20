@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tarazyar/consultant/companies/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 
 
@@ -117,19 +117,7 @@ class CompanyOverviewRepository {
       'net_salary',
     ]);
 
-    /* -----------------------------
-       بانک
-       ----------------------------- */
-
-    final bankBalance = CompanyCashHistory.closingTotal(liquidity.bank);
-
-    /* -----------------------------
-       صندوق
-       ----------------------------- */
-
-    final cashBalance = CompanyCashHistory.closingTotal([...liquidity.cash, ...liquidity.petty]);
-
-    final totalLiquidity = bankBalance + cashBalance;
+    final closingBalances = liquidity.closingBalances;
 
     /* -----------------------------
        سود واقعی
@@ -177,7 +165,7 @@ class CompanyOverviewRepository {
       monthlyIncome: monthlyIncome,
       monthlyExpense: monthlyExpense,
       monthlyPayroll: monthlyPayroll,
-      totalLiquidity: liquidity.latestLiquidity,
+      totalLiquidity: closingBalances.lastOrNull?.total ?? 0,
     );
 
     return CompanyOverviewData(
@@ -192,9 +180,7 @@ class CompanyOverviewRepository {
       monthlyPayroll: monthlyPayroll,
       monthlyProfit: monthlyProfit,
       monthlyProfitMargin: monthlyProfitMargin,
-      bankBalance: bankBalance,
-      cashBalance: cashBalance,
-      totalLiquidity: totalLiquidity,
+      closingBalances: closingBalances,
       monthlySeries: monthlySeries,
       recentIncomes: recentIncomes,
       recentExpenses: recentExpenses,
@@ -357,9 +343,7 @@ class CompanyOverviewData {
     required this.monthlyPayroll,
     required this.monthlyProfit,
     required this.monthlyProfitMargin,
-    required this.bankBalance,
-    required this.cashBalance,
-    required this.totalLiquidity,
+    required this.closingBalances,
     required this.monthlySeries,
     required this.recentIncomes,
     required this.recentExpenses,
@@ -384,11 +368,9 @@ class CompanyOverviewData {
 
   final double monthlyProfitMargin;
 
-  final double bankBalance;
-
-  final double cashBalance;
-
-  final double totalLiquidity;
+  final List<CashPeriodBalance> closingBalances;
+  CashPeriodBalance? get latestBalance => closingBalances.lastOrNull;
+  double get totalLiquidity => latestBalance?.total ?? 0;
 
   final List<MonthlyFinancialPoint> monthlySeries;
 
@@ -428,10 +410,13 @@ class MonthlyFinancialPoint {
   final int month;
   final double? income;
   final double? expense;
+  double? get expenseOutflow => expense == null ? null : -expense!;
   double? get profit {
     final income = this.income;
     final expense = this.expense;
-    return income == null || expense == null ? null : income - expense;
+    return income == null || expense == null
+        ? null
+        : (accountingCents(income) - accountingCents(expense)) / 100;
   }
 }
 
@@ -746,8 +731,10 @@ class _KpiGrid extends StatelessWidget {
         final cards = [
           _CompactKpiCard(
             title: 'جمع ماندهٔ بانک و نقد',
-            value: '${_formatAmount(data.totalLiquidity)} ریال',
-            subtitle: 'ماندهٔ پایان همهٔ دوره‌های ثبت‌شده',
+            value: data.latestBalance == null ? '—' : '${_formatAmount(data.totalLiquidity)} ریال',
+            subtitle: data.latestBalance == null
+                ? 'دورهٔ تأییدشدهٔ دارای مانده یافت نشد'
+                : 'پایان ${fiscalChartLabel(data.latestBalance!.year, data.latestBalance!.month)}',
             icon: Icons.account_balance_rounded,
             color: _Colors.primary,
           ),
@@ -931,19 +918,20 @@ class _FinancialChartCard extends StatelessWidget {
       children: [
         _CardHeader(
           title: 'روند مالی شرکت',
-          subtitle: 'درآمد، هزینه و سود یا زیان دوره‌های تأییدشده',
+          subtitle: 'درآمد، هزینه و سود و زیان ناخالص دوره‌های تأییدشده',
           icon: Icons.show_chart_rounded,
         ),
         const SizedBox(height: 12),
         FinancePeriodChart(
           labels: data.monthlySeries.map((point) => fiscalChartLabel(point.year, point.month)).toList(),
+          showZeroLine: true,
           series: [
             FinanceSeries('درآمد', _Colors.income,
               data.monthlySeries.map((point) => point.income).toList()),
             FinanceSeries('هزینه', _Colors.expense,
-              data.monthlySeries.map((point) => point.expense).toList()),
-            FinanceSeries('سود / زیان', _Colors.profit,
-              data.monthlySeries.map((point) => point.profit).toList(), line: true),
+              data.monthlySeries.map((point) => point.expenseOutflow).toList()),
+            FinanceSeries('سود و زیان ناخالص', _Colors.profit,
+              data.monthlySeries.map((point) => point.profit).toList(), points: true),
           ],
         ),
       ],
@@ -990,34 +978,58 @@ class _LiquidityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = data.totalLiquidity;
-
-    final bankShare =
-        total > 0 ? (data.bankBalance / total).clamp(0.0, 1.0) : 0.0;
-
-    final cashShare =
-        total > 0 ? (data.cashBalance / total).clamp(0.0, 1.0) : 0.0;
+    final latest = data.latestBalance;
+    final total = latest?.total ?? 0;
+    double share(double amount) =>
+        total > 0 ? (amount / total).clamp(0.0, 1.0).toDouble() : 0;
 
     return _SimpleCard(
       title: 'جمع ماندهٔ نقدینگی دوره‌ها',
-      subtitle: 'توزیع موجودی بین بانک و صندوق',
+      subtitle: latest == null
+          ? 'ماندهٔ پایان دوره‌های تأییدشده'
+          : 'تفکیک مانده در پایان ${fiscalChartLabel(latest.year, latest.month)}',
       icon: Icons.account_balance_wallet_rounded,
       child: Column(
         children: [
-          _BalanceRow(
-            title: 'حساب‌های بانکی',
-            amount: data.bankBalance,
-            share: bankShare.toDouble(),
-            color: _Colors.primary,
-            icon: Icons.account_balance_rounded,
-          ),
-          const SizedBox(height: 14),
-          _BalanceRow(
-            title: 'صندوق‌ها',
-            amount: data.cashBalance,
-            share: cashShare.toDouble(),
-            color: _Colors.income,
-            icon: Icons.point_of_sale_rounded,
+          if (latest != null) ...[
+            _BalanceRow(
+              title: 'حساب‌های بانکی',
+              amount: latest.bank,
+              share: share(latest.bank),
+              color: _Colors.primary,
+              icon: Icons.account_balance_rounded,
+            ),
+            const SizedBox(height: 14),
+            _BalanceRow(
+              title: 'صندوق‌ها',
+              amount: latest.cash,
+              share: share(latest.cash),
+              color: _Colors.income,
+              icon: Icons.point_of_sale_rounded,
+            ),
+            const SizedBox(height: 14),
+            _BalanceRow(
+              title: 'تنخواه',
+              amount: latest.petty,
+              share: share(latest.petty),
+              color: _Colors.expense,
+              icon: Icons.payments_rounded,
+            ),
+            const SizedBox(height: 14),
+          ],
+          FinancePeriodChart(
+            labels: [
+              for (final period in data.closingBalances)
+                fiscalChartLabel(period.year, period.month),
+            ],
+            series: [
+              FinanceSeries(
+                'ماندهٔ پایان دوره',
+                _Colors.primary,
+                data.closingBalances.map((period) => period.total).toList(),
+                line: true,
+              ),
+            ],
           ),
         ],
       ),

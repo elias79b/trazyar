@@ -11,6 +11,7 @@ class FinanceSeries {
     this.color,
     this.values, {
     this.line = false,
+    this.points = false,
     this.percent = false,
     this.secondaryUnit,
     this.stackGroup,
@@ -19,6 +20,7 @@ class FinanceSeries {
   final Color color;
   final List<num?> values;
   final bool line;
+  final bool points;
   final bool percent;
   final String? secondaryUnit;
   final String? stackGroup;
@@ -39,6 +41,7 @@ class FinancePeriodChart extends StatefulWidget {
     this.transposedPageSize,
     this.categoryLabelWidth,
     this.minimumCategoryWidth = 65,
+    this.showZeroLine = false,
   }) : assert(transposedPageSize == null || transposedPageSize > 0);
   final List<String> labels;
   final List<FinanceSeries> series;
@@ -48,6 +51,7 @@ class FinancePeriodChart extends StatefulWidget {
   final int? transposedPageSize;
   final double? categoryLabelWidth;
   final double minimumCategoryWidth;
+  final bool showZeroLine;
 
   @override
   State<FinancePeriodChart> createState() => _FinancePeriodChartState();
@@ -66,7 +70,9 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
         !series.any(
           (item) => item.values.any((value) => value?.isFinite == true),
         )) {
-      return const Center(child: Text('دادهٔ تأییدشده‌ای برای این نمودار وجود ندارد.'));
+      return const Center(
+        child: Text('دادهٔ تأییدشده‌ای برای این نمودار وجود ندارد.'),
+      );
     }
     return SizedBox(
       height: 300,
@@ -74,7 +80,10 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
         builder: (context, constraints) {
           final columns =
               series
-                  .where((item) => !item.line && item.stackGroup == null)
+                  .where(
+                    (item) =>
+                        !item.line && !item.points && item.stackGroup == null,
+                  )
                   .length +
               series.map((item) => item.stackGroup).nonNulls.toSet().length;
           final axesWidth = series.any((item) => item.axis != null) ? 106 : 60;
@@ -299,6 +308,16 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
         color: Brand.line,
         width: name == null ? 1 : 0,
       ),
+      plotBands: [
+        if (widget.showZeroLine && name == null)
+          PlotBand(
+            start: 0,
+            end: 0,
+            color: Colors.transparent,
+            borderColor: theme.colorScheme.onSurfaceVariant,
+            borderWidth: 1.5,
+          ),
+      ],
     );
   }
 
@@ -317,6 +336,21 @@ class _FinancePeriodChartState extends State<FinancePeriodChart> {
                   : null,
         ),
     ];
+    if (item.points) {
+      return ScatterSeries<_Point, String>(
+        name: item.title,
+        dataSource: points,
+        color: item.color,
+        yAxisName: item.axis,
+        xValueMapper: (point, _) => point.key,
+        yValueMapper: (point, _) => point.value,
+        markerSettings: const MarkerSettings(
+          isVisible: true,
+          width: 10,
+          height: 10,
+        ),
+      );
+    }
     if (item.line) {
       return LineSeries<_Point, String>(
         name: item.title,

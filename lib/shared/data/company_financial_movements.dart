@@ -5,6 +5,7 @@ import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 enum CompanyMovement { income, expense }
 
+// داشبوردهای مالی فقط ثبت‌های دورهٔ دارای تأیید نهایی را می‌خوانند.
 Future<List<Map<String, dynamic>>> loadCompanyFinancialRows(
   SupabaseClient client,
   String companyId,

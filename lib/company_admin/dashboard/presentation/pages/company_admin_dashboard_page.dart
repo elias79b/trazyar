@@ -1,4 +1,5 @@
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -228,37 +229,46 @@ class _FinancialCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final financials = data.financials;
+    final profit = financials.profit?.amount;
+    final liquidity = financials.liquidity;
     final cards = [
       _CardData(
-        title: 'درآمد ماه',
-        value: data.monthlyIncome,
+        title: 'درآمد',
+        value: financials.income?.amount,
+        period: _amountPeriod(financials.income),
         icon: Icons.trending_up_rounded,
         iconColor: const Color(0xFF167A4A),
         background: const Color(0xFFEAF7F0),
       ),
       _CardData(
-        title: 'هزینه ماه',
-        value: data.monthlyExpense,
+        title: 'هزینه',
+        value: financials.expense?.amount,
+        period: _amountPeriod(financials.expense),
         icon: Icons.trending_down_rounded,
         iconColor: const Color(0xFFD65A4A),
         background: const Color(0xFFFCEDEA),
       ),
       _CardData(
-        title: 'سود / زیان ماه',
-        value: data.monthlyProfit,
+        title: 'سود و زیان ناخالص',
+        value: profit,
+        period: _amountPeriod(financials.profit),
         icon: Icons.account_balance_rounded,
         iconColor:
-            data.monthlyProfit >= 0
+            (profit ?? 0) >= 0
                 ? const Color(0xFF167A4A)
                 : const Color(0xFFD65A4A),
         background:
-            data.monthlyProfit >= 0
+            (profit ?? 0) >= 0
                 ? const Color(0xFFEAF7F0)
                 : const Color(0xFFFCEDEA),
       ),
       _CardData(
         title: 'نقدینگی',
-        value: data.totalLiquidity,
+        value: liquidity?.total,
+        period: liquidity == null
+            ? null
+            : 'پایان ${_periodText(liquidity.year, liquidity.month)}',
         icon: Icons.account_balance_wallet_rounded,
         iconColor: const Color(0xFF3D6EA8),
         background: const Color(0xFFEDF3FA),
@@ -302,7 +312,8 @@ class _FinancialCards extends StatelessWidget {
 
 class _CardData {
   final String title;
-  final double value;
+  final double? value;
+  final String? period;
   final IconData icon;
   final Color iconColor;
   final Color background;
@@ -310,6 +321,7 @@ class _CardData {
   const _CardData({
     required this.title,
     required this.value,
+    required this.period,
     required this.icon,
     required this.iconColor,
     required this.background,
@@ -373,8 +385,8 @@ class _FinancialCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          const Text(
-            'ریال',
+          Text(
+            data.period == null ? 'دورهٔ تأییدشدهٔ دارای داده یافت نشد' : 'ریال · ${data.period}',
             style: TextStyle(fontSize: 10, color: Color(0xFF9AA49F)),
           ),
         ],
@@ -390,11 +402,15 @@ class _FinancialOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double total = data.monthlyIncome + data.monthlyExpense;
-
-    final double incomePercent = total > 0 ? data.monthlyIncome / total : 0;
-
-    final double expensePercent = total > 0 ? data.monthlyExpense / total : 0;
+    final financials = data.financials;
+    final income = financials.income;
+    final expense = financials.expense;
+    final profit = financials.profit;
+    final total = income != null && expense != null &&
+            income.year == expense.year && income.month == expense.month &&
+            income.amount >= 0 && expense.amount >= 0
+        ? income.amount + expense.amount
+        : 0;
 
     return _Panel(
       title: 'نمای کلی عملکرد مالی',
@@ -402,16 +418,16 @@ class _FinancialOverviewCard extends StatelessWidget {
       child: Column(
         children: [
           _ProgressRow(
-            title: 'درآمد ماه',
-            amount: data.monthlyIncome,
-            percent: incomePercent,
+            title: _withPeriod('درآمد', income),
+            amount: income?.amount,
+            percent: total > 0 ? income!.amount / total : null,
             color: const Color(0xFF167A4A),
           ),
           const SizedBox(height: 18),
           _ProgressRow(
-            title: 'هزینه ماه',
-            amount: data.monthlyExpense,
-            percent: expensePercent,
+            title: _withPeriod('هزینه', expense),
+            amount: expense?.amount,
+            percent: total > 0 ? expense!.amount / total : null,
             color: const Color(0xFFD65A4A),
           ),
           const SizedBox(height: 20),
@@ -419,10 +435,10 @@ class _FinancialOverviewCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'نتیجه ماه',
-                  style: TextStyle(
+                  _withPeriod('سود و زیان ناخالص', profit),
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF52605A),
@@ -430,21 +446,23 @@ class _FinancialOverviewCard extends StatelessWidget {
                 ),
               ),
               Text(
-                _formatMoney(data.monthlyProfit),
+                _formatMoney(profit?.amount),
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w900,
                   color:
-                      data.monthlyProfit >= 0
+                      (profit?.amount ?? 0) >= 0
                           ? const Color(0xFF167A4A)
                           : const Color(0xFFD65A4A),
                 ),
               ),
-              const SizedBox(width: 5),
-              const Text(
-                'ریال',
-                style: TextStyle(fontSize: 11, color: Color(0xFF89948E)),
-              ),
+              if (profit != null) ...[
+                const SizedBox(width: 5),
+                const Text(
+                  'ریال',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF89948E)),
+                ),
+              ],
             ],
           ),
         ],
@@ -455,8 +473,8 @@ class _FinancialOverviewCard extends StatelessWidget {
 
 class _ProgressRow extends StatelessWidget {
   final String title;
-  final double amount;
-  final double percent;
+  final double? amount;
+  final double? percent;
   final Color color;
 
   const _ProgressRow({
@@ -493,16 +511,18 @@ class _ProgressRow extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 9),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: LinearProgressIndicator(
-            value: percent.clamp(0, 1),
-            minHeight: 8,
-            backgroundColor: const Color(0xFFEFF2F0),
-            valueColor: AlwaysStoppedAnimation<Color>(color),
+        if (percent case final ratio?) ...[
+          const SizedBox(height: 9),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: ratio.clamp(0.0, 1.0),
+              minHeight: 8,
+              backgroundColor: const Color(0xFFEFF2F0),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -516,7 +536,7 @@ class _PeriodStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Panel(
-      title: 'وضعیت دوره‌های مالی',
+      title: 'وضعیت دوره‌های مالی ماه جاری',
       icon: Icons.calendar_month_rounded,
       child: Column(
         children: [
@@ -1021,9 +1041,16 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-String _formatMoney(double value) {
-  return formatAccountingAmount(value);
-}
+String _periodText(int year, int month) => '${fiscalMonthName(month)} $year';
+
+String? _amountPeriod(FiscalPeriodAmount? entry) =>
+    entry == null ? null : _periodText(entry.year, entry.month);
+
+String _withPeriod(String title, FiscalPeriodAmount? entry) =>
+    entry == null ? title : '$title · ${_amountPeriod(entry)}';
+
+String _formatMoney(double? value) =>
+    value == null ? '—' : formatAccountingAmount(value);
 
 String _statusTitle(String? status) {
   switch (status) {

@@ -51,6 +51,26 @@ class CompanyCashHistory {
     ]);
   }
 
+  List<CashPeriodBalance> get closingBalances {
+    final balances = <CashPeriodBalance>[];
+    for (final period in recordedPeriods) {
+      if (period['status'] != finalizedCashPeriodStatus) continue;
+      final year = int.tryParse('${period['year']}');
+      final month = int.tryParse('${period['month']}');
+      if (year == null || month == null || month < 1 || month > 12) continue;
+      balances.add(
+        CashPeriodBalance(
+          year: year,
+          month: month,
+          bank: closingTotal(rowsFor(period, 'bank_account_periods')),
+          cash: closingTotal(rowsFor(period, 'cash_box_periods')),
+          petty: closingTotal(rowsFor(period, 'petty_cash_periods')),
+        ),
+      );
+    }
+    return balances..sort((a, b) => a.order.compareTo(b.order));
+  }
+
   List<BankAccountShare> bankAccountShares(
     List<Map<String, dynamic>> accounts,
   ) {
@@ -104,6 +124,28 @@ class CompanyCashHistory {
     final amount = num.tryParse('$value');
     return amount != null && amount.isFinite ? amount : 0;
   }
+}
+
+class CashPeriodBalance {
+  const CashPeriodBalance({
+    required this.year,
+    required this.month,
+    required this.bank,
+    required this.cash,
+    required this.petty,
+  });
+
+  final int year;
+  final int month;
+  final double bank;
+  final double cash;
+  final double petty;
+
+  int get order => year * 12 + month;
+  // نقدینگی، جمع سه مانده در پایان همان دورهٔ مالی است.
+  double get total =>
+      (accountingCents(bank) + accountingCents(cash) + accountingCents(petty)) /
+      100;
 }
 
 // چک دورهٔ مستقل ندارد و در نمودار به ماه مالی سررسید نسبت داده می‌شود.

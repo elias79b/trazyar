@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tarazyar/consultant/companies/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
 import 'package:tarazyar/consultant/companies/expenses/application/expense_dashboard_provider.dart';
 
 Map<String, dynamic> expense(int year, int month, String name, num amount) => {

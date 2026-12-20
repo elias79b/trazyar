@@ -359,9 +359,12 @@ class _LiquidityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final closing = data.closingBalance;
     return _CardShell(
-      title: 'جمع ماندهٔ نقدینگی دوره‌ها',
-      subtitle: 'موجودی فعلی بانک، صندوق و تنخواه',
+      title: 'جمع ماندهٔ نقدینگی',
+      subtitle: closing == null
+          ? 'دورهٔ تأییدشدهٔ دارای مانده یافت نشد'
+          : 'پایان ${fiscalChartLabel(closing.year, closing.month)}',
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -412,7 +415,7 @@ class _LiquidityCard extends StatelessWidget {
               SizedBox(
                 width: itemWidth,
                 child: _LiquidityItem(
-                  title: 'جمع ماندهٔ پایان دوره‌ها',
+                  title: 'جمع ماندهٔ پایان دوره',
                   value: data.liquidityPart(data.liquidity),
                   icon: Icons.account_balance_wallet_rounded,
                   emphasized: true,
@@ -427,7 +430,7 @@ class _LiquidityCard extends StatelessWidget {
 }
 
 extension _LiquidityExtension on FinancialAnalysisData {
-  String liquidityPart(double value) => _money(value);
+  String liquidityPart(double value) => closingBalance == null ? '—' : _money(value);
 }
 
 class _LiquidityItem extends StatelessWidget {
