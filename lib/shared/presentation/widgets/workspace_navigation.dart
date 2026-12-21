@@ -203,12 +203,11 @@ class WorkspaceNavigation {
             Icons.receipt_long_outlined,
             '$income/receivables',
           ),
-          if (admin)
-            WorkspaceLink(
-              'گزارش‌ها',
-              Icons.assessment_outlined,
-              '$income/reports',
-            ),
+          WorkspaceLink(
+            'گزارش‌ها',
+            Icons.assessment_outlined,
+            '$income/reports',
+          ),
         ],
       ),
       WorkspaceLink(

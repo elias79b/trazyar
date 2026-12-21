@@ -8,6 +8,16 @@ import 'package:tarazyar/shared/presentation/widgets/workspace_navigation.dart';
 import 'package:tarazyar/shared/presentation/widgets/workspace_shell.dart';
 
 void main() {
+  test('گزارش درآمد در زیرمنوی درآمد حسابدار قرار دارد', () {
+    final income = WorkspaceNavigation.accountant.links.singleWhere(
+      (link) => link.path == '/accountant/income',
+    );
+    expect(
+      income.children.map((link) => link.path),
+      contains('/accountant/income/reports'),
+    );
+  });
+
   testWidgets('منوی مالک و اعلان در عرض ۳۲۰ پیکسل کار می‌کنند', (tester) async {
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1;

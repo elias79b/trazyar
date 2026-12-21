@@ -714,7 +714,7 @@ class _AccountantExpenseReportsPageState
       labels: items.map((item) => fiscalChartLabel(item.year, item.month)).toList(),
       series: [
         FinanceSeries('هزینه دوره', Theme.of(context).colorScheme.primary,
-            items.map(_monthlyAmount).toList(), line: true),
+            items.map((item) => item.amount).toList(), line: true),
       ],
     );
   }
@@ -967,12 +967,6 @@ class _AccountantExpenseReportsPageState
       value?.toString() ?? '',
     ) ??
         0;
-  }
-
-  double _monthlyAmount(
-      AccountantExpenseReportMonthlyPoint item,
-      ) {
-    return item.amount;
   }
 
 

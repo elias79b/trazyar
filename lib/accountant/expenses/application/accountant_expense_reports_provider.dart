@@ -302,8 +302,14 @@ class AccountantExpenseReportsData {
 
     for (int month = 1; month <= 12; month++) {
       final period = periodByYearMonth(year, month);
-
-      final amount = period == null ? 0.0 : totalForPeriod(period.id);
+      final entries =
+          period == null
+              ? const <AccountantExpenseReportRecognition>[]
+              : recognitionsForPeriod(period.id);
+      final amount =
+          entries.isEmpty
+              ? null
+              : entries.fold<double>(0, (total, entry) => total + entry.amount);
 
       result.add(
         AccountantExpenseReportMonthlyPoint(
@@ -574,7 +580,7 @@ class AccountantExpenseReportCategoryBreakdown {
 class AccountantExpenseReportMonthlyPoint {
   final int year;
   final int month;
-  final double amount;
+  final double? amount;
 
   const AccountantExpenseReportMonthlyPoint({
     required this.year,
