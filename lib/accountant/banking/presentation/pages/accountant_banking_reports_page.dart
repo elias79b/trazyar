@@ -30,7 +30,12 @@ class AccountantBankingReportsPage extends ConsumerWidget {
             );
           },
           data: (data) {
-            return _ReportsContent(data: data);
+            return _ReportsContent(
+              data: data,
+              onRefresh: () async {
+                await ref.refresh(accountantBankingReportsProvider(companyId).future);
+              },
+            );
           },
         ),
       ),
@@ -40,8 +45,9 @@ class AccountantBankingReportsPage extends ConsumerWidget {
 
 class _ReportsContent extends StatefulWidget {
   final AccountantBankingReportsData data;
+  final Future<void> Function() onRefresh;
 
-  const _ReportsContent({required this.data});
+  const _ReportsContent({required this.data, required this.onRefresh});
 
   @override
   State<_ReportsContent> createState() => _ReportsContentState();
@@ -94,35 +100,7 @@ class _ReportsContentState extends State<_ReportsContent> {
               matchesDiscrepancy;
         }).toList();
 
-    final filteredOpening = filteredRows.fold<double>(
-      0,
-      (sum, row) => sum + row.openingBalance,
-    );
-
-    final filteredDebit = filteredRows.fold<double>(
-      0,
-      (sum, row) => sum + row.debitTurnover,
-    );
-
-    final filteredCredit = filteredRows.fold<double>(
-      0,
-      (sum, row) => sum + row.creditTurnover,
-    );
-
-    final filteredClosing = filteredRows.fold<double>(
-      0,
-      (sum, row) => sum + row.closingBalance,
-    );
-
-    final filteredLedger = filteredRows.fold<double>(
-      0,
-      (sum, row) => sum + row.ledgerBalance,
-    );
-
-    final filteredDiscrepancy = filteredRows.fold<double>(
-      0,
-      (sum, row) => sum + row.discrepancy,
-    );
+    final totals = AccountantBankingReportTotals.fromRows(filteredRows);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -130,7 +108,7 @@ class _ReportsContentState extends State<_ReportsContent> {
         final isTablet = constraints.maxWidth < 1100;
 
         return RefreshIndicator(
-          onRefresh: () async {},
+          onRefresh: widget.onRefresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.all(isMobile ? 16 : 24),
@@ -192,23 +170,23 @@ class _ReportsContentState extends State<_ReportsContent> {
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   _KpiCard(
-                    title: 'مانده ابتدای دوره',
-                    value: _money(filteredOpening),
+                    title: 'ماندهٔ ابتدای اولین دوره',
+                    value: _money(totals.opening),
                     icon: Icons.account_balance_wallet_outlined,
                   ),
                   _KpiCard(
                     title: 'جمع بدهکار با ماندهٔ اول دوره',
-                    value: _money(bankDebitTotal(filteredOpening, filteredDebit)),
+                    value: _money(totals.debitWithOpening),
                     icon: Icons.arrow_downward_rounded,
                   ),
                   _KpiCard(
                     title: 'جمع بستانکار',
-                    value: _money(filteredCredit),
+                    value: _money(totals.credit),
                     icon: Icons.arrow_upward_rounded,
                   ),
                   _KpiCard(
-                    title: 'مانده پایان دوره',
-                    value: _money(filteredClosing),
+                    title: 'ماندهٔ پایان محاسبه‌شده',
+                    value: _money(totals.closing),
                     icon: Icons.account_balance_outlined,
                   ),
                 ],
@@ -231,12 +209,12 @@ class _ReportsContentState extends State<_ReportsContent> {
                 children: [
                   _KpiCard(
                     title: 'مانده دفتر',
-                    value: _money(filteredLedger),
+                    value: _money(totals.closing),
                     icon: Icons.menu_book_outlined,
                   ),
                   _KpiCard(
                     title: 'مغایرت',
-                    value: _money(filteredDiscrepancy),
+                    value: _money(totals.discrepancy),
                     icon: Icons.compare_arrows_rounded,
                   ),
                   _KpiCard(

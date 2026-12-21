@@ -155,9 +155,6 @@ class _AccountantExpenseReportsPageState
       selectedYearNumber,
     );
 
-    final quarterlyTrend = data.quarterlyTrendForYear(
-      selectedYearNumber,
-    );
 
     return _buildShell(
       context,
@@ -187,7 +184,6 @@ class _AccountantExpenseReportsPageState
           const SizedBox(height: 20),
           _buildTrendSection(
             monthlyTrend: monthlyTrend,
-            quarterlyTrend: quarterlyTrend,
           ),
           const SizedBox(height: 20),
           _buildCategoryTable(
@@ -695,54 +691,10 @@ class _AccountantExpenseReportsPageState
 
   Widget _buildTrendSection({
     required List<AccountantExpenseReportMonthlyPoint> monthlyTrend,
-    required List<AccountantExpenseReportQuarterPoint>
-    quarterlyTrend,
-  }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 900;
-
-        final monthly = _ChartCard(
-          title: 'روند ماهانه هزینه',
-          child: SizedBox(
-            height: 300,
-            child: _buildMonthlyLineChart(
-              monthlyTrend,
-            ),
-          ),
-        );
-
-        final quarterly = _ChartCard(
-          title: 'روند فصلی هزینه',
-          child: SizedBox(
-            height: 300,
-            child: _buildQuarterChart(
-              quarterlyTrend,
-            ),
-          ),
-        );
-
-        if (wide) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: monthly),
-              const SizedBox(width: 16),
-              Expanded(child: quarterly),
-            ],
-          );
-        }
-
-        return Column(
-          children: [
-            monthly,
-            const SizedBox(height: 16),
-            quarterly,
-          ],
-        );
-      },
-    );
-  }
+  }) => _ChartCard(
+    title: 'روند ماهانه هزینه',
+    child: _buildMonthlyLineChart(monthlyTrend),
+  );
 
   Widget _buildMonthlyLineChart(
       List<AccountantExpenseReportMonthlyPoint> points,
@@ -764,102 +716,6 @@ class _AccountantExpenseReportsPageState
         FinanceSeries('هزینه دوره', Theme.of(context).colorScheme.primary,
             items.map(_monthlyAmount).toList(), line: true),
       ],
-    );
-  }
-
-  Widget _buildQuarterChart(
-      List<AccountantExpenseReportQuarterPoint> points,
-      ) {
-    final items = points.toList()
-      ..sort(
-            (a, b) => _quarterValue(a.quarter).compareTo(
-          _quarterValue(b.quarter),
-        ),
-      );
-
-    if (items.isEmpty) {
-      return const _NoChartData();
-    }
-
-    final maxValue = items.fold<double>(
-      0,
-          (previous, item) {
-        final amount = _quarterAmount(item);
-        return amount > previous ? amount : previous;
-      },
-    );
-
-    return BarChart(
-      BarChartData(
-        maxY: maxValue == 0 ? 1 : maxValue * 1.2,
-        gridData: const FlGridData(
-          show: true,
-          drawVerticalLine: false,
-        ),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 48,
-              getTitlesWidget: (value, meta) {
-                return Text(
-                  _compactMoney(value),
-                  style: const TextStyle(
-                    fontSize: 9,
-                    color: Color(0xff7b8791),
-                  ),
-                );
-              },
-            ),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              getTitlesWidget: (value, meta) {
-                final quarter = value.toInt();
-
-                if (quarter < 1 || quarter > 4) {
-                  return const SizedBox.shrink();
-                }
-
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'فصل ${_digits(quarter.toString())}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: Color(0xff66737e),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        barGroups: items
-            .map(
-              (item) => BarChartGroupData(
-            x: _quarterValue(item.quarter),
-            barRods: [
-              BarChartRodData(
-                toY: _quarterAmount(item),
-                width: 32,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(7),
-                ),
-              ),
-            ],
-          ),
-        )
-            .toList(),
-      ),
     );
   }
 
@@ -1097,20 +953,6 @@ class _AccountantExpenseReportsPageState
         0;
   }
 
-  int _quarterValue(dynamic value) {
-    if (value is int) {
-      return value;
-    }
-
-    if (value is double) {
-      return value.toInt();
-    }
-
-    return int.tryParse(
-      value?.toString() ?? '',
-    ) ??
-        0;
-  }
 
   int _intValue(dynamic value) {
     if (value is int) {
@@ -1133,11 +975,6 @@ class _AccountantExpenseReportsPageState
     return item.amount;
   }
 
-  double _quarterAmount(
-      AccountantExpenseReportQuarterPoint item,
-      ) {
-    return item.amount;
-  }
 
   String _money(double value) {
     return _digits(formatAccountingAmount(value));

@@ -5,35 +5,45 @@ import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 enum CompanyMovement { income, expense }
 
-// داشبوردهای مالی فقط ثبت‌های دورهٔ دارای تأیید نهایی را می‌خوانند.
+// نمودارها و گزارش‌های نهایی از فیلتر تأیید مشاور استفاده می‌کنند.
 Future<List<Map<String, dynamic>>> loadCompanyFinancialRows(
   SupabaseClient client,
   String companyId,
-  CompanyMovement movement,
-) async {
+  CompanyMovement movement, {
+  bool finalizedOnly = true,
+}) async {
   final income = movement == CompanyMovement.income;
   final prefix = movement.name;
   final dateColumn = '${prefix}_date';
   final categoryTable = '${prefix}_categories';
   final periodTable = '${prefix}_fiscal_periods';
-  final categoryFields = income ? 'id,name' : 'id,name,expense_type';
+  final categoryFields =
+      income ? 'id,name,category_type' : 'id,name,expense_type';
   final recognized = <Map<String, dynamic>>[];
   const pageSize = 100;
   for (var offset = 0; ; offset += pageSize) {
-    final batch = await client
+    final companyRows = client
         .from('${prefix}_recognitions')
         .select(
-          'id,category_id,amount,description,$categoryTable($categoryFields),'
+          'id,company_id,fiscal_period_id,category_id,amount,description,$categoryTable($categoryFields),'
           '$periodTable!inner(year,month,status)',
         )
-        .eq('company_id', companyId)
-        .inFilter('$periodTable.status', finalizedFiscalPeriodStatuses)
+        .eq('company_id', companyId);
+    final visibleRows =
+        finalizedOnly
+            ? companyRows.inFilter(
+              '$periodTable.status',
+              finalizedFiscalPeriodStatuses,
+            )
+            : companyRows;
+    final batch = await visibleRows
         .order('id')
         .range(offset, offset + pageSize - 1);
     for (final entry in batch) {
       final period = entry[periodTable];
       if (period is! Map ||
-          !finalizedFiscalPeriodStatuses.contains(period['status'])) {
+          (finalizedOnly &&
+              !finalizedFiscalPeriodStatuses.contains(period['status']))) {
         continue;
       }
       final fiscalMonth = companyFinancialMonth(entry, movement);

@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
 
 final accountantIncomeReportProvider =
-FutureProvider.family<AccountantIncomeReportData, String>((ref,
+FutureProvider.autoDispose.family<AccountantIncomeReportData, String>((ref,
     companyId,) async {
   return AccountantIncomeReportRepository.load(
     companyId: companyId,
@@ -85,6 +87,13 @@ class AccountantIncomeReportYear {
     required this.status,
     required this.periods,
   });
+
+  AccountantIncomeReportYear forMonth(int month) => month == 0
+      ? this
+      : AccountantIncomeReportYear(
+          id: id, companyId: companyId, year: year, title: title, status: status,
+          periods: periods.where((period) => period.month == month).toList(),
+        );
 
   double get operationalTotal {
     return periods.fold<double>(
@@ -391,7 +400,6 @@ class AccountantIncomeReportRepository {
       'id, company_id, name, code, category_type, is_system',
     )
         .eq('company_id', companyId)
-        .eq('is_active', true)
         .order(
       'category_type',
       ascending: true,
@@ -408,6 +416,7 @@ class AccountantIncomeReportRepository {
           'year, month, title, status',
     )
         .eq('company_id', companyId)
+        .inFilter('status', finalizedFiscalPeriodStatuses)
         .order(
       'year',
       ascending: false,
@@ -417,13 +426,9 @@ class AccountantIncomeReportRepository {
       ascending: true,
     );
 
-    final recognitionsResponse = await _client
-        .from('income_recognitions')
-        .select(
-      'id, company_id, fiscal_period_id, '
-          'category_id, amount',
-    )
-        .eq('company_id', companyId);
+    final recognitionsResponse = await loadCompanyFinancialRows(
+      _client, companyId, CompanyMovement.income,
+    );
 
     final receivablePeriodsResponse = await _client
         .from('income_receivable_fiscal_periods')
@@ -472,7 +477,7 @@ class AccountantIncomeReportRepository {
     <String, List<Map<String, dynamic>>>{};
 
     for (final rawRow
-    in recognitionsResponse as List) {
+    in recognitionsResponse) {
       final row = Map<String, dynamic>.from(rawRow);
 
       final periodId =
@@ -590,6 +595,7 @@ class AccountantIncomeReportRepository {
     in periodsResponse as List) {
       final periodRow =
       Map<String, dynamic>.from(rawPeriod);
+      if (!finalizedFiscalPeriodStatuses.contains(periodRow['status'])) continue;
 
       final periodId =
           periodRow['id']?.toString() ?? '';

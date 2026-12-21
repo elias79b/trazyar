@@ -229,6 +229,22 @@ class AccountantFiscalPeriodEntryRepository {
     }
 
     final companyId = periodRow['company_id'].toString();
+    final year = _int(periodRow['year']);
+    final month = _int(periodRow['month']);
+    final previous = periodRow['status'] == 'open'
+        ? await _supabase
+            .from('cash_fiscal_periods')
+            .select(
+              'bank_account_periods(bank_account_id,closing_balance),'
+              'cash_box_periods(cash_box_id,closing_balance),'
+              'petty_cash_periods(petty_cash_id,closing_balance)',
+            )
+            .eq('company_id', companyId)
+            .eq('year', month == 1 ? year - 1 : year)
+            .eq('month', month == 1 ? 12 : month - 1)
+            .eq('status', 'approved')
+            .maybeSingle()
+        : null;
 
     final bankRows = await _supabase
         .from('bank_accounts')
@@ -300,6 +316,7 @@ class AccountantFiscalPeriodEntryRepository {
       final records = _recordsForPeriod(row['bank_account_periods'], periodId);
 
       final record = records.isEmpty ? null : records.first;
+      final opening = _openingBalance(record, previous?['bank_account_periods'], 'bank_account_id', row['id']);
 
       banks.add(
         BankAccountPeriodEntry(
@@ -307,11 +324,11 @@ class AccountantFiscalPeriodEntryRepository {
           bankName: row['bank_name']?.toString() ?? 'بدون نام بانک',
           accountNumber: row['account_number']?.toString() ?? '',
           periodRecordId: record?['id']?.toString(),
-          openingBalance: _number(record?['opening_balance']),
+          openingBalance: opening,
           debitTurnover: _number(record?['debit_turnover']),
           creditTurnover: _number(record?['credit_turnover']),
-          closingBalance: _number(record?['closing_balance']),
-          ledgerBalance: _number(record?['ledger_balance']),
+          closingBalance: record == null ? opening : _number(record['closing_balance']),
+          ledgerBalance: record == null ? opening : _number(record['ledger_balance']),
           discrepancy: _number(record?['discrepancy']),
         ),
       );
@@ -325,17 +342,18 @@ class AccountantFiscalPeriodEntryRepository {
       final records = _recordsForPeriod(row['cash_box_periods'], periodId);
 
       final record = records.isEmpty ? null : records.first;
+      final opening = _openingBalance(record, previous?['cash_box_periods'], 'cash_box_id', row['id']);
 
       cashBoxes.add(
         CashBoxPeriodEntry(
           cashBoxId: row['id'].toString(),
           boxName: row['box_name']?.toString() ?? 'بدون نام صندوق',
           periodRecordId: record?['id']?.toString(),
-          openingBalance: _number(record?['opening_balance']),
+          openingBalance: opening,
           totalReceipts: _number(record?['total_receipts']),
           totalPayments: _number(record?['total_payments']),
-          closingBalance: _number(record?['closing_balance']),
-          ledgerBalance: _number(record?['ledger_balance']),
+          closingBalance: record == null ? opening : _number(record['closing_balance']),
+          ledgerBalance: record == null ? opening : _number(record['ledger_balance']),
           discrepancy: _number(record?['discrepancy']),
         ),
       );
@@ -349,6 +367,7 @@ class AccountantFiscalPeriodEntryRepository {
       final records = _recordsForPeriod(row['petty_cash_periods'], periodId);
 
       final record = records.isEmpty ? null : records.first;
+      final opening = _openingBalance(record, previous?['petty_cash_periods'], 'petty_cash_id', row['id']);
 
       pettyCash.add(
         PettyCashPeriodEntry(
@@ -356,11 +375,11 @@ class AccountantFiscalPeriodEntryRepository {
           name: row['name']?.toString() ?? 'بدون نام تنخواه',
           responsibleUserId: row['responsible_user_id']?.toString(),
           periodRecordId: record?['id']?.toString(),
-          openingBalance: _number(record?['opening_balance']),
+          openingBalance: opening,
           totalReceipts: _number(record?['total_receipts']),
           totalPayments: _number(record?['total_payments']),
-          closingBalance: _number(record?['closing_balance']),
-          ledgerBalance: _number(record?['ledger_balance']),
+          closingBalance: record == null ? opening : _number(record['closing_balance']),
+          ledgerBalance: record == null ? opening : _number(record['ledger_balance']),
           discrepancy: _number(record?['discrepancy']),
         ),
       );
@@ -372,8 +391,8 @@ class AccountantFiscalPeriodEntryRepository {
         id: periodRow['id'].toString(),
         companyId: companyId,
         yearId: periodRow['fiscal_year_id'].toString(),
-        year: _int(periodRow['year']),
-        month: _int(periodRow['month']),
+        year: year,
+        month: month,
         title: periodRow['title']?.toString() ?? '',
         status: periodRow['status']?.toString() ?? 'open',
       ),
@@ -381,6 +400,24 @@ class AccountantFiscalPeriodEntryRepository {
       cashBoxes: cashBoxes,
       pettyCashAccounts: pettyCash,
     );
+  }
+
+  // اگر دو دوره هم‌زمان باز و تأیید شوند، فرم هم مستقل ماندهٔ تأییدشده را می‌خواند.
+  static double _openingBalance(
+    Map<String, dynamic>? current,
+    Object? priorRecords,
+    String accountField,
+    Object? accountId,
+  ) {
+    if (current != null) return _number(current['opening_balance']);
+    if (priorRecords is List) {
+      for (final prior in priorRecords) {
+        if (prior is Map && prior[accountField] == accountId) {
+          return _number(prior['closing_balance']);
+        }
+      }
+    }
+    return 0;
   }
 
   static Future<void> saveBankAccount({

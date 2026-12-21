@@ -1,6 +1,8 @@
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_scaffold.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 
 import '../../application/accountant_income_report_provider.dart';
 
@@ -17,6 +19,7 @@ class AccountantIncomeReportPage extends ConsumerStatefulWidget {
 class _AccountantIncomeReportPageState
     extends ConsumerState<AccountantIncomeReportPage> {
   int? _selectedYear;
+  int _selectedMonth = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -24,11 +27,12 @@ class _AccountantIncomeReportPageState
       accountantIncomeReportProvider(widget.companyId),
     );
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF6F7FB),
-        body: reportAsync.when(
+    return AccountantScaffold(
+      currentRoute: '/accountant/income/reports',
+      title: 'گزارش درآمد',
+      body: Directionality(
+        textDirection: TextDirection.rtl,
+        child: reportAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error:
               (error, stack) => _ErrorView(
@@ -49,11 +53,17 @@ class _AccountantIncomeReportPageState
             final selectedYear =
                 years.any((year) => year.year == _selectedYear)
                     ? _selectedYear!
-                    : years.first.year;
+                    : years.firstWhere(
+                      (year) => year.periods.isNotEmpty,
+                      orElse: () => years.first,
+                    ).year;
 
-            final yearData = years.firstWhere(
+            final year = years.firstWhere(
               (year) => year.year == selectedYear,
             );
+            final months = year.periods.map((period) => period.month).toSet().toList()..sort();
+            final selectedMonth = months.contains(_selectedMonth) ? _selectedMonth : 0;
+            final yearData = year.forMonth(selectedMonth);
 
             return RefreshIndicator(
               onRefresh: () async {
@@ -69,7 +79,7 @@ class _AccountantIncomeReportPageState
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
-                    child: _buildHeader(context, data, years, selectedYear),
+                    child: _buildHeader(context, years, selectedYear, months, selectedMonth),
                   ),
                   SliverToBoxAdapter(
                     child: _buildSummaryCards(context, yearData),
@@ -98,9 +108,10 @@ class _AccountantIncomeReportPageState
 
   Widget _buildHeader(
     BuildContext context,
-    AccountantIncomeReportData data,
     List<AccountantIncomeReportYear> years,
     int selectedYear,
+    List<int> months,
+    int selectedMonth,
   ) {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
@@ -125,7 +136,7 @@ class _AccountantIncomeReportPageState
               ),
               const SizedBox(height: 6),
               Text(
-                'گزارش تحلیلی درآمدهای ثبت‌شده و مطالبات شرکت',
+                'درآمد عملیاتی و غیرعملیاتی دوره‌های تأییدشده',
                 style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
               ),
             ],
@@ -161,20 +172,38 @@ class _AccountantIncomeReportPageState
 
                   setState(() {
                     _selectedYear = value;
+                    _selectedMonth = 0;
                   });
                 },
               ),
             ),
           );
 
+          final selectors = Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              yearSelector,
+              DropdownButton<int>(
+                key: const ValueKey('income-report-month'),
+                value: selectedMonth,
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('همه ماه‌ها')),
+                  for (final month in months)
+                    DropdownMenuItem(value: month, child: Text(fiscalMonthName(month))),
+                ],
+                onChanged: (month) => setState(() => _selectedMonth = month ?? 0),
+              ),
+            ],
+          );
           if (narrow) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [title, const SizedBox(height: 16), yearSelector],
+              children: [title, const SizedBox(height: 16), selectors],
             );
           }
 
-          return Row(children: [Expanded(child: title), yearSelector]);
+          return Row(children: [Expanded(child: title), selectors]);
         },
       ),
     );
@@ -244,7 +273,9 @@ class _AccountantIncomeReportPageState
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: _SectionCard(
-        title: 'خلاصه سال مالی ${year.year}',
+        title: year.periods.length == 1 && _selectedMonth != 0
+            ? 'خلاصهٔ ${fiscalMonthName(year.periods.single.month)} ${year.year}'
+            : 'خلاصهٔ سال مالی ${year.year}',
         icon: Icons.analytics_outlined,
         child: Column(
           children: [
@@ -462,7 +493,7 @@ class _AccountantIncomeReportPageState
                 ? const Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(
-                    child: Text('مطالبه‌ای برای این سال ثبت نشده است.'),
+                    child: Text('مطالبه‌ای برای این بازه ثبت نشده است.'),
                   ),
                 )
                 : Column(

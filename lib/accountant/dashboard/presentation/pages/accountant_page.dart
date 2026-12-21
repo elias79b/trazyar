@@ -161,7 +161,7 @@ color: Colors.white.withOpacity(.12),
 borderRadius: BorderRadius.circular(9),
 ),
 child: Text(
-'دوره نمایش: ${data.currentYear} / ${data.currentMonthTitle}',
+'ماه جاری · ${data.currentMonthTitle} ${data.currentYear}',
 style: const TextStyle(
 color: Colors.white,
 fontSize: 11,
@@ -245,11 +245,11 @@ width: itemWidth,
 child: _buildKpiCard(
 context,
 icon: Icons.trending_up_outlined,
-title: 'درآمد ماه جاری',
-value: _money(data.monthlyIncome),
+title: 'جمع درآمد ثبت‌شده',
+value: _money(data.recordedIncome),
 subtitle:
-data.hasIncomePeriod
-? 'درآمد ثبت‌شده در دوره'
+data.hasRecordedIncome
+? 'مجموع درآمد عملیاتی و غیرعملیاتی'
     : 'دوره درآمدی ثبت نشده',
 ),
 ),
@@ -259,11 +259,11 @@ width: itemWidth,
 child: _buildKpiCard(
 context,
 icon: Icons.trending_down_outlined,
-title: 'هزینه ماه جاری',
-value: _money(data.monthlyExpense),
+title: 'جمع هزینه ثبت‌شده',
+value: _money(data.recordedExpense),
 subtitle:
-data.hasExpensePeriod
-? 'هزینه ثبت‌شده در دوره'
+data.hasRecordedExpense
+? 'مجموع هزینهٔ عملیاتی و غیرعملیاتی'
     : 'دوره هزینه‌ای ثبت نشده',
 ),
 ),
@@ -276,9 +276,7 @@ icon: Icons.calculate_outlined,
 title: 'سود / زیان',
 value: _money(data.profitLoss),
 subtitle:
-data.profitLoss >= 0
-? 'درآمد منهای هزینه'
-    : 'زیان دوره جاری',
+'جمع درآمد منهای جمع هزینه',
 valueColor:
 data.profitLoss >= 0
 ? Colors.green.shade700

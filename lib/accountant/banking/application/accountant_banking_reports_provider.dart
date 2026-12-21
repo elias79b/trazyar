@@ -1,11 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
-final accountantBankingReportsProvider =
-    FutureProvider.family<AccountantBankingReportsData, String>((
-      ref,
-      companyId,
-    ) async {
+final accountantBankingReportsProvider = FutureProvider.autoDispose
+    .family<AccountantBankingReportsData, String>((ref, companyId) async {
       return AccountantBankingReportsRepository.load(companyId: companyId);
     });
 
@@ -18,26 +16,52 @@ class AccountantBankingReportsData {
     required this.rows,
   });
 
-  double get totalOpening =>
-      rows.fold(0, (sum, item) => sum + item.openingBalance);
+  AccountantBankingReportTotals get totals =>
+      AccountantBankingReportTotals.fromRows(rows);
+}
 
-  double get totalDebit =>
-      rows.fold(0, (sum, item) => sum + item.debitTurnover);
+class AccountantBankingReportTotals {
+  const AccountantBankingReportTotals._(
+    this.opening,
+    this.debitTurnover,
+    this.credit,
+    this.discrepancy,
+  );
 
-  double get totalCredit =>
-      rows.fold(0, (sum, item) => sum + item.creditTurnover);
+  final double opening;
+  final double debitTurnover;
+  final double credit;
+  final double discrepancy;
 
-  double get totalClosing =>
-      rows.fold(0, (sum, item) => sum + item.closingBalance);
+  double get debitWithOpening => bankDebitTotal(opening, debitTurnover);
+  double get closing => bankLedgerBalance(opening, debitTurnover, credit);
 
-  double get totalLedger =>
-      rows.fold(0, (sum, item) => sum + item.ledgerBalance);
-
-  double get totalDiscrepancy =>
-      rows.fold(0, (sum, item) => sum + item.discrepancy);
-
-  int get discrepancyCount =>
-      rows.where((item) => item.discrepancy.abs() > 0.009).length;
+  factory AccountantBankingReportTotals.fromRows(
+    List<AccountantBankingReportRow> rows,
+  ) {
+    int? firstPeriod;
+    var opening = 0;
+    var debit = 0;
+    var credit = 0;
+    var discrepancy = 0;
+    for (final row in rows) {
+      final period = row.year * 12 + row.month;
+      if (firstPeriod == null || period < firstPeriod) {
+        firstPeriod = period;
+        opening = 0;
+      }
+      if (period == firstPeriod) opening += accountingCents(row.openingBalance);
+      debit += accountingCents(row.debitTurnover);
+      credit += accountingCents(row.creditTurnover);
+      discrepancy += accountingCents(row.discrepancy);
+    }
+    return AccountantBankingReportTotals._(
+      opening / 100,
+      debit / 100,
+      credit / 100,
+      discrepancy / 100,
+    );
+  }
 }
 
 class AccountantBankingReportRow {
@@ -84,9 +108,12 @@ class AccountantBankingReportsRepository {
   static Future<AccountantBankingReportsData> load({
     required String companyId,
   }) async {
-    final result = await _supabase
-        .from('bank_account_periods')
-        .select('''
+    final result = <Map<String, dynamic>>[];
+    const pageSize = 100;
+    for (var start = 0; ; start += pageSize) {
+      final batch = await _supabase
+          .from('bank_account_periods')
+          .select('''
           id,
           company_id,
           period_id,
@@ -97,7 +124,7 @@ class AccountantBankingReportsRepository {
           closing_balance,
           ledger_balance,
           discrepancy,
-          cash_fiscal_periods(
+          cash_fiscal_periods!inner(
             id,
             year,
             month,
@@ -109,8 +136,13 @@ class AccountantBankingReportsRepository {
             account_number
           )
         ''')
-        .eq('company_id', companyId)
-        .order('created_at', ascending: false);
+          .eq('company_id', companyId)
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(start, start + pageSize - 1);
+      result.addAll(batch);
+      if (batch.length < pageSize) break;
+    }
 
     final rows = <AccountantBankingReportRow>[];
 

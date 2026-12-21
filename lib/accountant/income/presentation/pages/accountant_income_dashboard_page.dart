@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_scaffold.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_finance_summary.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_quarter_chart.dart';
 import 'package:tarazyar/accountant/income/application/accountant_income_dashboard_provider.dart';
 
 class AccountantIncomeDashboardPage extends ConsumerWidget {
@@ -61,12 +63,23 @@ class _Dashboard extends StatelessWidget {
           children: [
             _DashboardHeader(data: data),
             const SizedBox(height: 14),
+            AccountantFinancePanel(
+              title: 'جمع کل درآمد تأییدشده',
+              child: Text('${formatAccountingAmount(data.finalizedTotal)} ریال'),
+            ),
+            const SizedBox(height: 14),
             _KpiRow(data: data),
             const SizedBox(height: 12),
             if (isDesktop)
               _DesktopCharts(data: data)
             else
               _ResponsiveCharts(data: data),
+            const SizedBox(height: 14),
+            AccountantQuarterChart(
+              title: 'روند فصلی درآمد',
+              seriesTitle: 'درآمد تأییدشده',
+              amounts: data.quarterlyAmounts,
+            ),
           ],
         );
       },

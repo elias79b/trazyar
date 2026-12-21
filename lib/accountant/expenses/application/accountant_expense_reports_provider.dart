@@ -317,36 +317,6 @@ class AccountantExpenseReportsData {
     return result;
   }
 
-  List<AccountantExpenseReportQuarterPoint> quarterlyTrendForYear(int year) {
-    final result = <AccountantExpenseReportQuarterPoint>[];
-
-    for (int quarter = 1; quarter <= 4; quarter++) {
-      double total = 0;
-
-      final startMonth = ((quarter - 1) * 3) + 1;
-
-      final endMonth = startMonth + 2;
-
-      for (int month = startMonth; month <= endMonth; month++) {
-        final period = periodByYearMonth(year, month);
-
-        if (period != null) {
-          total += totalForPeriod(period.id);
-        }
-      }
-
-      result.add(
-        AccountantExpenseReportQuarterPoint(
-          year: year,
-          quarter: quarter,
-          amount: total,
-        ),
-      );
-    }
-
-    return result;
-  }
-
   double payableTotal() {
     double total = 0;
 
@@ -633,22 +603,6 @@ class AccountantExpenseReportMonthlyPoint {
     }
 
     return months[month - 1];
-  }
-}
-
-class AccountantExpenseReportQuarterPoint {
-  final int year;
-  final int quarter;
-  final double amount;
-
-  const AccountantExpenseReportQuarterPoint({
-    required this.year,
-    required this.quarter,
-    required this.amount,
-  });
-
-  String get title {
-    return 'فصل $quarter';
   }
 }
 

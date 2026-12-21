@@ -80,6 +80,7 @@ import 'package:tarazyar/accountant/expenses/presentation/pages/accountant_expen
 import 'package:tarazyar/accountant/expenses/presentation/pages/accountant_expense_categories_page.dart';
 import 'package:tarazyar/accountant/expenses/presentation/pages/accountant_expense_recognition_page.dart';
 import 'package:tarazyar/accountant/expenses/presentation/pages/accountant_expense_reports_page.dart';
+import 'package:tarazyar/accountant/income/presentation/pages/accountant_income_report_page.dart';
 import 'package:tarazyar/accountant/expenses/presentation/pages/accountant_payable_fiscal_periods_page.dart';
 import 'package:tarazyar/accountant/expenses/presentation/pages/accountant_payable_period_page.dart';
 
@@ -824,6 +825,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
 
+      GoRoute(
+        path: '/accountant/income/reports',
+        builder: (context, state) => const AccountantIncomeReportRoutePage(),
+      ),
       GoRoute(
         path: '/accountant/income/periods',
         builder: (context, state) {
@@ -2153,6 +2158,22 @@ class AccountantExpenseRecognitionRoutePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+class AccountantIncomeReportRoutePage extends ConsumerWidget {
+  const AccountantIncomeReportRoutePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(accountantDashboardProvider).when(
+        loading: () => const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
+        error: (error, stackTrace) => _AccountantRouteError(error: error),
+        data: (accountant) => AccountantIncomeReportPage(
+          companyId: accountant.companyId,
+        ),
+      );
 }
 
 class AccountantExpenseReportsRoutePage extends ConsumerWidget {

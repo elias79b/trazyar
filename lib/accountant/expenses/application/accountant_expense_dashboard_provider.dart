@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/fiscal_quarters.dart';
 
 final accountantExpenseDashboardProvider = FutureProvider.autoDispose
     .family<AccountantExpenseDashboardData, String>((ref, companyId) async {
@@ -37,17 +40,11 @@ class AccountantExpenseDashboardRepository {
         .order('year', ascending: false)
         .order('month', ascending: false);
 
-    final recognitionsResponse = await _client
-        .from('expense_recognitions')
-        .select(
-          'id, company_id, fiscal_period_id, category_id, amount, description,'
-          'expense_fiscal_periods!inner(status)',
-        )
-        .eq('company_id', companyId)
-        .inFilter(
-          'expense_fiscal_periods.status',
-          finalizedFiscalPeriodStatuses,
-        );
+    final recognitionsResponse = await loadCompanyFinancialRows(
+      _client,
+      companyId,
+      CompanyMovement.expense,
+    );
 
     final years =
         (yearsResponse as List)
@@ -80,7 +77,7 @@ class AccountantExpenseDashboardRepository {
             .toList();
 
     final recognitions =
-        (recognitionsResponse as List)
+        recognitionsResponse
             .map(
               (row) => AccountantExpenseRecognition.fromMap(
                 Map<String, dynamic>.from(row),
@@ -200,6 +197,23 @@ class AccountantExpenseDashboardRepository {
       selectedPeriod: selectedPeriod,
       previousPeriod: previousPeriod,
       totalExpense: totalExpense,
+      finalizedTotal:
+          recognitions.fold<int>(
+            0,
+            (total, row) => total + accountingCents(row.amount),
+          ) /
+          100,
+      quarterlyAmounts: fiscalQuarterAmounts(
+        recognitionsResponse
+            .map(
+              (row) => (
+                month: companyFinancialMonth(row, CompanyMovement.expense)!,
+                cents: companyFinancialCents(row, CompanyMovement.expense),
+              ),
+            )
+            .where((row) => row.month.$1 == selectedPeriod.year)
+            .map((row) => (month: row.month.$2, amount: row.cents / 100)),
+      ),
       operationalTotal: operationalTotal,
       nonOperationalTotal: nonOperationalTotal,
       operationalShare: operationalShare,
@@ -279,6 +293,8 @@ class AccountantExpenseDashboardData {
     required this.selectedPeriod,
     required this.previousPeriod,
     required this.totalExpense,
+    required this.finalizedTotal,
+    this.quarterlyAmounts = const [],
     required this.operationalTotal,
     required this.nonOperationalTotal,
     required this.operationalShare,
@@ -301,6 +317,7 @@ class AccountantExpenseDashboardData {
       selectedPeriod: null,
       previousPeriod: null,
       totalExpense: 0.0,
+      finalizedTotal: 0.0,
       operationalTotal: 0.0,
       nonOperationalTotal: 0.0,
       operationalShare: 0.0,
@@ -320,6 +337,8 @@ class AccountantExpenseDashboardData {
   final AccountantExpenseFiscalPeriod? previousPeriod;
 
   final double totalExpense;
+  final double finalizedTotal;
+  final List<double?> quarterlyAmounts;
   final double operationalTotal;
   final double nonOperationalTotal;
 

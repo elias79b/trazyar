@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/domain/fiscal_quarters.dart';
 
 final accountantIncomeDashboardProvider =
 FutureProvider.autoDispose.family<AccountantIncomeDashboardData, String>((
@@ -18,6 +20,8 @@ class AccountantIncomeDashboardData {
   final String? fiscalYearTitle;
 
   final double totalIncome;
+  final double finalizedTotal;
+  final List<double?> quarterlyAmounts;
   final double operationalIncome;
   final double nonOperationalIncome;
 
@@ -29,6 +33,8 @@ class AccountantIncomeDashboardData {
     required this.fiscalYear,
     required this.fiscalYearTitle,
     required this.totalIncome,
+    required this.finalizedTotal,
+    this.quarterlyAmounts = const [],
     required this.operationalIncome,
     required this.nonOperationalIncome,
     required this.categorySummaries,
@@ -106,6 +112,12 @@ class AccountantIncomeDashboardRepository {
 
     final currentJalaliYear =
     _currentJalaliYear();
+    final approvedRows = await loadCompanyFinancialRows(
+      _supabase, companyId, CompanyMovement.income,
+    );
+    final finalizedTotal = approvedRows.fold<int>(
+      0, (total, row) => total + companyFinancialCents(row, CompanyMovement.income),
+    ) / 100;
 
     // ==========================================================
     // فقط سال جاری را از دیتابیس می‌گیریم
@@ -135,6 +147,7 @@ class AccountantIncomeDashboardRepository {
         fiscalYearTitle:
         'سال مالی $currentJalaliYear',
         totalIncome: 0.0,
+        finalizedTotal: finalizedTotal,
         operationalIncome: 0.0,
         nonOperationalIncome: 0.0,
         categorySummaries: const [],
@@ -164,6 +177,7 @@ class AccountantIncomeDashboardRepository {
         yearTitle ??
             'سال مالی $currentJalaliYear',
         totalIncome: 0.0,
+        finalizedTotal: finalizedTotal,
         operationalIncome: 0.0,
         nonOperationalIncome: 0.0,
         categorySummaries: const [],
@@ -209,6 +223,7 @@ class AccountantIncomeDashboardRepository {
         yearTitle ??
             'سال مالی $currentJalaliYear',
         totalIncome: 0.0,
+        finalizedTotal: finalizedTotal,
         operationalIncome: 0.0,
         nonOperationalIncome: 0.0,
         categorySummaries: const [],
@@ -224,31 +239,10 @@ class AccountantIncomeDashboardRepository {
         .where(
           (id) => id.isNotEmpty,
     )
-        .toList();
-
-    // ==========================================================
-    // ثبت درآمدها
-    // ==========================================================
-
-    final recognitionsResponse =
-    periodIds.isEmpty
-        ? <dynamic>[]
-        : await _supabase
-        .from('income_recognitions')
-        .select(
-      'id, fiscal_period_id, category_id, amount, '
-          'income_categories('
-          'id, name, category_type'
-          ')',
-    )
-        .eq(
-      'company_id',
-      companyId,
-    )
-        .inFilter(
-      'fiscal_period_id',
-      periodIds,
-    );
+        .toSet();
+    final recognitionsResponse = approvedRows.where(
+      (row) => periodIds.contains(row['fiscal_period_id']),
+    ).toList();
 
     final categoryMap =
     <String, AccountantIncomeCategorySummary>{};
@@ -285,7 +279,7 @@ class AccountantIncomeDashboardRepository {
     // ==========================================================
 
     for (final rawRow
-    in recognitionsResponse as List) {
+    in recognitionsResponse) {
       final row =
       Map<String, dynamic>.from(rawRow);
 
@@ -429,6 +423,13 @@ class AccountantIncomeDashboardRepository {
       totalIncome:
       operationalIncome +
           nonOperationalIncome,
+      finalizedTotal: finalizedTotal,
+      quarterlyAmounts: fiscalQuarterAmounts(
+        recognitionsResponse.map((row) => (
+          month: companyFinancialMonth(row, CompanyMovement.income)!.$2,
+          amount: companyFinancialCents(row, CompanyMovement.income) / 100,
+        )),
+      ),
       operationalIncome:
       operationalIncome,
       nonOperationalIncome:

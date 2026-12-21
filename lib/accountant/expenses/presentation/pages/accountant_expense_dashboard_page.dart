@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_finance_summary.dart';
+import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_quarter_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -84,11 +86,22 @@ class _ExpenseDashboardContent extends StatelessWidget {
             children: [
               _DashboardHeader(data: data, onRefresh: onRefresh),
               const SizedBox(height: 16),
+              AccountantFinancePanel(
+                title: 'جمع کل هزینهٔ تأییدشده',
+                child: Text('${formatAccountingAmount(data.finalizedTotal)} ریال'),
+              ),
+              const SizedBox(height: 16),
               _SummaryCards(data: data, columns: cardColumns),
               const SizedBox(height: 16),
               _ChartsSection(
                 data: data,
                 isMobile: isMobile,
+              ),
+              const SizedBox(height: 16),
+              AccountantQuarterChart(
+                title: 'روند فصلی هزینه',
+                seriesTitle: 'هزینهٔ تأییدشده',
+                amounts: data.quarterlyAmounts,
               ),
             ],
           ),
