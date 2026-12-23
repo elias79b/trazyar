@@ -230,21 +230,21 @@ class _FinancialCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final financials = data.financials;
-    final profit = financials.profit?.amount;
+    final profit = financials.profit;
     final liquidity = financials.liquidity;
     final cards = [
       _CardData(
-        title: 'درآمد',
-        value: financials.income?.amount,
-        period: _amountPeriod(financials.income),
+        title: 'جمع درآمد شرکت',
+        value: financials.income,
+        period: 'دوره‌های تأیید نهایی‌شده',
         icon: Icons.trending_up_rounded,
         iconColor: const Color(0xFF167A4A),
         background: const Color(0xFFEAF7F0),
       ),
       _CardData(
-        title: 'هزینه',
-        value: financials.expense?.amount,
-        period: _amountPeriod(financials.expense),
+        title: 'جمع هزینهٔ شرکت',
+        value: financials.expense,
+        period: 'دوره‌های تأیید نهایی‌شده',
         icon: Icons.trending_down_rounded,
         iconColor: const Color(0xFFD65A4A),
         background: const Color(0xFFFCEDEA),
@@ -252,7 +252,7 @@ class _FinancialCards extends StatelessWidget {
       _CardData(
         title: 'سود و زیان ناخالص',
         value: profit,
-        period: _amountPeriod(financials.profit),
+        period: 'دوره‌های تأیید نهایی‌شده',
         icon: Icons.account_balance_rounded,
         iconColor:
             (profit ?? 0) >= 0
@@ -406,10 +406,8 @@ class _FinancialOverviewCard extends StatelessWidget {
     final income = financials.income;
     final expense = financials.expense;
     final profit = financials.profit;
-    final total = income != null && expense != null &&
-            income.year == expense.year && income.month == expense.month &&
-            income.amount >= 0 && expense.amount >= 0
-        ? income.amount + expense.amount
+    final total = income != null && expense != null && income >= 0 && expense >= 0
+        ? income + expense
         : 0;
 
     return _Panel(
@@ -418,16 +416,16 @@ class _FinancialOverviewCard extends StatelessWidget {
       child: Column(
         children: [
           _ProgressRow(
-            title: _withPeriod('درآمد', income),
-            amount: income?.amount,
-            percent: total > 0 ? income!.amount / total : null,
+            title: 'جمع درآمد',
+            amount: income,
+            percent: total > 0 ? income! / total : null,
             color: const Color(0xFF167A4A),
           ),
           const SizedBox(height: 18),
           _ProgressRow(
-            title: _withPeriod('هزینه', expense),
-            amount: expense?.amount,
-            percent: total > 0 ? expense!.amount / total : null,
+            title: 'جمع هزینه',
+            amount: expense,
+            percent: total > 0 ? expense! / total : null,
             color: const Color(0xFFD65A4A),
           ),
           const SizedBox(height: 20),
@@ -437,7 +435,7 @@ class _FinancialOverviewCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  _withPeriod('سود و زیان ناخالص', profit),
+                  'سود و زیان ناخالص',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -446,12 +444,12 @@ class _FinancialOverviewCard extends StatelessWidget {
                 ),
               ),
               Text(
-                _formatMoney(profit?.amount),
+                _formatMoney(profit),
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w900,
                   color:
-                      (profit?.amount ?? 0) >= 0
+                      (profit ?? 0) >= 0
                           ? const Color(0xFF167A4A)
                           : const Color(0xFFD65A4A),
                 ),
@@ -1043,11 +1041,6 @@ class _ErrorView extends StatelessWidget {
 
 String _periodText(int year, int month) => '${fiscalMonthName(month)} $year';
 
-String? _amountPeriod(FiscalPeriodAmount? entry) =>
-    entry == null ? null : _periodText(entry.year, entry.month);
-
-String _withPeriod(String title, FiscalPeriodAmount? entry) =>
-    entry == null ? title : '$title · ${_amountPeriod(entry)}';
 
 String _formatMoney(double? value) =>
     value == null ? '—' : formatAccountingAmount(value);

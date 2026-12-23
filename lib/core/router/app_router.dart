@@ -91,6 +91,7 @@ import 'package:tarazyar/accountant/expenses/presentation/pages/accountant_payab
 import 'package:tarazyar/company_admin/banking/presentation/pages/company_admin_bank_accounts_page.dart';
 import 'package:tarazyar/company_admin/banking/presentation/pages/company_admin_bank_loans_page.dart';
 import 'package:tarazyar/company_admin/banking/presentation/pages/company_admin_banking_page.dart';
+import 'package:tarazyar/company_admin/banking/presentation/pages/company_admin_banking_reports_page.dart';
 import 'package:tarazyar/company_admin/banking/presentation/pages/company_admin_cash_boxes_page.dart';
 import 'package:tarazyar/company_admin/banking/presentation/pages/company_admin_cash_fiscal_periods_page.dart';
 import 'package:tarazyar/company_admin/banking/presentation/pages/company_admin_paid_checks_page.dart';
@@ -200,6 +201,7 @@ import 'package:tarazyar/company_admin/income/presentation/pages/company_admin_i
 import 'package:tarazyar/company_admin/income/presentation/pages/company_admin_income_receivables_page_with_sidebar.dart';
 import 'package:tarazyar/company_admin/income/presentation/pages/company_admin_income_reports_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_dashboard_page.dart';
+import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_reports_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_employees_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_employment_contracts_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_periods_page.dart';
@@ -371,6 +373,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const CompanyAdminPayrollDashboardPage(),
       ),
       GoRoute(
+        path: '/company-admin/payroll/reports',
+        builder: (context, state) => const CompanyAdminPayrollReportsPage(),
+      ),
+      GoRoute(
         path: '/company-admin/payroll/employees',
         builder: (context, state) => const CompanyAdminPayrollEmployeesPage(),
       ),
@@ -461,6 +467,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           return const CompanyAdminBankingPage();
         },
+      ),
+      GoRoute(
+        path: '/company-admin/banking/reports',
+        builder: (context, state) => const CompanyAdminBankingReportsPage(),
       ),
 
       // --------------------------------------------------------

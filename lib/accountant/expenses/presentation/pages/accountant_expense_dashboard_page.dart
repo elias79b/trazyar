@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
-import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_finance_summary.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_quarter_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -86,11 +85,6 @@ class _ExpenseDashboardContent extends StatelessWidget {
             children: [
               _DashboardHeader(data: data, onRefresh: onRefresh),
               const SizedBox(height: 16),
-              AccountantFinancePanel(
-                title: 'جمع کل هزینهٔ تأییدشده',
-                child: Text('${formatAccountingAmount(data.finalizedTotal)} ریال'),
-              ),
-              const SizedBox(height: 16),
               _SummaryCards(data: data, columns: cardColumns),
               const SizedBox(height: 16),
               _ChartsSection(
@@ -99,7 +93,7 @@ class _ExpenseDashboardContent extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               AccountantQuarterChart(
-                title: 'روند فصلی هزینه',
+                title: 'روند فصلی هزینه · سال ${data.quarterlyYear}',
                 seriesTitle: 'هزینهٔ تأییدشده',
                 amounts: data.quarterlyAmounts,
               ),
@@ -156,7 +150,7 @@ class _DashboardHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  data.selectedPeriod?.displayTitle ?? 'دوره مالی',
+                  'همهٔ ماه‌های تأیید نهایی‌شده',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -185,25 +179,22 @@ class _SummaryCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final cards = [
       _SummaryCardData(
-        title: 'کل هزینه جاری ماه',
+        title: 'جمع کل هزینهٔ تأییدشده',
         amount: data.totalExpense,
         icon: Icons.account_balance_wallet_outlined,
         iconColor: const Color(0xFF1688E8),
-        changePercent: data.changePercent,
       ),
       _SummaryCardData(
         title: 'هزینه‌های عملیاتی',
         amount: data.operationalTotal,
         icon: Icons.settings_outlined,
         iconColor: const Color(0xFF14A96D),
-        sharePercent: data.operationalShare,
       ),
       _SummaryCardData(
         title: 'هزینه‌های غیرعملیاتی',
         amount: data.nonOperationalTotal,
         icon: Icons.analytics_outlined,
         iconColor: const Color(0xFF7544C7),
-        sharePercent: data.nonOperationalShare,
       ),
       _SummaryCardData(
         title: 'سهم هزینه‌های عملیاتی',
@@ -244,8 +235,6 @@ class _SummaryCardData {
     required this.amount,
     required this.icon,
     required this.iconColor,
-    this.changePercent,
-    this.sharePercent,
     this.isPercent = false,
   });
 
@@ -253,8 +242,6 @@ class _SummaryCardData {
   final double amount;
   final IconData icon;
   final Color iconColor;
-  final double? changePercent;
-  final double? sharePercent;
   final bool isPercent;
 }
 
@@ -267,9 +254,7 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final bool hasChange = data.changePercent != null && !data.isPercent;
 
-    final bool isIncrease = (data.changePercent ?? 0) >= 0;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -333,43 +318,6 @@ class _SummaryCard extends StatelessWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                if (hasChange) ...[
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      Icon(
-                        isIncrease
-                            ? Icons.north_east_rounded
-                            : Icons.south_east_rounded,
-                        size: 15,
-                        color:
-                        isIncrease
-                            ? const Color(0xFF149B69)
-                            : const Color(0xFFD94B4B),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${_formatNumber(data.changePercent!.abs(), decimals: 1)}٪',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color:
-                          isIncrease
-                              ? const Color(0xFF149B69)
-                              : const Color(0xFFD94B4B),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(child: Text(
-                        'نسبت به ماه قبل',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      )),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
@@ -834,7 +782,7 @@ class _EmptyExpenseDashboard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'هنوز دوره مالی هزینه‌ای ایجاد نشده است.',
+              'هنوز هزینهٔ تأیید نهایی‌شده‌ای وجود ندارد.',
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
@@ -842,7 +790,7 @@ class _EmptyExpenseDashboard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'پس از ایجاد دوره و ثبت هزینه‌ها، اطلاعات داشبورد در این بخش نمایش داده می‌شود.',
+              'هزینه‌ها پس از تأیید نهایی مشاور در این نما نمایش داده می‌شوند.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,

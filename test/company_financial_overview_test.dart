@@ -8,7 +8,7 @@ import 'package:tarazyar/shared/data/company_cash_history.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
 void main() {
-  test('نمای مدیرعامل آخرین ماه هر ماژول و نتیجهٔ یک ماه مشترک را می‌گیرد', () {
+  test('نمای مدیرعامل گردش دوره‌ها را جمع می‌کند و نقدینگی ماندهٔ آخر است', () {
     final overview = CompanyAdminFinancialOverview.fromRows(
       incomeRows: [
         _movement('income', 1, 200),
@@ -25,9 +25,9 @@ void main() {
       today: Jalali(1405, 9, 15),
     );
 
-    expect(overview.income, (year: 1405, month: 2, amount: 300.25));
-    expect(overview.expense, (year: 1405, month: 3, amount: 0.0));
-    expect(overview.profit, (year: 1405, month: 2, amount: -40.25));
+    expect(overview.income, 1400.25);
+    expect(overview.expense, 340.5);
+    expect(overview.profit, 1059.75);
     expect(overview.liquidity?.month, 2);
     expect(overview.liquidity?.total, 295.75);
   });

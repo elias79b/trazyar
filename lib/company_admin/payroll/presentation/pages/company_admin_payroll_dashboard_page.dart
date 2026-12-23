@@ -84,7 +84,7 @@ const SizedBox(height: 20),
 if (monthly.isEmpty)
 _EmptyState(year: data.currentJalaliYear)
 else ...[
-_SummaryCards(monthly: monthly),
+PayrollSummaryCards(monthly: monthly),
 const SizedBox(height: 20),
 _ChartCard(
 title: 'روند مبلغ اضافه‌کاری',
@@ -102,22 +102,7 @@ height: 350,
 child: _CostCenterBarChart(monthly: monthly),
 ),
 const SizedBox(height: 18),
-LayoutBuilder(
-builder: (context, constraints) {
-final perCapita = _ChartCard(
-title: 'روند هزینه سرانه کارکنان',
-subtitle:
-'هزینه کل حقوق و دستمزد به ازای هر نفر',
-height: 320,
-child: _PayrollTrend(
-  monthly: monthly,
-  title: 'هزینه سرانه',
-  value: (item) => item.perCapitaCost,
-  color: const Color(0xff7c3aed),
-),
-);
-
-final employees = _ChartCard(
+_ChartCard(
 title: 'روند تعداد کارکنان',
 subtitle:
 'تعداد کارکنان دارای رکورد حقوق در هر دوره',
@@ -129,27 +114,6 @@ child: _PayrollTrend(
   color: const Color(0xff059669),
   unit: 'نفر',
 ),
-);
-
-if (constraints.maxWidth < 900) {
-return Column(
-children: [
-perCapita,
-const SizedBox(height: 18),
-employees,
-],
-);
-}
-
-return Row(
-crossAxisAlignment: CrossAxisAlignment.start,
-children: [
-Expanded(child: perCapita),
-const SizedBox(width: 18),
-Expanded(child: employees),
-],
-);
-},
 ),
 const SizedBox(height: 18),
 _ChartCard(
@@ -185,7 +149,7 @@ const _Header({required this.data});
 
 @override
 Widget build(BuildContext context) {
-final latest = data.monthly.isEmpty ? null : data.monthly.last;
+final periodCount = data.monthly.length;
 
 return Container(
 padding: const EdgeInsets.all(22),
@@ -223,7 +187,7 @@ fontWeight: FontWeight.w800,
 ),
 SizedBox(height: 5),
 Text(
-'پایش هزینه نیروی انسانی و روند حقوق و دستمزد',
+'جمع و روند همهٔ دوره‌های تأیید نهایی‌شده',
 style: TextStyle(
 color: _textSecondary,
 fontSize: 12,
@@ -235,7 +199,7 @@ fontSize: 12,
 ],
 );
 
-final period = latest == null
+final period = periodCount == 0
 ? const SizedBox.shrink()
     : Container(
 padding: const EdgeInsets.symmetric(
@@ -250,7 +214,7 @@ child: Column(
 crossAxisAlignment: CrossAxisAlignment.start,
 children: [
 const Text(
-'آخرین دوره تأییدشده',
+'دوره‌های دارای ثبت',
 style: TextStyle(
 fontSize: 11,
 color: _textSecondary,
@@ -258,7 +222,7 @@ color: _textSecondary,
 ),
 const SizedBox(height: 4),
 Text(
-latest.period.label,
+_number(periodCount),
 style: const TextStyle(
 fontWeight: FontWeight.w800,
 color: Color(0xff15803d),
@@ -273,7 +237,7 @@ return Column(
 crossAxisAlignment: CrossAxisAlignment.stretch,
 children: [
 heading,
-if (latest != null) ...[
+if (periodCount > 0) ...[
 const SizedBox(height: 16),
 Align(
 alignment: Alignment.centerRight,
@@ -287,7 +251,7 @@ child: period,
 return Row(
 children: [
 Expanded(child: heading),
-if (latest != null) ...[
+if (periodCount > 0) ...[
 const SizedBox(width: 16),
 period,
 ],
@@ -303,14 +267,14 @@ period,
 // SUMMARY CARDS
 // ============================================================
 
-class _SummaryCards extends StatelessWidget {
+class PayrollSummaryCards extends StatelessWidget {
 final List<PayrollDashboardMonthlyData> monthly;
 
-const _SummaryCards({required this.monthly});
+const PayrollSummaryCards({super.key, required this.monthly});
 
 @override
 Widget build(BuildContext context) {
-final latest = monthly.last;
+final totals = PayrollDashboardTotals(monthly);
 
 return LayoutBuilder(
 builder: (context, constraints) {
@@ -329,35 +293,28 @@ final cards = [
 _SummaryCard(
 width: width,
 title: 'کل هزینه حقوق',
-value: _money(latest.totalPayrollCost),
+value: _money(totals.totalPayrollCost),
 icon: Icons.account_balance_wallet_outlined,
 iconColor: const Color(0xff2563eb),
 ),
 _SummaryCard(
 width: width,
-title: 'خالص پرداختی',
-value: latest.netPaidAmount == null ? 'ثبت نشده' : _money(latest.netPaidAmount!),
+title: totals.monthsMissingNet > 0 ? 'خالص پرداختی ثبت‌شده' : 'جمع خالص پرداختی',
+value: totals.netPaidAmount == null ? 'ثبت نشده' : _money(totals.netPaidAmount!),
 icon: Icons.payments_outlined,
 iconColor: const Color(0xff087f8c),
 ),
 _SummaryCard(
 width: width,
-title: 'تعداد کارکنان',
-value: _number(latest.employeeCount),
+title: 'مجموع کارکنان دوره‌ها (نفر-ماه)',
+value: _number(totals.employeeMonths),
 icon: Icons.groups_outlined,
 iconColor: const Color(0xff059669),
 ),
 _SummaryCard(
 width: width,
-title: 'هزینه سرانه',
-value: _money(latest.perCapitaCost),
-icon: Icons.person_outline,
-iconColor: const Color(0xff7c3aed),
-),
-_SummaryCard(
-width: width,
 title: 'مبلغ اضافه‌کاری',
-value: _money(latest.overtimeAmount),
+value: _money(totals.overtimeAmount),
 icon: Icons.more_time_outlined,
 iconColor: const Color(0xffea580c),
 ),

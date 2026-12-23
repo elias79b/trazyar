@@ -1,4 +1,5 @@
 import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
+import 'package:tarazyar/shared/domain/fiscal_quarters.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
@@ -70,6 +71,8 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
                                 _buildMetricGrid(context: context, data: data),
                                 const SizedBox(height: 24),
                                 _buildMonthlyChart(data),
+                                const SizedBox(height: 20),
+                                _buildQuarterlyChart(data),
                                 const SizedBox(height: 20),
                                 LayoutBuilder(
                                   builder: (context, chartConstraints) {
@@ -287,6 +290,24 @@ class CompanyAdminIncomeDashboardPage extends ConsumerWidget {
           FinanceSeries('درآمد غیرعملیاتی', Brand.chart[4], data.monthlyTrend.map((point) => point.hasData ? point.secondaryAmount : null).toList()),
           FinanceSeries('کل درآمد', Brand.chart[2], data.monthlyTrend.map((point) => point.hasData ? point.amount + point.secondaryAmount : null).toList(), line: true),
         ],
+      ),
+    );
+  }
+
+  Widget _buildQuarterlyChart(CompanyAdminIncomeDashboardData data) {
+    final amounts = fiscalQuarterAmounts([
+      for (final point in data.monthlyTrend)
+        if (point.hasData)
+          (month: point.month, amount: point.amount + point.secondaryAmount),
+    ]);
+    return _ChartCard(
+      title: 'روند فصلی شناسایی درآمد',
+      subtitle: data.selectedYear == null ? 'درآمد تأییدشده' : 'سال مالی ${data.selectedYear}',
+      icon: Icons.calendar_view_month_outlined,
+      child: FinancePeriodChart(
+        labels: const ['بهار', 'تابستان', 'پاییز', 'زمستان'],
+        xTitle: 'فصل مالی',
+        series: [FinanceSeries('درآمد شناسایی‌شده', Brand.chart[1], amounts)],
       ),
     );
   }

@@ -45,7 +45,7 @@ class _CompanyAdminExpenseDashboardPageState
   List<int> _years = [];
   List<Map<String, dynamic>> _periods = [];
   List<Map<String, dynamic>> _recognitions = [];
-  List<Map<String, dynamic>> _previousYearRecognitions = [];
+  double? _previousDecemberTotal;
   Map<String, String> _categoryNames = {};
   Map<String, String> _categoryTypes = {};
   Set<String> _payrollCategoryIds = {};
@@ -109,8 +109,7 @@ class _CompanyAdminExpenseDashboardPageState
           _selectedYear = null;
           _periods = [];
           _recognitions = [];
-          _previousYearRecognitions = [];
-          _previousYearPeriodMonths = {};
+          _previousDecemberTotal = null;
           _categoryNames = {};
           _categoryTypes = {};
           _loading = false;
@@ -149,23 +148,22 @@ class _CompanyAdminExpenseDashboardPageState
           .select('id, month')
           .eq('company_id', companyId)
           .eq('year', previousYear)
+          .eq('month', 12)
           .inFilter('status', finalizedFiscalPeriodStatuses);
       final previousPeriodIds = previousPeriodRows
           .map((row) => row['id'].toString())
           .toList(growable: false);
-      final previousPeriodMonths = <String, int>{
-        for (final row in previousPeriodRows)
-          row['id'].toString(): (row['month'] as num).toInt(),
-      };
-      List<Map<String, dynamic>> previousYearRecognitions = [];
+      double? previousDecemberTotal;
       if (previousPeriodIds.isNotEmpty) {
         final previousResponse = await _db
             .from('expense_recognitions')
             .select('id, fiscal_period_id, category_id, amount, description, created_at')
             .eq('company_id', companyId)
             .inFilter('fiscal_period_id', previousPeriodIds);
-        previousYearRecognitions =
-            List<Map<String, dynamic>>.from(previousResponse);
+        if (previousResponse.isNotEmpty) {
+          previousDecemberTotal =
+              previousResponse.fold<double>(0, (total, row) => total + _amount(row));
+        }
       }
 
       final categoryResponse = await _db
@@ -192,8 +190,7 @@ class _CompanyAdminExpenseDashboardPageState
         _selectedYear = selectedYear;
         _periods = periods;
         _recognitions = recognitions;
-        _previousYearRecognitions = previousYearRecognitions;
-        _previousYearPeriodMonths = previousPeriodMonths;
+        _previousDecemberTotal = previousDecemberTotal;
         _categoryNames = categoryNames;
         _categoryTypes = categoryTypes;
         _loading = false;
@@ -527,8 +524,8 @@ class _CompanyAdminExpenseDashboardPageState
             SizedBox(height: 250, child: _buildTypeDonutChart()),
           )),
           SizedBox(width: chartWidth, child: _chartCard(
-            'مقایسه با دوره مشابه سال قبل',
-            SizedBox(height: 250, child: _buildYearComparisonChart()),
+            'مقایسه با ماه قبل',
+            SizedBox(height: 250, child: _buildMonthComparisonChart()),
           )),
           SizedBox(width: chartWidth, child: _chartCard(
             'سهم هر دسته از کل هزینه‌ها',
@@ -558,23 +555,22 @@ class _CompanyAdminExpenseDashboardPageState
     );
   }
 
-  double? _monthlyTotal(int month, {bool previousYear = false}) {
-    final rows = previousYear ? _previousYearRecognitions : _recognitions;
-    final ids = previousYear
-        ? _previousYearPeriodMonths.entries.where((entry) => entry.value == month).map((entry) => entry.key).toSet()
-        : _periods.where((period) => (period['month'] as num?)?.toInt() == month)
-            .map((period) => period['id'].toString()).toSet();
-    final entries = rows.where((row) => ids.contains(row['fiscal_period_id']?.toString()));
+  double? _monthlyTotal(int month) {
+    final ids = _periods
+        .where((period) => (period['month'] as num?)?.toInt() == month)
+        .map((period) => period['id'].toString()).toSet();
+    final entries = _recognitions.where((row) => ids.contains(row['fiscal_period_id']?.toString()));
     return entries.isEmpty ? null : entries.fold<double>(0, (sum, row) => sum + _amount(row));
   }
 
-  Map<String, int> _previousYearPeriodMonths = {};
+  double? _previousMonthTotal(int currentMonth) =>
+      currentMonth == 1 ? _previousDecemberTotal : _monthlyTotal(currentMonth - 1);
+
 
   Widget _buildMonthlyBarChart() {
     final amounts = List<double?>.generate(12, (index) => _monthlyTotal(index + 1));
     final growth = List<double?>.generate(12, (index) {
-      if (index == 0) return null;
-      final previous = amounts[index - 1];
+      final previous = _previousMonthTotal(index + 1);
       final current = amounts[index];
       if (previous == null || previous == 0 || current == null) return null;
       return (current - previous) / previous.abs() * 100;
@@ -624,15 +620,20 @@ class _CompanyAdminExpenseDashboardPageState
     ]);
   }
 
-  Widget _buildYearComparisonChart() => FinancePeriodChart(
-    labels: List.generate(12, (index) => _shortMonth(index + 1)),
-    series: [
-      FinanceSeries('سال $_selectedYear', Brand.chart[1],
-        List.generate(12, (index) => _monthlyTotal(index + 1)), line: true),
-      FinanceSeries('سال ${(_selectedYear ?? 0) - 1}', Brand.chart[4],
-        List.generate(12, (index) => _monthlyTotal(index + 1, previousYear: true)), line: true),
-    ],
-  );
+  Widget _buildMonthComparisonChart() {
+    final current = List<double?>.generate(12, (index) => _monthlyTotal(index + 1));
+    return FinancePeriodChart(
+      labels: List.generate(12, (index) => fiscalChartLabel(_selectedYear ?? 0, index + 1)),
+      series: [
+        FinanceSeries('ماه جاری', Brand.chart[1], current),
+        FinanceSeries('ماه قبل', Brand.chart[4], [
+          for (final (index, amount) in current.indexed)
+            amount == null ? null : _previousMonthTotal(index + 1),
+        ]),
+      ],
+    );
+  }
+
 
   Widget _buildCategoryDonutChart() {
     final totals = <String, double>{};
@@ -689,13 +690,6 @@ class _CompanyAdminExpenseDashboardPageState
         style: const TextStyle(color: Color(0xFF68756F))),
     ),
   );
-
-  String _shortMonth(int month) {
-    const names = ['فرو', 'ارد', 'خرد', 'تیر', 'مرد', 'شهر', 'مهر', 'آبا', 'آذر', 'دی', 'بهم', 'اسف'];
-    return month >= 1 && month <= 12 ? names[month - 1] : '';
-  }
-
-
 
   Widget _buildWorkflowSummary() {
     final items = [

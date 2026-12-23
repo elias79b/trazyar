@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_admin_scaffold.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
+import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
+import 'package:tarazyar/shared/presentation/widgets/fiscal_report_filters.dart';
+import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 
 /// گزارش درآمد مدیرعامل؛ داده‌ها از جداول فعلی Supabase خوانده می‌شوند.
 class CompanyAdminIncomeReportsPage extends StatefulWidget {
@@ -17,11 +21,11 @@ class _CompanyAdminIncomeReportsPageState
   final SupabaseClient _db = Supabase.instance.client;
   bool _loading = true;
   String? _error;
-  String? _companyId;
   int? _selectedYear;
+  int _selectedMonth = 0;
   List<int> _years = [];
-  List<Map<String, dynamic>> _periods = [];
-  List<Map<String, dynamic>> _recognitions = [];
+  List<Map<String, dynamic>> _yearPeriods = [];
+  List<Map<String, dynamic>> _yearRecognitions = [];
   Map<String, String> _categoryNames = {};
 
   static const Map<int, String> _months = {
@@ -39,7 +43,7 @@ class _CompanyAdminIncomeReportsPageState
     12: 'اسفند',
   };
 
-  final NumberFormat _money = NumberFormat('#,##0', 'en_US');
+  final NumberFormat _money = NumberFormat('#,##0.##', 'en_US');
 
   @override
   void initState() {
@@ -90,11 +94,10 @@ class _CompanyAdminIncomeReportsPageState
       if (selectedYear == null) {
         if (!mounted) return;
         setState(() {
-          _companyId = companyId;
           _years = years;
           _selectedYear = null;
-          _periods = [];
-          _recognitions = [];
+          _yearPeriods = [];
+          _yearRecognitions = [];
           _categoryNames = {};
           _loading = false;
         });
@@ -103,25 +106,34 @@ class _CompanyAdminIncomeReportsPageState
 
       final periodRows = await _db
           .from('income_fiscal_periods')
-          .select('id, fiscal_year_id, company_id, year, month, title, status')
+          .select('id, year, month, title, status')
           .eq('company_id', companyId)
           .eq('year', selectedYear)
           .order('month');
 
       final periods = List<Map<String, dynamic>>.from(periodRows);
-      final periodIds = periods.map((e) => e['id'].toString()).toList();
+      final periodIds = periods
+          .where((row) => finalizedFiscalPeriodStatuses.contains(row['status']))
+          .map((row) => row['id'].toString())
+          .toList();
 
-      List<Map<String, dynamic>> recognitions = [];
+      final recognitions = <Map<String, dynamic>>[];
       Map<String, String> categoryNames = {};
 
       if (periodIds.isNotEmpty) {
-        final recognitionRows = await _db
-            .from('income_recognitions')
-            .select('id, fiscal_period_id, category_id, amount, description, created_at')
-            .eq('company_id', companyId)
-            .inFilter('fiscal_period_id', periodIds)
-            .order('created_at', ascending: false);
-        recognitions = List<Map<String, dynamic>>.from(recognitionRows);
+        const pageSize = 100;
+        for (var start = 0; ; start += pageSize) {
+          final page = await _db
+              .from('income_recognitions')
+              .select('id, fiscal_period_id, category_id, amount, description, created_at')
+              .eq('company_id', companyId)
+              .inFilter('fiscal_period_id', periodIds)
+              .order('created_at', ascending: false)
+              .order('id')
+              .range(start, start + pageSize - 1);
+          recognitions.addAll(page);
+          if (page.length < pageSize) break;
+        }
 
         final categoryIds = recognitions
             .map((e) => e['category_id']?.toString())
@@ -152,11 +164,11 @@ class _CompanyAdminIncomeReportsPageState
 
       if (!mounted) return;
       setState(() {
-        _companyId = companyId;
         _years = years;
+        if (_selectedYear != selectedYear) _selectedMonth = 0;
         _selectedYear = selectedYear;
-        _periods = periods;
-        _recognitions = recognitions;
+        _yearPeriods = periods;
+        _yearRecognitions = recognitions;
         _categoryNames = categoryNames;
         _loading = false;
       });
@@ -179,6 +191,18 @@ class _CompanyAdminIncomeReportsPageState
     return value.replaceFirst('Exception: ', '');
   }
 
+  List<Map<String, dynamic>> get _periods => _selectedMonth == 0
+      ? _yearPeriods
+      : _yearPeriods.where((row) => row['month'] == _selectedMonth).toList();
+
+  List<Map<String, dynamic>> get _recognitions {
+    if (_selectedMonth == 0) return _yearRecognitions;
+    final periodIds = _periods.map((row) => row['id']).toSet();
+    return _yearRecognitions
+        .where((row) => periodIds.contains(row['fiscal_period_id']))
+        .toList();
+  }
+
   double _amountOf(Map<String, dynamic> row) =>
       (row['amount'] as num?)?.toDouble() ?? 0;
 
@@ -198,13 +222,7 @@ class _CompanyAdminIncomeReportsPageState
       _totalRecognized - _operationalTotal;
 
   int get _approvedPeriods =>
-      _periods.where((p) => p['status'] == 'approved').length;
-
-  int get _submittedPeriods => _periods
-      .where((p) =>
-          p['status'] == 'submitted_to_company_admin' ||
-          p['status'] == 'submitted_to_consultant')
-      .length;
+      _periods.where((p) => finalizedFiscalPeriodStatuses.contains(p['status'])).length;
 
   Map<String, double> get _categoryTotals {
     final result = <String, double>{};
@@ -231,7 +249,7 @@ class _CompanyAdminIncomeReportsPageState
     return result;
   }
 
-  String _formatMoney(num value) => '${_money.format(value.round())} ریال';
+  String _formatMoney(num value) => '${_money.format(value)} ریال';
 
   String _statusLabel(String? status) {
     switch (status) {
@@ -309,10 +327,9 @@ class _CompanyAdminIncomeReportsPageState
     final categoryTotals = _categoryTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final monthTotals = _monthTotals;
-    final maxMonthAmount = monthTotals.values.fold<double>(
-      0,
-      (max, value) => value > max ? value : max,
-    );
+    final chartMonths = _selectedMonth == 0
+        ? List.generate(12, (index) => index + 1)
+        : [_selectedMonth];
 
     return RefreshIndicator(
       onRefresh: _loadReport,
@@ -329,7 +346,7 @@ class _CompanyAdminIncomeReportsPageState
                         style: TextStyle(
                             fontSize: 26, fontWeight: FontWeight.bold)),
                     SizedBox(height: 6),
-                    Text('گزارش بر اساس درآمدهای شناسایی‌شده در دوره‌های مالی',
+                    Text('درآمد شناسایی‌شده پس از تأیید نهایی مشاور',
                         style: TextStyle(color: Color(0xFF718078))),
                   ],
                 ),
@@ -342,7 +359,7 @@ class _CompanyAdminIncomeReportsPageState
             ],
           ),
           const SizedBox(height: 20),
-          _yearSelector(),
+          _periodSelector(),
           const SizedBox(height: 18),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -377,50 +394,23 @@ class _CompanyAdminIncomeReportsPageState
             title: 'روند ماهانه درآمد شناسایی‌شده',
             subtitle: 'مبالغ هر ماه از روی دوره مالی همان سال محاسبه شده‌اند.',
             child: monthTotals.isEmpty
-                ? _empty('برای این سال مالی هنوز درآمدی شناسایی نشده است.')
-                : Column(
-                    children: List.generate(12, (index) {
-                      final month = index + 1;
-                      final value = monthTotals[month] ?? 0;
-                      final ratio = maxMonthAmount == 0 ? 0.0 : value / maxMonthAmount;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 88,
-                              child: Text(_months[month]!,
-                                  style: const TextStyle(fontSize: 13)),
-                            ),
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  minHeight: 13,
-                                  value: ratio,
-                                  backgroundColor: const Color(0xFFE6EEE9),
-                                  valueColor: const AlwaysStoppedAnimation(
-                                      Color(0xFF3B9A75)),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            SizedBox(
-                              width: 150,
-                              child: Text(_formatMoney(value),
-                                  textAlign: TextAlign.left,
-                                  style: const TextStyle(fontSize: 12)),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
+                ? _empty('در بازهٔ انتخاب‌شده درآمد تأیید نهایی‌شده‌ای وجود ندارد.')
+                : FinancePeriodChart(
+                    labels: [
+                      for (final month in chartMonths)
+                        fiscalChartLabel(_selectedYear ?? 0, month),
+                    ],
+                    series: [
+                      FinanceSeries('درآمد', const Color(0xFF207653), [
+                        for (final month in chartMonths) monthTotals[month],
+                      ]),
+                    ],
                   ),
           ),
           const SizedBox(height: 18),
           _panel(
             title: 'تفکیک درآمد بر اساس دسته‌بندی',
-            subtitle: 'مبنای محاسبه، رکوردهای جدول income_recognitions است.',
+            subtitle: 'سرفصل‌های بازهٔ انتخاب‌شده',
             child: categoryTotals.isEmpty
                 ? _empty('برای این سال مالی داده‌ای جهت تفکیک وجود ندارد.')
                 : Column(
@@ -442,7 +432,7 @@ class _CompanyAdminIncomeReportsPageState
                                         minHeight: 9,
                                         value: _totalRecognized == 0
                                             ? 0
-                                            : entry.value / _totalRecognized,
+                                            : (entry.value / _totalRecognized).clamp(0.0, 1.0),
                                         backgroundColor:
                                             const Color(0xFFE6EEE9),
                                         valueColor:
@@ -460,7 +450,7 @@ class _CompanyAdminIncomeReportsPageState
           const SizedBox(height: 18),
           _panel(
             title: 'وضعیت دوره‌های مالی',
-            subtitle: 'درآمدهای تأییدنشده از درآمد نهایی تفکیک می‌شوند؛ جمع بالا مجموع شناسایی‌هاست.',
+            subtitle: 'مبالغ از دوره‌های تأیید نهایی‌شده محاسبه می‌شوند.',
             child: _periods.isEmpty
                 ? _empty('برای این سال مالی دوره‌ای ثبت نشده است.')
                 : Column(
@@ -550,35 +540,27 @@ class _CompanyAdminIncomeReportsPageState
     );
   }
 
-  Widget _yearSelector() {
-    if (_years.isEmpty) {
+  Widget _periodSelector() {
+    final year = _selectedYear;
+    if (year == null) {
       return _panel(
         title: 'سال مالی',
         child: _empty('ابتدا از بخش دوره‌های درآمد، سال مالی ایجاد کنید.'),
       );
     }
+    final months = _yearPeriods
+        .map((row) => (row['month'] as num).toInt())
+        .where((month) => month >= 1 && month <= 12)
+        .toSet().toList()..sort();
     return _panel(
-      title: 'سال مالی گزارش',
-      child: Row(
-        children: [
-          const Icon(Icons.calendar_month_outlined,
-              color: Color(0xFF207653)),
-          const SizedBox(width: 12),
-          const Text('انتخاب سال:'),
-          const SizedBox(width: 12),
-          DropdownButton<int>(
-            value: _selectedYear,
-            items: _years
-                .map((year) => DropdownMenuItem(
-                      value: year,
-                      child: Text(year.toString()),
-                    ))
-                .toList(),
-            onChanged: (year) {
-              if (year != null) _loadReport(year: year);
-            },
-          ),
-        ],
+      title: 'بازهٔ گزارش',
+      child: FiscalReportFilters(
+        years: _years,
+        year: year,
+        months: months,
+        month: months.contains(_selectedMonth) ? _selectedMonth : 0,
+        onYearChanged: (value) => _loadReport(year: value),
+        onMonthChanged: (value) => setState(() => _selectedMonth = value),
       ),
     );
   }

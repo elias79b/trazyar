@@ -140,12 +140,11 @@ class WorkspaceNavigation {
             Icons.calendar_month_outlined,
             '$banking/fiscal-periods',
           ),
-          if (!admin)
-            WorkspaceLink(
-              'گزارش‌ها',
-              Icons.assessment_outlined,
-              '$banking/reports',
-            ),
+          WorkspaceLink(
+            'گزارش‌ها',
+            Icons.assessment_outlined,
+            '$banking/reports',
+          ),
         ],
       ),
       WorkspaceLink(
@@ -170,6 +169,12 @@ class WorkspaceNavigation {
             Icons.account_tree_outlined,
             '$payroll/cost-centers',
           ),
+          if (admin)
+            WorkspaceLink(
+              'گزارش‌ها',
+              Icons.assessment_outlined,
+              '$payroll/reports',
+            ),
           WorkspaceLink(
             'محاسبه طبق اکسل',
             Icons.calculate_outlined,

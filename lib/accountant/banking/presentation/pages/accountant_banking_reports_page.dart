@@ -1,6 +1,7 @@
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tarazyar/shared/presentation/widgets/fiscal_report_filters.dart';
 
 import 'package:tarazyar/accountant/banking/application/accountant_banking_reports_provider.dart';
 import 'package:tarazyar/accountant/dashboard/presentation/widgets/accountant_scaffold.dart';
@@ -30,10 +31,11 @@ class AccountantBankingReportsPage extends ConsumerWidget {
             );
           },
           data: (data) {
-            return _ReportsContent(
+            return BankingReportsView(
               data: data,
               onRefresh: () async {
-                await ref.refresh(accountantBankingReportsProvider(companyId).future);
+                ref.invalidate(accountantBankingReportsProvider(companyId));
+                await ref.read(accountantBankingReportsProvider(companyId).future);
               },
             );
           },
@@ -43,31 +45,43 @@ class AccountantBankingReportsPage extends ConsumerWidget {
   }
 }
 
-class _ReportsContent extends StatefulWidget {
+class BankingReportsView extends StatefulWidget {
   final AccountantBankingReportsData data;
   final Future<void> Function() onRefresh;
+  final bool defaultToLatestYear;
 
-  const _ReportsContent({required this.data, required this.onRefresh});
+  const BankingReportsView({super.key, required this.data, required this.onRefresh, this.defaultToLatestYear = false});
 
   @override
-  State<_ReportsContent> createState() => _ReportsContentState();
+  State<BankingReportsView> createState() => BankingReportsViewState();
 }
 
-class _ReportsContentState extends State<_ReportsContent> {
-  String _search = '';
-  String _selectedPeriod = 'همه دوره‌ها';
+class BankingReportsViewState extends State<BankingReportsView> {
+  final _search = TextEditingController();
+  int? _year;
+  int _month = 0;
   String _selectedBank = 'همه بانک‌ها';
   bool _onlyDiscrepancies = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
 
-    final periods =
-        <String>{
-          'همه دوره‌ها',
-          ...data.rows.map((row) => row.periodTitle),
-        }.toList();
+    final years = data.rows.map((row) => row.year).where((year) => year > 0).toSet().toList()
+      ..sort((a, b) => b.compareTo(a));
+    final year = _year == 0 || years.contains(_year)
+        ? _year!
+        : widget.defaultToLatestYear ? years.firstOrNull ?? 0 : 0;
+    final yearRows = data.rows.where((row) => year == 0 || row.year == year);
+    final months = yearRows.map((row) => row.month).where((month) => month >= 1 && month <= 12)
+        .toSet().toList()..sort();
+    final month = months.contains(_month) ? _month : 0;
 
     final banks =
         <String>{
@@ -76,8 +90,8 @@ class _ReportsContentState extends State<_ReportsContent> {
         }.toList();
 
     final filteredRows =
-        data.rows.where((row) {
-          final search = _search.trim().toLowerCase();
+        yearRows.where((row) {
+          final search = _search.text.trim().toLowerCase();
 
           final matchesSearch =
               search.isEmpty ||
@@ -85,9 +99,7 @@ class _ReportsContentState extends State<_ReportsContent> {
               row.accountNumber.toLowerCase().contains(search) ||
               row.periodTitle.toLowerCase().contains(search);
 
-          final matchesPeriod =
-              _selectedPeriod == 'همه دوره‌ها' ||
-              row.periodTitle == _selectedPeriod;
+          final matchesPeriod = month == 0 || row.month == month;
 
           final matchesBank =
               _selectedBank == 'همه بانک‌ها' || row.bankName == _selectedBank;
@@ -119,21 +131,22 @@ class _ReportsContentState extends State<_ReportsContent> {
 
               _FilterPanel(
                 search: _search,
-                selectedPeriod: _selectedPeriod,
+                dateFilters: FiscalReportFilters(
+                  years: years,
+                  year: year,
+                  months: months,
+                  month: month,
+                  allowAllYears: true,
+                  onYearChanged: (value) => setState(() {
+                    _year = value;
+                    _month = 0;
+                  }),
+                  onMonthChanged: (value) => setState(() => _month = value),
+                ),
                 selectedBank: _selectedBank,
                 onlyDiscrepancies: _onlyDiscrepancies,
-                periods: periods,
                 banks: banks,
-                onSearchChanged: (value) {
-                  setState(() {
-                    _search = value;
-                  });
-                },
-                onPeriodChanged: (value) {
-                  setState(() {
-                    _selectedPeriod = value ?? 'همه دوره‌ها';
-                  });
-                },
+                onSearchChanged: (_) => setState(() {}),
                 onBankChanged: (value) {
                   setState(() {
                     _selectedBank = value ?? 'همه بانک‌ها';
@@ -146,8 +159,9 @@ class _ReportsContentState extends State<_ReportsContent> {
                 },
                 onClear: () {
                   setState(() {
-                    _search = '';
-                    _selectedPeriod = 'همه دوره‌ها';
+                    _search.clear();
+                    _year = widget.defaultToLatestYear ? null : 0;
+                    _month = 0;
                     _selectedBank = 'همه بانک‌ها';
                     _onlyDiscrepancies = false;
                   });
@@ -312,17 +326,15 @@ class _Header extends StatelessWidget {
 }
 
 class _FilterPanel extends StatelessWidget {
-  final String search;
-  final String selectedPeriod;
+  final TextEditingController search;
+  final Widget dateFilters;
   final String selectedBank;
   final bool onlyDiscrepancies;
 
-  final List<String> periods;
   final List<String> banks;
 
   final ValueChanged<String> onSearchChanged;
 
-  final ValueChanged<String?> onPeriodChanged;
 
   final ValueChanged<String?> onBankChanged;
 
@@ -332,13 +344,11 @@ class _FilterPanel extends StatelessWidget {
 
   const _FilterPanel({
     required this.search,
-    required this.selectedPeriod,
+    required this.dateFilters,
     required this.selectedBank,
     required this.onlyDiscrepancies,
-    required this.periods,
     required this.banks,
     required this.onSearchChanged,
-    required this.onPeriodChanged,
     required this.onBankChanged,
     required this.onDiscrepancyChanged,
     required this.onClear,
@@ -358,9 +368,7 @@ class _FilterPanel extends StatelessWidget {
               SizedBox(
                 width: mobile ? double.infinity : 280,
                 child: TextField(
-                  controller: TextEditingController(
-                    text: search,
-                  )..selection = TextSelection.collapsed(offset: search.length),
+                  controller: search,
                   onChanged: onSearchChanged,
                   decoration: const InputDecoration(
                     labelText: 'جستجو',
@@ -370,29 +378,7 @@ class _FilterPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(
-                width: mobile ? double.infinity : 220,
-                child: DropdownButtonFormField<String>(
-                  value: selectedPeriod,
-                  decoration: const InputDecoration(
-                    labelText: 'دوره مالی',
-                    border: OutlineInputBorder(),
-                  ),
-                  items:
-                      periods
-                          .map(
-                            (item) => DropdownMenuItem<String>(
-                              value: item,
-                              child: Text(
-                                item,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: onPeriodChanged,
-                ),
-              ),
+              dateFilters,
               SizedBox(
                 width: mobile ? double.infinity : 220,
                 child: DropdownButtonFormField<String>(

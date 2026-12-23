@@ -1,37 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tarazyar/company_admin/dashboard/application/company_admin_company_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
 final companyAdminPayrollDashboardProvider =
     FutureProvider.autoDispose<CompanyAdminPayrollDashboardData>((ref) async {
       final client = Supabase.instance.client;
 
-      final authUser = client.auth.currentUser;
-
-      if (authUser == null) {
-        throw Exception('کاربر وارد سیستم نشده است.');
-      }
-
-      final membership =
-          await client
-              .from('company_users')
-              .select('company_id, user_id, role, is_active')
-              .eq('user_id', authUser.id)
-              .eq('role', 'company_admin')
-              .eq('is_active', true)
-              .maybeSingle();
-
-      if (membership == null) {
-        throw Exception('هیچ شرکت فعالی برای این مدیرعامل پیدا نشد.');
-      }
-
-      final companyId = membership['company_id']?.toString();
-
-      if (companyId == null || companyId.isEmpty) {
-        throw Exception('شناسه شرکت مدیرعامل پیدا نشد.');
-      }
-
+      final companyId = await ref.watch(companyAdminCompanyIdProvider.future);
       return CompanyAdminPayrollDashboardRepository(client).load(companyId);
     });
 
@@ -41,107 +21,60 @@ class CompanyAdminPayrollDashboardRepository {
   CompanyAdminPayrollDashboardRepository(this.client);
 
   Future<CompanyAdminPayrollDashboardData> load(String companyId) async {
-    /*
-     * فقط اطلاعاتی که تأیید نهایی مشاور/مدیر مؤسسه را گرفته‌اند
-     * وارد داشبورد مدیریتی می‌شوند.
-     */
-    final periodsResponse = await client
-        .from('payroll_periods')
-        .select('id, company_id, period_year, period_month, status, notes')
-        .eq('company_id', companyId)
-        .inFilter('status', finalizedPayrollPeriodStatuses)
-        .order('period_year', ascending: true)
-        .order('period_month', ascending: true);
-
-    final periods =
-        (periodsResponse as List)
-            .map(
-              (row) => PayrollDashboardPeriod.fromMap(
-                Map<String, dynamic>.from(row),
-              ),
-            )
-            .toList();
+    // صفحه‌بندی باعث می‌شود سوابق دوره‌های قدیمی هم در جمع و گزارش حاضر باشند.
+    final periods = <PayrollDashboardPeriod>[];
+    const pageSize = 100;
+    for (var start = 0; ; start += pageSize) {
+      final rows = await client
+          .from('payroll_periods')
+          .select('id, period_year, period_month, status')
+          .eq('company_id', companyId)
+          .inFilter('status', finalizedPayrollPeriodStatuses)
+          .order('period_year')
+          .order('period_month')
+          .order('id')
+          .range(start, start + pageSize - 1);
+      periods.addAll(
+        rows
+            .map(PayrollDashboardPeriod.fromMap)
+            .where(
+              (period) =>
+                  finalizedPayrollPeriodStatuses.contains(period.status),
+            ),
+      );
+      if (rows.length < pageSize) break;
+    }
 
     if (periods.isEmpty) {
       return CompanyAdminPayrollDashboardData.empty(companyId: companyId);
     }
 
-    /*
-     * برای داشبورد، حداکثر 12 دوره آخر را نمایش می‌دهیم.
-     */
-    final visiblePeriods =
-        periods.length > 12 ? periods.sublist(periods.length - 12) : periods;
+    final periodIds = periods.map((period) => period.id).toList();
+    final (employeeRows, centerRows) =
+        await (
+          _loadFinalizedRows(
+            companyId,
+            periodIds,
+            'payroll_records',
+            'id,payroll_period_id,employee_id,base_salary,overtime_hours,overtime_amount,'
+                'bonus_amount,allowance_amount,gross_salary,employee_insurance,'
+                'employer_insurance,tax_amount,absence_amount,other_deductions,advance_amount,net_salary',
+          ),
+          _loadFinalizedRows(
+            companyId,
+            periodIds,
+            'payroll_cost_center_records',
+            'id,payroll_period_id,cost_center_id,employee_count,base_salary,seniority_salary,'
+                'meal_allowance,housing_allowance,marital_allowance,overtime_amount,mission_allowance,'
+                'performance_bonus,production_increase_bonus,monthly_seniority_benefit,'
+                'monthly_end_service_bonus,mission_travel_cost,employer_insurance,'
+                'unemployment_insurance,net_paid_amount',
+          ),
+        ).wait;
 
-    final periodIds = visiblePeriods.map((e) => e.id).toList();
-
-    final payrollRecordsResponse = await client
-        .from('payroll_records')
-        .select('''
-          id,
-          company_id,
-          payroll_period_id,
-          employee_id,
-          base_salary,
-          overtime_hours,
-          overtime_amount,
-          bonus_amount,
-          allowance_amount,
-          gross_salary,
-          employee_insurance,
-          employer_insurance,
-          tax_amount,
-          absence_amount,
-          other_deductions,
-          advance_amount,
-          net_salary
-          ''')
-        .eq('company_id', companyId)
-        .inFilter('payroll_period_id', periodIds);
-
-    final payrollRecords =
-        (payrollRecordsResponse as List)
-            .map(
-              (row) => PayrollDashboardRecord.fromMap(
-                Map<String, dynamic>.from(row),
-              ),
-            )
-            .toList();
-
-    final costCenterResponse = await client
-        .from('payroll_cost_center_records')
-        .select('''
-          id,
-          company_id,
-          payroll_period_id,
-          cost_center_id,
-          employee_count,
-          base_salary,
-          seniority_salary,
-          meal_allowance,
-          housing_allowance,
-          marital_allowance,
-          overtime_amount,
-          mission_allowance,
-          performance_bonus,
-          production_increase_bonus,
-          monthly_seniority_benefit,
-          monthly_end_service_bonus,
-          mission_travel_cost,
-          employer_insurance,
-          unemployment_insurance,
-          net_paid_amount
-          ''')
-        .eq('company_id', companyId)
-        .inFilter('payroll_period_id', periodIds);
-
+    final payrollRecords = employeeRows.map(PayrollDashboardRecord.fromMap);
     final costCenterRecords =
-        (costCenterResponse as List)
-            .map(
-              (row) => PayrollCostCenterDashboardRecord.fromMap(
-                Map<String, dynamic>.from(row),
-              ),
-            )
-            .toList();
+        centerRows.map(PayrollCostCenterDashboardRecord.fromMap).toList();
 
     final costCenterIds =
         costCenterRecords
@@ -165,27 +98,61 @@ class CompanyAdminPayrollDashboardRepository {
       };
     }
 
+    final employeesByPeriod = <String, List<PayrollDashboardRecord>>{};
+    final centersByPeriod = <String, List<PayrollCostCenterDashboardRecord>>{};
+    for (final record in payrollRecords) {
+      (employeesByPeriod[record.payrollPeriodId] ??= []).add(record);
+    }
+    for (final record in costCenterRecords) {
+      (centersByPeriod[record.payrollPeriodId] ??= []).add(record);
+    }
+
     final monthly = [
-      for (final period in visiblePeriods)
-        PayrollDashboardMonthlyData.fromPeriod(
-          period: period,
-          records: payrollRecords.where(
-            (row) => row.payrollPeriodId == period.id,
+      for (final period in periods)
+        if (employeesByPeriod.containsKey(period.id) ||
+            centersByPeriod.containsKey(period.id))
+          PayrollDashboardMonthlyData.fromPeriod(
+            period: period,
+            records: employeesByPeriod[period.id] ?? const [],
+            units: centersByPeriod[period.id] ?? const [],
+            costCenterNames: costCenterNames,
           ),
-          units: costCenterRecords.where(
-            (row) => row.payrollPeriodId == period.id,
-          ),
-          costCenterNames: costCenterNames,
-        ),
     ];
 
     return CompanyAdminPayrollDashboardData(
       companyId: companyId,
-      periods: visiblePeriods,
+      periods: periods,
       monthly: monthly,
       availableYears: periods.map((e) => e.periodYear).toSet().toList()..sort(),
       currentJalaliYear: Jalali.now().year,
     );
+  }
+
+  Future<List<Map<String, dynamic>>> _loadFinalizedRows(
+    String companyId,
+    List<String> periodIds,
+    String table,
+    String columns,
+  ) async {
+    const pageSize = 100;
+    const filterSize = 50;
+    final result = <Map<String, dynamic>>[];
+    // شناسه‌های تأییدشده در گروه‌های کوچک فرستاده می‌شوند تا URL بلند نشود.
+    for (var offset = 0; offset < periodIds.length; offset += filterSize) {
+      final ids = periodIds.skip(offset).take(filterSize).toList();
+      for (var start = 0; ; start += pageSize) {
+        final rows = await client
+            .from(table)
+            .select(columns)
+            .eq('company_id', companyId)
+            .inFilter('payroll_period_id', ids)
+            .order('id')
+            .range(start, start + pageSize - 1);
+        result.addAll(rows);
+        if (rows.length < pageSize) break;
+      }
+    }
+    return result;
   }
 }
 
@@ -213,6 +180,34 @@ class CompanyAdminPayrollDashboardData {
       currentJalaliYear: Jalali.now().year,
     );
   }
+}
+
+class PayrollDashboardTotals {
+  PayrollDashboardTotals(Iterable<PayrollDashboardMonthlyData> months) {
+    var cost = 0;
+    var overtime = 0;
+    int? net;
+    for (final month in months) {
+      cost += accountingCents(month.totalPayrollCost);
+      overtime += accountingCents(month.overtimeAmount);
+      employeeMonths += month.employeeCount;
+      final paid = month.netPaidAmount;
+      if (paid == null) {
+        monthsMissingNet++;
+      } else {
+        net = (net ?? 0) + accountingCents(paid);
+      }
+    }
+    totalPayrollCost = cost / 100;
+    overtimeAmount = overtime / 100;
+    netPaidAmount = net == null ? null : net / 100;
+  }
+
+  late final double totalPayrollCost;
+  late final double overtimeAmount;
+  late final double? netPaidAmount;
+  int employeeMonths = 0;
+  int monthsMissingNet = 0;
 }
 
 class PayrollDashboardPeriod {

@@ -139,7 +139,7 @@ final companyAdminDashboardProvider = FutureProvider.autoDispose<
   );
 });
 
-// وضعیت ماه جاری برای گردش کار است. مبالغ از آخرین دورهٔ دارای سند می‌آیند.
+// وضعیت ماه جاری مستقل از جمع مبالغ دوره‌های شرکت است.
 Future<Map<String, dynamic>?> _loadCurrentPeriod(
   SupabaseClient client,
   String companyId,
@@ -167,8 +167,6 @@ Iterable<Map<String, dynamic>> _currentBalanceEntries(
 double _toDouble(Object? value) =>
     double.tryParse('$value'.replaceAll(',', '')) ?? 0;
 
-typedef FiscalPeriodAmount = ({int year, int month, double amount});
-
 class CompanyAdminFinancialOverview {
   const CompanyAdminFinancialOverview({
     required this.income,
@@ -177,9 +175,9 @@ class CompanyAdminFinancialOverview {
     required this.liquidity,
   });
 
-  final FiscalPeriodAmount? income;
-  final FiscalPeriodAmount? expense;
-  final FiscalPeriodAmount? profit;
+  final double? income;
+  final double? expense;
+  final double? profit;
   final CashPeriodBalance? liquidity;
 
   factory CompanyAdminFinancialOverview.fromRows({
@@ -198,29 +196,21 @@ class CompanyAdminFinancialOverview {
     );
     final currentIndex = today.year * 12 + today.month;
 
-    FiscalPeriodAmount? latestAmount(Map<(int, int), int> values) {
-      FiscalPeriodAmount? latest;
-      var latestIndex = 0;
-      for (final entry in values.entries) {
-        final (year, month) = entry.key;
-        final index = year * 12 + month;
-        if (index > currentIndex || index <= latestIndex) continue;
-        latestIndex = index;
-        latest = (year: year, month: month, amount: entry.value / 100);
-      }
-      return latest;
-    }
+    int? totalCents(Map<(int, int), int> values) =>
+        values.isEmpty
+            ? null
+            : values.values.fold<int>(0, (total, cents) => total + cents);
 
-    // سود یا زیان فقط از درآمد و هزینهٔ تأییدشدهٔ یک دوره محاسبه می‌شود.
-    final profits = {
-      for (final entry in incomes.entries)
-        if (expenses.containsKey(entry.key))
-          entry.key: entry.value - expenses[entry.key]!,
-    };
+    final income = totalCents(incomes);
+    final expense = totalCents(expenses);
+    final result =
+        income == null && expense == null
+            ? null
+            : ((income ?? 0) - (expense ?? 0)) / 100;
     return CompanyAdminFinancialOverview(
-      income: latestAmount(incomes),
-      expense: latestAmount(expenses),
-      profit: latestAmount(profits),
+      income: income == null ? null : income / 100,
+      expense: expense == null ? null : expense / 100,
+      profit: result,
       liquidity:
           cashHistory.closingBalances
               .where((period) => period.order <= currentIndex)

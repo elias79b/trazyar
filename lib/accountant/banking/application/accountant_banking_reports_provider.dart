@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 
 final accountantBankingReportsProvider = FutureProvider.autoDispose
     .family<AccountantBankingReportsData, String>((ref, companyId) async {
@@ -107,11 +108,12 @@ class AccountantBankingReportsRepository {
 
   static Future<AccountantBankingReportsData> load({
     required String companyId,
+    bool finalizedOnly = false,
   }) async {
     final result = <Map<String, dynamic>>[];
     const pageSize = 100;
     for (var start = 0; ; start += pageSize) {
-      final batch = await _supabase
+      final companyRows = _supabase
           .from('bank_account_periods')
           .select('''
           id,
@@ -128,7 +130,8 @@ class AccountantBankingReportsRepository {
             id,
             year,
             month,
-            title
+            title,
+            status
           ),
           bank_accounts(
             id,
@@ -136,7 +139,11 @@ class AccountantBankingReportsRepository {
             account_number
           )
         ''')
-          .eq('company_id', companyId)
+          .eq('company_id', companyId);
+      final visibleRows = finalizedOnly
+          ? companyRows.eq('cash_fiscal_periods.status', finalizedCashPeriodStatus)
+          : companyRows;
+      final batch = await visibleRows
           .order('created_at', ascending: false)
           .order('id')
           .range(start, start + pageSize - 1);
@@ -156,6 +163,9 @@ class AccountantBankingReportsRepository {
           periodRaw is Map
               ? Map<String, dynamic>.from(periodRaw)
               : <String, dynamic>{};
+      if (finalizedOnly && period['status'] != finalizedCashPeriodStatus) {
+        continue;
+      }
 
       final account =
           accountRaw is Map

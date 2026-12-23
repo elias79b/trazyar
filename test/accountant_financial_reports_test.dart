@@ -1,8 +1,40 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarazyar/accountant/banking/application/accountant_banking_reports_provider.dart';
+import 'package:tarazyar/accountant/expenses/application/accountant_expense_dashboard_provider.dart';
 import 'package:tarazyar/shared/domain/fiscal_quarters.dart';
 
 void main() {
+  test('جمع هزینه و تفکیک سرفصل از همهٔ دوره‌های نهایی محاسبه می‌شوند', () {
+    Map<String, dynamic> expense(
+      int year,
+      int month,
+      double amount,
+      bool operational,
+    ) => {
+      'expense_fiscal_periods': {'year': year, 'month': month},
+      'category_id': operational ? 'operations' : 'other',
+      'title': operational ? 'خدمات' : 'سایر هزینه‌ها',
+      'expense_type': operational ? 'operational' : 'non_operational',
+      'amount': amount,
+    };
+
+    final overview = AccountantExpenseDashboardData.fromFinalizedRows([
+      expense(1404, 12, 50.25, true),
+      expense(1405, 1, 150.25, false),
+      expense(1405, 4, 99.50, true),
+    ]);
+
+    expect(overview.totalExpense, 300);
+    expect(overview.operationalTotal, 149.75);
+    expect(overview.nonOperationalTotal, 150.25);
+    expect(overview.categoryBreakdown.map((row) => row.amount), [
+      150.25,
+      149.75,
+    ]);
+    expect(overview.quarterlyYear, 1405);
+    expect(overview.quarterlyAmounts, [150.25, 99.50, null, null]);
+  });
+
   test('گزارش نقد و بانک ماندهٔ ابتدای اولین دوره را یک بار حساب می‌کند', () {
     final first = _row(1, 5290887253, 7214554725, 9241602973);
     final second = _row(2, 3263839005, 4095578538, 3837306238);

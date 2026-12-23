@@ -165,6 +165,26 @@ void main() {
     expect(actual.perCapitaCost, closeTo(1000.08333, .00001));
     expect(actual.netPaidAmount, 2100.50);
     expect(actual.costCenterCosts, {'پشتیبانی': 3000.25});
+
+    const older = PayrollDashboardMonthlyData(
+      period: PayrollDashboardPeriod(
+        id: 'older',
+        periodYear: 1404,
+        periodMonth: 12,
+        status: 'consultant_approved',
+      ),
+      overtimeAmount: 120.5,
+      employeeCount: 2,
+      totalPayrollCost: 1500.25,
+      perCapitaCost: 750.125,
+      costCenterCosts: {},
+    );
+    final totals = PayrollDashboardTotals([older, actual]);
+    expect(totals.totalPayrollCost, 4500.50);
+    expect(totals.overtimeAmount, 470.50);
+    expect(totals.employeeMonths, 5);
+    expect(totals.netPaidAmount, 2100.50);
+    expect(totals.monthsMissingNet, 1);
   });
 
   testWidgets('مبلغ اعشاری، مقدار منفی و درصد در نمودار واحد درست دارند', (
