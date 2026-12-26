@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarazyar/shared/data/company_financial_movements.dart';
 import 'package:tarazyar/consultant/companies/expenses/application/expense_dashboard_provider.dart';
+import 'package:tarazyar/consultant/companies/expenses/application/expense_monthly_report_provider.dart';
 
 Map<String, dynamic> expense(int year, int month, String name, num amount) => {
   'category_id': name,
@@ -41,6 +42,23 @@ void main() {
     expect(emptyMonth.monthlyGrowth, isNull);
     expect(emptyMonth.latest!.month, 2);
     expect(emptyMonth.latest!.total, 298.25);
+    expect(emptyMonth.approvedTotal, 728.25);
+  });
+
+  test('گزارش هزینه جمع بازه را به تفکیک سرفصل محاسبه می‌کند', () {
+    final visible = ExpenseMonthlyReportData([
+      {...expense(1405, 1, 'مواد', 100.25), 'title': 'مواد'},
+      {...expense(1405, 2, 'مواد', 120.5), 'title': 'مواد'},
+      {
+        ...expense(1405, 2, 'سایر', 50),
+        'title': 'سایر',
+        'expense_type': 'non_operational',
+      },
+    ]);
+    expect(visible.total, 270.75);
+    expect(visible.operational, 220.75);
+    expect(visible.nonOperational, 50);
+    expect(visible.categoryCount, 2);
   });
 
   test('صفر ثبت‌شده و فاصلهٔ میان ماه‌ها درصد ساختگی ایجاد نمی‌کنند', () {

@@ -1,45 +1,81 @@
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tarazyar/shared/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/presentation/widgets/fiscal_report_filters.dart';
 
 import 'package:tarazyar/consultant/companies/expenses/application/expense_monthly_report_provider.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 
-class ExpenseMonthlyReportPage extends ConsumerWidget {
+class ExpenseMonthlyReportPage extends ConsumerStatefulWidget {
   final String companyId;
-  final String periodId;
+  final String? periodId;
 
   const ExpenseMonthlyReportPage({
     super.key,
     required this.companyId,
-    required this.periodId,
+    this.periodId,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final reportAsync = ref.watch(expenseMonthlyReportProvider(periodId));
+  ConsumerState<ExpenseMonthlyReportPage> createState() =>
+      _ExpenseMonthlyReportPageState();
+}
 
+class _ExpenseMonthlyReportPageState extends ConsumerState<ExpenseMonthlyReportPage> {
+  int? _year;
+  int? _month;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = expenseMonthlyReportProvider(widget.companyId);
     return CompanyScaffold(
-      companyId: companyId,
-      currentRoute:
-          '/consultant/companies/$companyId/expenses/reports/$periodId',
-      title: 'گزارش ماهانه هزینه',
-      body: Directionality(
-        textDirection: TextDirection.rtl,
-        child: reportAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) {
-            return _ErrorView(
-              message: error.toString(),
-              onRetry: () {
-                ref.invalidate(expenseMonthlyReportProvider(periodId));
-              },
-            );
-          },
-          data: (report) {
-            return _ReportContent(report: report);
-          },
+      companyId: widget.companyId,
+      currentRoute: '/consultant/companies/${widget.companyId}/expenses/reports'
+          '${widget.periodId == null ? '' : '/${widget.periodId}'}',
+      title: 'گزارش هزینه',
+      body: ref.watch(provider).when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => _ErrorView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(provider),
         ),
+        data: (rows) {
+          const movement = CompanyMovement.expense;
+          final periods = {
+            for (final row in rows)
+              row['fiscal_period_id']: companyFinancialMonth(row, movement)!,
+          };
+          final years = periods.values.map((date) => date.$1).toSet().toList()
+            ..sort((a, b) => b.compareTo(a));
+          final initial = periods[widget.periodId];
+          final year = years.contains(_year) ? _year! : initial?.$1 ?? years.firstOrNull;
+          if (year == null) {
+            return const Center(child: Text('هزینهٔ ثبت و تأیید نهایی‌شده‌ای برای گزارش وجود ندارد.'));
+          }
+          final months = periods.values.where((date) => date.$1 == year)
+              .map((date) => date.$2).toSet().toList()..sort();
+          final preferred = _month ?? initial?.$2 ?? 0;
+          final month = months.contains(preferred) ? preferred : 0;
+          final visible = rows.where((row) {
+            final date = periods[row['fiscal_period_id']]!;
+            return date.$1 == year && (month == 0 || date.$2 == month);
+          });
+          return _ReportContent(
+            report: ExpenseMonthlyReportData(visible),
+            filters: FiscalReportFilters(
+              years: years,
+              year: year,
+              months: months,
+              month: month,
+              onYearChanged: (value) => setState(() {
+                _year = value;
+                _month = 0;
+              }),
+              onMonthChanged: (value) => setState(() => _month = value),
+            ),
+          );
+        },
       ),
     );
   }
@@ -48,7 +84,9 @@ class ExpenseMonthlyReportPage extends ConsumerWidget {
 class _ReportContent extends StatelessWidget {
   final ExpenseMonthlyReportData report;
 
-  const _ReportContent({required this.report});
+  final Widget filters;
+
+  const _ReportContent({required this.report, required this.filters});
 
   double categoryPercent(double amount) {
     if (report.total <= 0) {
@@ -71,6 +109,8 @@ class _ReportContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _HeaderCard(),
+              const SizedBox(height: 16),
+              filters,
 
               const SizedBox(height: 20),
 
@@ -127,14 +167,14 @@ class _HeaderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'گزارش ماهانه هزینه',
+                    'گزارش هزینه',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'خلاصه هزینه‌های ثبت‌شده در دوره مالی',
+                    'خلاصهٔ هزینه‌های ثبت و تأیید نهایی‌شده',
                     style: theme.textTheme.bodyMedium,
                   ),
                 ],

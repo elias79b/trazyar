@@ -4,6 +4,8 @@ import 'package:tarazyar/consultant/companies/payroll/data/payroll_record_model.
 import 'package:tarazyar/consultant/companies/payroll/data/payroll_cost_center_record_model.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/payroll_amounts.dart';
+import 'package:tarazyar/shared/presentation/widgets/payroll_cost_share_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:go_router/go_router.dart';
@@ -452,6 +454,8 @@ class _PayrollDashboardPageState extends State<PayrollDashboardPage> {
           _buildKpis(),
           const SizedBox(height: 14),
           _buildOverallSummary(),
+          const SizedBox(height: 14),
+          PayrollCostShareChart(costs: sumPayrollCosts(_finalizedRecords.expand((row) => row.itemizedCosts))),
           const SizedBox(height: 14),
           _buildCharts(),
           const SizedBox(height: 14),
@@ -1253,6 +1257,16 @@ class _IndividualPayrollChartRecord extends PayrollCostCenterRecordModel {
 
   @override
   final double grossPay;
+
+  @override
+  List<(String, num)> get itemizedCosts => individualPayrollCostItems(
+    gross: grossPay,
+    base: baseSalary,
+    overtime: overtimeAmount,
+    bonus: performanceBonus,
+    allowance: allowances,
+    insurance: employerInsurance,
+  );
 }
 
 class _PayrollPeriod {

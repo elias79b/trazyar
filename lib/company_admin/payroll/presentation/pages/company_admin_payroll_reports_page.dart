@@ -4,42 +4,57 @@ import 'package:tarazyar/company_admin/dashboard/presentation/widgets/company_ad
 import 'package:tarazyar/company_admin/payroll/application/company_admin_payroll_dashboard_provider.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_dashboard_page.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/payroll_amounts.dart';
+import 'package:tarazyar/shared/presentation/widgets/payroll_cost_share_chart.dart';
 import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:tarazyar/shared/presentation/widgets/fiscal_report_filters.dart';
 
-class CompanyAdminPayrollReportsPage extends ConsumerStatefulWidget {
+class CompanyAdminPayrollReportsPage extends StatelessWidget {
   const CompanyAdminPayrollReportsPage({super.key});
 
   @override
-  ConsumerState<CompanyAdminPayrollReportsPage> createState() =>
-      _CompanyAdminPayrollReportsPageState();
+  Widget build(BuildContext context) => CompanyAdminScaffold(
+    child: PayrollReportsView(
+      provider: companyAdminPayrollDashboardProvider,
+      showCostShare: true,
+    ),
+  );
 }
 
-class _CompanyAdminPayrollReportsPageState
-    extends ConsumerState<CompanyAdminPayrollReportsPage> {
+class PayrollReportsView extends ConsumerStatefulWidget {
+  const PayrollReportsView({
+    super.key,
+    required this.provider,
+    this.showCostShare = false,
+  });
+
+  final AutoDisposeFutureProvider<CompanyAdminPayrollDashboardData> provider;
+  final bool showCostShare;
+
+  @override
+  ConsumerState<PayrollReportsView> createState() => _PayrollReportsViewState();
+}
+
+class _PayrollReportsViewState extends ConsumerState<PayrollReportsView> {
   int? _year;
   int _month = 0;
 
   @override
-  Widget build(BuildContext context) => CompanyAdminScaffold(
-    child: ref
-        .watch(companyAdminPayrollDashboardProvider)
-        .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error:
-              (error, stack) => Center(
-                child: OutlinedButton.icon(
-                  onPressed:
-                      () =>
-                          ref.invalidate(companyAdminPayrollDashboardProvider),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('تلاش مجدد برای دریافت گزارش'),
-                ),
+  Widget build(BuildContext context) => ref
+      .watch(widget.provider)
+      .when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error:
+            (error, stack) => Center(
+              child: OutlinedButton.icon(
+                onPressed: () => ref.invalidate(widget.provider),
+                icon: const Icon(Icons.refresh),
+                label: const Text('تلاش مجدد برای دریافت گزارش'),
               ),
-          data: _report,
-        ),
-  );
+            ),
+        data: _report,
+      );
 
   Widget _report(CompanyAdminPayrollDashboardData data) {
     final years = data.availableYears.reversed.toList();
@@ -59,8 +74,8 @@ class _CompanyAdminPayrollReportsPageState
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(companyAdminPayrollDashboardProvider);
-        await ref.read(companyAdminPayrollDashboardProvider.future);
+        ref.invalidate(widget.provider);
+        await ref.read(widget.provider.future);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -94,6 +109,18 @@ class _CompanyAdminPayrollReportsPageState
             )
           else ...[
             PayrollSummaryCards(monthly: visible),
+            if (widget.showCostShare) ...[
+              const SizedBox(height: 16),
+              PayrollCostShareChart(
+                costs: sumPayrollCosts(
+                  visible.expand(
+                    (month) => month.costItems.entries.map(
+                      (entry) => (entry.key, entry.value),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             Card(
               child: Padding(

@@ -202,6 +202,8 @@ import 'package:tarazyar/company_admin/income/presentation/pages/company_admin_i
 import 'package:tarazyar/company_admin/income/presentation/pages/company_admin_income_reports_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_dashboard_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_reports_page.dart';
+import 'package:tarazyar/company_admin/payroll/application/company_admin_payroll_dashboard_provider.dart';
+import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_employees_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_employment_contracts_page.dart';
 import 'package:tarazyar/company_admin/payroll/presentation/pages/company_admin_payroll_periods_page.dart';
@@ -594,6 +596,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
 
+      GoRoute(
+        path: '/accountant/payroll/reports',
+        builder: (_, _) => const AccountantPayrollDashboardRoutePage(reports: true),
+      ),
       GoRoute(
         path: '/accountant/payroll/employees',
         builder: (context, state) {
@@ -1115,6 +1121,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
+        path: '/consultant/companies/:companyId/payroll/reports',
+        builder: (_, state) {
+          final companyId = state.pathParameters['companyId']!;
+          return CompanyScaffold(
+            companyId: companyId,
+            currentRoute: state.uri.path,
+            title: 'گزارش حقوق و دستمزد',
+            body: PayrollReportsView(
+              key: ValueKey(companyId),
+              provider: companyPayrollReportProvider(companyId),
+              showCostShare: true,
+            ),
+          );
+        },
+      ),
+      GoRoute(
         path:
         '/consultant/companies/:id/payroll/employees',
         builder: (context, state) {
@@ -1272,6 +1294,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
 
+      GoRoute(
+        path: '/consultant/companies/:companyId/expenses/reports',
+        builder: (_, state) => ExpenseMonthlyReportPage(
+          companyId: state.pathParameters['companyId']!,
+        ),
+      ),
       GoRoute(
         path:
         '/consultant/companies/:companyId/expenses/reports/:periodId',
@@ -1520,7 +1548,9 @@ class AccountantPayrollDashboardRoutePage
     extends ConsumerWidget {
   const AccountantPayrollDashboardRoutePage({
     super.key,
+    this.reports = false,
   });
+  final bool reports;
 
   @override
   Widget build(
@@ -1545,6 +1575,16 @@ class AccountantPayrollDashboardRoutePage
         );
       },
       data: (accountant) {
+        if (reports) {
+          return AccountantScaffold(
+            currentRoute: '/accountant/payroll/reports',
+            title: 'گزارش حقوق و دستمزد',
+            body: PayrollReportsView(
+              key: ValueKey(accountant.companyId),
+              provider: companyPayrollReportProvider(accountant.companyId),
+            ),
+          );
+        }
         return AccountantPayrollDashboardPage(
           companyId: accountant.companyId,
         );

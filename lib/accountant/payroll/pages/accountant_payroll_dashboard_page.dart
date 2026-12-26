@@ -38,31 +38,42 @@ class AccountantPayrollDashboardPage extends ConsumerWidget {
   }
 }
 
-class _PayrollOverview extends StatefulWidget {
+class _PayrollOverview extends StatelessWidget {
   const _PayrollOverview({super.key, required this.data});
 
   final AccountantPayrollDashboardData data;
 
   @override
-  State<_PayrollOverview> createState() => _PayrollOverviewState();
-}
-
-class _PayrollOverviewState extends State<_PayrollOverview> {
-  String? _monthLabel;
-
-  @override
   Widget build(BuildContext context) {
-    final months = widget.data.months;
-    final selected =
-        months.where((item) => _label(item) == _monthLabel).firstOrNull ??
-        months.lastOrNull;
+    final months = data.months;
+    final latest = months.lastOrNull;
+    final net = [
+      for (final month in months)
+        if (month.net case final paid?) paid,
+    ];
     final metrics = [
-      ('ناخالص پرداختی', _money(selected?.gross)),
-      ('خالص پرداختی', _money(selected?.net)),
-      ('بیمه سهم کارفرما و بیکاری', _money(selected?.sharedInsurance)),
-      ('مبلغ قابل انتقال به هزینه', _money(selected?.expenseAmount)),
-      ('نفرات دوره', selected?.employeeCount.toString() ?? '—'),
-      ('کارکنان فعال', widget.data.activeEmployees.toString()),
+      ('ناخالص پرداختی', _money(_sum(months.map((month) => month.gross)))),
+      (
+        net.length == months.length ? 'خالص پرداختی' : 'خالص پرداختی ثبت‌شده',
+        _money(_sum(net)),
+      ),
+      (
+        'بیمه سهم کارفرما و بیکاری',
+        _money(_sum(months.map((month) => month.sharedInsurance))),
+      ),
+      (
+        'مبلغ قابل انتقال به هزینه',
+        _money(_sum(months.map((month) => month.expenseAmount))),
+      ),
+      (
+        'مجموع نفر-ماه',
+        latest == null
+            ? '—'
+            : months
+                .fold<int>(0, (total, month) => total + month.employeeCount)
+                .toString(),
+      ),
+      ('کارکنان فعال', data.activeEmployees.toString()),
     ];
 
     return ListView(
@@ -77,32 +88,11 @@ class _PayrollOverviewState extends State<_PayrollOverview> {
           'ارقام حقوق بر اساس دوره‌های دارای ثبت و تأییدشدهٔ مشاور است.',
         ),
         const SizedBox(height: 12),
-        if (selected == null)
+        if (latest == null)
           const Text('هنوز دورهٔ تأییدشدهٔ دارای ثبت حقوق وجود ندارد.')
         else
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(
-              width: 240,
-              child: InputDecorator(
-                decoration: const InputDecoration(labelText: 'دورهٔ تأییدشده'),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _label(selected),
-                    isExpanded: true,
-                    onChanged: (label) => setState(() => _monthLabel = label),
-                    items: [
-                      for (final item in months.reversed)
-                        DropdownMenuItem(
-                          value: _label(item),
-                          child: Text(_label(item)),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+          Text('تا دورهٔ ${fiscalMonthName(latest.month)} ${latest.year}'),
+
         const SizedBox(height: 14),
         AccountantFinanceGrid(
           minWidth: 140,
@@ -118,13 +108,13 @@ class _PayrollOverviewState extends State<_PayrollOverview> {
               ),
           ],
         ),
-        if (selected != null) ...[
+        if (latest != null) ...[
           const SizedBox(height: 14),
           AccountantFinanceGrid(
             minWidth: 430,
             maxColumns: 2,
             children: [
-              _unitChart(selected),
+              _unitChart(months.expand((month) => month.entries)),
               AccountantFinancePanel(
                 title: 'بیمهٔ کارفرما و بیمهٔ بیکاری',
                 child: FinancePeriodChart(
@@ -149,9 +139,9 @@ class _PayrollOverviewState extends State<_PayrollOverview> {
     );
   }
 
-  Widget _unitChart(AccountantPayrollMonth month) {
+  Widget _unitChart(Iterable<AccountantPayrollEntry> entries) {
     final byUnit = <String, (int, int)>{};
-    for (final entry in month.entries) {
+    for (final entry in entries) {
       final (gross, overtime) = byUnit[entry.unit] ?? (0, 0);
       byUnit[entry.unit] = (
         gross + accountingCents(entry.gross),
@@ -184,3 +174,12 @@ String _label(AccountantPayrollMonth item) =>
 
 String _money(double? amount) =>
     amount == null ? '—' : '${formatAccountingAmount(amount)} ریال';
+
+double? _sum(Iterable<double> amounts) =>
+    amounts.isEmpty
+        ? null
+        : amounts.fold<int>(
+              0,
+              (total, amount) => total + accountingCents(amount),
+            ) /
+            100;

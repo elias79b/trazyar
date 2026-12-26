@@ -5,15 +5,23 @@ import 'package:tarazyar/company_admin/dashboard/application/company_admin_compa
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/domain/finalized_financial_period.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
+import 'package:tarazyar/shared/domain/payroll_amounts.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
 final companyAdminPayrollDashboardProvider =
     FutureProvider.autoDispose<CompanyAdminPayrollDashboardData>((ref) async {
-      final client = Supabase.instance.client;
-
       final companyId = await ref.watch(companyAdminCompanyIdProvider.future);
-      return CompanyAdminPayrollDashboardRepository(client).load(companyId);
+      return CompanyAdminPayrollDashboardRepository(
+        Supabase.instance.client,
+      ).load(companyId);
     });
+
+final companyPayrollReportProvider = FutureProvider.autoDispose
+    .family<CompanyAdminPayrollDashboardData, String>(
+      (ref, companyId) => CompanyAdminPayrollDashboardRepository(
+        Supabase.instance.client,
+      ).load(companyId),
+    );
 
 class CompanyAdminPayrollDashboardRepository {
   final SupabaseClient client;
@@ -321,7 +329,7 @@ class PayrollDashboardRecord {
   }
 }
 
-class PayrollCostCenterDashboardRecord {
+class PayrollCostCenterDashboardRecord with PayrollAmounts {
   final String id;
   final String payrollPeriodId;
   final String costCenterId;
@@ -392,22 +400,7 @@ class PayrollCostCenterDashboardRecord {
     );
   }
 
-  double get totalCost {
-    return baseSalary +
-        senioritySalary +
-        mealAllowance +
-        housingAllowance +
-        maritalAllowance +
-        overtimeAmount +
-        missionAllowance +
-        performanceBonus +
-        productionIncreaseBonus +
-        monthlySeniorityBenefit +
-        monthlyEndServiceBonus +
-        missionTravelCost +
-        employerInsurance +
-        unemploymentInsurance;
-  }
+  double get totalCost => totalPayrollCost;
 }
 
 class PayrollDashboardMonthlyData {
@@ -420,6 +413,7 @@ class PayrollDashboardMonthlyData {
   final double perCapitaCost;
 
   final Map<String, double> costCenterCosts;
+  final Map<String, double> costItems;
 
   const PayrollDashboardMonthlyData({
     required this.period,
@@ -429,6 +423,7 @@ class PayrollDashboardMonthlyData {
     this.netPaidAmount,
     required this.perCapitaCost,
     required this.costCenterCosts,
+    this.costItems = const {},
   });
 
   factory PayrollDashboardMonthlyData.fromPeriod({
@@ -498,6 +493,20 @@ class PayrollDashboardMonthlyData {
       netPaidAmount: net,
       perCapitaCost: employees == 0 ? 0 : cost / employees,
       costCenterCosts: costCenterCosts,
+      costItems: sumPayrollCosts(
+        useUnits
+            ? units.expand((unit) => unit.itemizedCosts)
+            : records.expand(
+              (row) => individualPayrollCostItems(
+                gross: row.grossSalary,
+                base: row.baseSalary,
+                overtime: row.overtimeAmount,
+                bonus: row.bonusAmount,
+                allowance: row.allowanceAmount,
+                insurance: row.employerInsurance,
+              ),
+            ),
+      ),
     );
   }
 }

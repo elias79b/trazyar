@@ -35,7 +35,9 @@ class AccountantBankingReportsPage extends ConsumerWidget {
               data: data,
               onRefresh: () async {
                 ref.invalidate(accountantBankingReportsProvider(companyId));
-                await ref.read(accountantBankingReportsProvider(companyId).future);
+                await ref.read(
+                  accountantBankingReportsProvider(companyId).future,
+                );
               },
             );
           },
@@ -50,7 +52,12 @@ class BankingReportsView extends StatefulWidget {
   final Future<void> Function() onRefresh;
   final bool defaultToLatestYear;
 
-  const BankingReportsView({super.key, required this.data, required this.onRefresh, this.defaultToLatestYear = false});
+  const BankingReportsView({
+    super.key,
+    required this.data,
+    required this.onRefresh,
+    this.defaultToLatestYear = false,
+  });
 
   @override
   State<BankingReportsView> createState() => BankingReportsViewState();
@@ -60,7 +67,7 @@ class BankingReportsViewState extends State<BankingReportsView> {
   final _search = TextEditingController();
   int? _year;
   int _month = 0;
-  String _selectedBank = 'همه بانک‌ها';
+  String _account = '';
   bool _onlyDiscrepancies = false;
 
   @override
@@ -73,21 +80,34 @@ class BankingReportsViewState extends State<BankingReportsView> {
   Widget build(BuildContext context) {
     final data = widget.data;
 
-    final years = data.rows.map((row) => row.year).where((year) => year > 0).toSet().toList()
-      ..sort((a, b) => b.compareTo(a));
-    final year = _year == 0 || years.contains(_year)
-        ? _year!
-        : widget.defaultToLatestYear ? years.firstOrNull ?? 0 : 0;
+    final years =
+        data.rows
+            .map((row) => row.year)
+            .where((year) => year > 0)
+            .toSet()
+            .toList()
+          ..sort((a, b) => b.compareTo(a));
+    final year =
+        _year == 0 || years.contains(_year)
+            ? _year!
+            : widget.defaultToLatestYear
+            ? years.firstOrNull ?? 0
+            : 0;
     final yearRows = data.rows.where((row) => year == 0 || row.year == year);
-    final months = yearRows.map((row) => row.month).where((month) => month >= 1 && month <= 12)
-        .toSet().toList()..sort();
+    final months =
+        yearRows
+            .map((row) => row.month)
+            .where((month) => month >= 1 && month <= 12)
+            .toSet()
+            .toList()
+          ..sort();
     final month = months.contains(_month) ? _month : 0;
 
-    final banks =
-        <String>{
-          'همه بانک‌ها',
-          ...data.rows.map((row) => row.bankName),
-        }.toList();
+    final accounts = {
+      '': 'همه حساب‌ها',
+      for (final row in yearRows) _accountKey(row): _accountLabel(row),
+    };
+    final account = accounts.containsKey(_account) ? _account : '';
 
     final filteredRows =
         yearRows.where((row) {
@@ -101,18 +121,25 @@ class BankingReportsViewState extends State<BankingReportsView> {
 
           final matchesPeriod = month == 0 || row.month == month;
 
-          final matchesBank =
-              _selectedBank == 'همه بانک‌ها' || row.bankName == _selectedBank;
+          final matchesAccount = account.isEmpty || _accountKey(row) == account;
 
           final matchesDiscrepancy = !_onlyDiscrepancies || row.hasDiscrepancy;
 
           return matchesSearch &&
               matchesPeriod &&
-              matchesBank &&
+              matchesAccount &&
               matchesDiscrepancy;
         }).toList();
 
     final totals = AccountantBankingReportTotals.fromRows(filteredRows);
+    final grouped = <String, List<AccountantBankingReportRow>>{};
+    for (final row in filteredRows) {
+      (grouped[_accountKey(row)] ??= []).add(row);
+    }
+    final accountsWithTotals = [
+      for (final rows in grouped.values)
+        (rows: rows, totals: AccountantBankingReportTotals.fromRows(rows)),
+    ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -137,21 +164,19 @@ class BankingReportsViewState extends State<BankingReportsView> {
                   months: months,
                   month: month,
                   allowAllYears: true,
-                  onYearChanged: (value) => setState(() {
-                    _year = value;
-                    _month = 0;
-                  }),
+                  onYearChanged:
+                      (value) => setState(() {
+                        _year = value;
+                        _month = 0;
+                      }),
                   onMonthChanged: (value) => setState(() => _month = value),
                 ),
-                selectedBank: _selectedBank,
+                selectedAccount: account,
                 onlyDiscrepancies: _onlyDiscrepancies,
-                banks: banks,
+                accounts: accounts,
                 onSearchChanged: (_) => setState(() {}),
-                onBankChanged: (value) {
-                  setState(() {
-                    _selectedBank = value ?? 'همه بانک‌ها';
-                  });
-                },
+                onAccountChanged:
+                    (value) => setState(() => _account = value ?? ''),
                 onDiscrepancyChanged: (value) {
                   setState(() {
                     _onlyDiscrepancies = value;
@@ -162,7 +187,7 @@ class BankingReportsViewState extends State<BankingReportsView> {
                     _search.clear();
                     _year = widget.defaultToLatestYear ? null : 0;
                     _month = 0;
-                    _selectedBank = 'همه بانک‌ها';
+                    _account = '';
                     _onlyDiscrepancies = false;
                   });
                 },
@@ -257,7 +282,17 @@ class BankingReportsViewState extends State<BankingReportsView> {
               if (filteredRows.isEmpty)
                 const _EmptyReport()
               else
-                _ReportsTable(rows: filteredRows),
+                for (final group in accountsWithTotals) ...[
+                  _SectionTitle(
+                    title: _accountLabel(group.rows.first),
+                    subtitle:
+                        'ماندهٔ ابتدا ${_money(group.totals.opening)} · '
+                        'ماندهٔ پایان ${_money(group.totals.closing)}',
+                  ),
+                  const SizedBox(height: 8),
+                  _ReportsTable(rows: group.rows),
+                  const SizedBox(height: 16),
+                ],
             ],
           ),
         );
@@ -328,15 +363,14 @@ class _Header extends StatelessWidget {
 class _FilterPanel extends StatelessWidget {
   final TextEditingController search;
   final Widget dateFilters;
-  final String selectedBank;
+  final String selectedAccount;
   final bool onlyDiscrepancies;
 
-  final List<String> banks;
+  final Map<String, String> accounts;
 
   final ValueChanged<String> onSearchChanged;
 
-
-  final ValueChanged<String?> onBankChanged;
+  final ValueChanged<String?> onAccountChanged;
 
   final ValueChanged<bool> onDiscrepancyChanged;
 
@@ -345,11 +379,11 @@ class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
     required this.search,
     required this.dateFilters,
-    required this.selectedBank,
+    required this.selectedAccount,
     required this.onlyDiscrepancies,
-    required this.banks,
+    required this.accounts,
     required this.onSearchChanged,
-    required this.onBankChanged,
+    required this.onAccountChanged,
     required this.onDiscrepancyChanged,
     required this.onClear,
   });
@@ -380,26 +414,28 @@ class _FilterPanel extends StatelessWidget {
               ),
               dateFilters,
               SizedBox(
-                width: mobile ? double.infinity : 220,
+                width: mobile ? double.infinity : 240,
                 child: DropdownButtonFormField<String>(
-                  value: selectedBank,
+                  key: ValueKey(selectedAccount),
+                  isExpanded: true,
+                  value: selectedAccount,
                   decoration: const InputDecoration(
-                    labelText: 'بانک',
+                    labelText: 'حساب بانکی',
                     border: OutlineInputBorder(),
                   ),
                   items:
-                      banks
+                      accounts.entries
                           .map(
                             (item) => DropdownMenuItem<String>(
-                              value: item,
+                              value: item.key,
                               child: Text(
-                                item,
+                                item.value,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           )
                           .toList(),
-                  onChanged: onBankChanged,
+                  onChanged: onAccountChanged,
                 ),
               ),
               SizedBox(
@@ -720,3 +756,13 @@ String _digits(String value) {
       .replaceAll('8', '۸')
       .replaceAll('9', '۹');
 }
+
+String _accountKey(AccountantBankingReportRow row) =>
+    row.bankAccountId.isEmpty
+        ? '${row.bankName}/${row.accountNumber}'
+        : row.bankAccountId;
+
+String _accountLabel(AccountantBankingReportRow row) =>
+    row.accountNumber.isEmpty
+        ? row.bankName
+        : '${row.bankName} · ${row.accountNumber}';

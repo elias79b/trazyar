@@ -2,6 +2,8 @@ import 'package:tarazyar/shared/domain/fiscal_chart_label.dart';
 import 'package:tarazyar/shared/domain/accounting_amount.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
+import 'package:tarazyar/shared/domain/payroll_amounts.dart';
+import 'package:tarazyar/shared/presentation/widgets/payroll_cost_share_chart.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,6 +87,10 @@ if (monthly.isEmpty)
 _EmptyState(year: data.currentJalaliYear)
 else ...[
 PayrollSummaryCards(monthly: monthly),
+const SizedBox(height: 20),
+PayrollCostShareChart(costs: sumPayrollCosts(monthly.expand(
+  (month) => month.costItems.entries.map((entry) => (entry.key, entry.value)),
+))),
 const SizedBox(height: 20),
 _ChartCard(
 title: 'روند مبلغ اضافه‌کاری',

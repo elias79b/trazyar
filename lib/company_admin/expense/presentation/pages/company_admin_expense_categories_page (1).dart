@@ -153,7 +153,7 @@ class _CompanyAdminExpenseCategoriesPageState
     );
     String expenseType =
         (category?['expense_type'] ?? 'operational').toString();
-    bool isActive = category?['is_active'] == true;
+    bool isActive = !isEditing || category?['is_active'] == true;
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,

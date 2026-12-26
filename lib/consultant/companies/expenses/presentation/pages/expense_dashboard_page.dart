@@ -7,6 +7,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tarazyar/consultant/dashboard/presentation/widgets/company_scaffold.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 
@@ -40,7 +41,16 @@ class ExpenseDashboardPage extends ConsumerWidget {
           );
         },
         data: (data) {
-          return _ExpenseDashboardBody(data: data);
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(expenseDashboardProvider(companyId));
+              await ref.read(expenseDashboardProvider(companyId).future);
+            },
+            child: _ExpenseDashboardBody(
+              data: data,
+              onOpenReport: () => context.go('/consultant/companies/$companyId/expenses/reports'),
+            ),
+          );
         },
       ),
     );
@@ -95,9 +105,10 @@ class _ExpenseColors {
 // ============================================================
 
 class _ExpenseDashboardBody extends StatelessWidget {
-  const _ExpenseDashboardBody({required this.data});
+  const _ExpenseDashboardBody({required this.data, required this.onOpenReport});
 
   final ExpenseDashboardData data;
+  final VoidCallback onOpenReport;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +119,7 @@ class _ExpenseDashboardBody extends StatelessWidget {
           final width = constraints.maxWidth;
 
           return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.only(
               left: _horizontalPadding(width),
               right: _horizontalPadding(width),
@@ -118,28 +130,34 @@ class _ExpenseDashboardBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _DashboardHeader(data: data),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: onOpenReport,
+                    icon: const Icon(Icons.assessment_outlined),
+                    label: const Text('گزارش هزینه'),
+                  ),
+                ),
 
                 const SizedBox(height: 20),
 
-                _KpiGrid(data: data),
-                if (data.currentMonthExpense == null && data.latest != null) ...[
+                if (data.latest case final period?) ...[
+                  _KpiGrid(data: data),
                   const SizedBox(height: 12),
                   Text(
-                    'آخرین ماه دارای هزینه • ${fiscalChartLabel(data.latest!.year, data.latest!.month)} • ${_formatAmount(data.latest!.total)} ریال',
+                    'جمع همهٔ دوره‌های نهایی‌شده · ${_formatAmount(data.approvedTotal)} ریال',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
-                ],
-
-                const SizedBox(height: 20),
-
-                _ExpenseAnalytics(data: data, width: width),
-                const SizedBox(height: 20),
-                if (data.latest case final period?) ...[
+                  const SizedBox(height: 20),
+                  _ExpenseAnalytics(data: data, width: width),
+                  const SizedBox(height: 20),
                   Text('تفکیک هزینهٔ ${fiscalChartLabel(period.year, period.month)}',
                       style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 10),
-                ],
-                _ChartsLayout(data: data, width: width),
+                  _ChartsLayout(data: data, width: width),
+                ] else
+                  const Text('پس از تأیید نهایی مشاور، هزینه‌ها و نمودارها اینجا نمایش داده می‌شوند.'),
               ],
             ),
           );
@@ -295,15 +313,17 @@ class _KpiGrid extends StatelessWidget {
 
     final cards = <Widget>[
       _KpiCard(
-        title: 'کل هزینه‌های ماه جاری',
-        value: data.currentMonthExpense == null
+        title: data.currentMonthExpense != null
+            ? 'کل هزینه‌های ماه جاری'
+            : 'هزینهٔ آخرین دورهٔ نهایی‌شده',
+        value: data.latest == null
             ? '—'
-            : '${_formatAmount(data.currentMonthExpense!)} ریال',
+            : '${_formatAmount(data.latest!.total)} ریال',
         icon: Icons.payments_rounded,
         color: _ExpenseColors.primary,
-        subtitle: data.currentMonthExpense == null
-            ? 'ثبت قابل گزارش برای ماه جاری وجود ندارد'
-            : _growthText(data.monthlyGrowth),
+        subtitle: data.latest == null
+            ? 'ثبت تأیید نهایی‌شده‌ای وجود ندارد'
+            : '${fiscalChartLabel(data.latest!.year, data.latest!.month)} · ${_growthText(data.latest!.growth)}',
       ),
 
       _KpiCard(

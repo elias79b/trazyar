@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tarazyar/shared/data/company_financial_movements.dart';
+import 'package:tarazyar/shared/domain/accounting_amount.dart';
 
 final expenseDashboardProvider = FutureProvider.autoDispose
     .family<ExpenseDashboardData, String>((ref, companyId) async {
@@ -50,6 +51,10 @@ class ExpenseDashboardData {
 
   ExpenseMonthlySummary? get latest => monthlySummaries.lastOrNull;
   double get totalExpense => latest?.total ?? 0;
+  double get approvedTotal => monthlySummaries.fold<int>(
+    0,
+    (total, period) => total + accountingCents(period.total),
+  ) / 100;
   double get operationalShare => _share(operationalExpense, totalExpense);
   double get nonOperationalShare => _share(nonOperationalExpense, totalExpense);
 

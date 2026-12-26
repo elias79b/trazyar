@@ -39,24 +39,19 @@ class AccountantBankingDashboardPage extends ConsumerWidget {
   }
 }
 
-class _BankingOverview extends StatefulWidget {
+class _BankingOverview extends StatelessWidget {
   const _BankingOverview({super.key, required this.data});
 
   final AccountantBankingDashboardData data;
 
   @override
-  State<_BankingOverview> createState() => _BankingOverviewState();
-}
-
-class _BankingOverviewState extends State<_BankingOverview> {
-  String? _periodId;
-
-  @override
   Widget build(BuildContext context) {
-    final data = widget.data;
-    final period =
-        data.periods.where((item) => item.id == _periodId).firstOrNull ??
-        data.defaultPeriod;
+    final period = data.defaultPeriod;
+    final cashPeriod =
+        data.periods.where((item) => item.cashBoxes.isNotEmpty).lastOrNull;
+    final pettyPeriod =
+        data.periods.where((item) => item.pettyCash.isNotEmpty).lastOrNull;
+
     final bankRows = period?.banks ?? const <BankBalanceItem>[];
     final statements = [
       for (final bank in bankRows)
@@ -71,8 +66,8 @@ class _BankingOverviewState extends State<_BankingOverview> {
     ];
     final metrics = [
       ('ماندهٔ دفاتر بانک', period?.bankBalance),
-      ('ماندهٔ صندوق', period?.cashBalance),
-      ('ماندهٔ تنخواه', period?.pettyCashBalance),
+      ('ماندهٔ صندوق', cashPeriod?.cashBalance),
+      ('ماندهٔ تنخواه', pettyPeriod?.pettyCashBalance),
       ('ماندهٔ جاری بدهی بانکی', data.totalBankDebt),
     ];
 
@@ -88,30 +83,11 @@ class _BankingOverviewState extends State<_BankingOverview> {
           'ماندهٔ دفاتر از ماندهٔ اول دوره به‌علاوهٔ گردش بدهکار، منهای گردش بستانکار محاسبه می‌شود.',
         ),
         const SizedBox(height: 14),
-        if (period != null)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(
-              width: 240,
-              child: InputDecorator(
-                decoration: const InputDecoration(labelText: 'دورهٔ مالی'),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: period.id,
-                    isExpanded: true,
-                    onChanged: (id) => setState(() => _periodId = id),
-                    items: [
-                      for (final item in data.periods.reversed)
-                        DropdownMenuItem(
-                          value: item.id,
-                          child: Text(fiscalChartLabel(item.year, item.month)),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+        if (data.periods.lastOrNull case final latest?)
+          Text(
+            'تا دورهٔ تأییدشدهٔ ${fiscalMonthName(latest.month)} ${latest.year}',
           ),
+
         const SizedBox(height: 14),
         AccountantFinanceGrid(
           minWidth: 140,
@@ -131,7 +107,7 @@ class _BankingOverviewState extends State<_BankingOverview> {
         ),
         const SizedBox(height: 14),
         AccountantFinancePanel(
-          title: 'ماندهٔ حساب‌های بانکی در دورهٔ انتخابی',
+          title: 'ماندهٔ حساب‌ها در آخرین دورهٔ بانکی تأییدشده',
           child: FinancePeriodChart(
             key: ValueKey(period?.id),
             labels: [for (final bank in bankRows) bank.label],
@@ -181,9 +157,9 @@ class _BankingOverviewState extends State<_BankingOverview> {
               accountLabels: true,
             ),
             _amountChart(
-              title: 'ماندهٔ صندوق و تنخواه در دورهٔ انتخابی',
+              title: 'آخرین ماندهٔ تأییدشدهٔ صندوق و تنخواه',
               axis: 'صندوق و تنخواه',
-              items: [...?period?.cashBoxes, ...?period?.pettyCash],
+              items: [...?cashPeriod?.cashBoxes, ...?pettyPeriod?.pettyCash],
             ),
             _amountChart(
               title: 'چک‌های سررسیدشده در ماه‌های تأییدشده',

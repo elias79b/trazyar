@@ -165,6 +165,11 @@ void main() {
     expect(actual.perCapitaCost, closeTo(1000.08333, .00001));
     expect(actual.netPaidAmount, 2100.50);
     expect(actual.costCenterCosts, {'پشتیبانی': 3000.25});
+    expect(actual.costItems, {
+      'حقوق پایه': 2400.25,
+      'اضافه‌کاری': 350,
+      'بیمه سهم کارفرما': 250,
+    });
 
     const older = PayrollDashboardMonthlyData(
       period: PayrollDashboardPeriod(

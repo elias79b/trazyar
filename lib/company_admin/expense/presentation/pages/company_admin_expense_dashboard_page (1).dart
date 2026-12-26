@@ -3,6 +3,7 @@ import 'package:tarazyar/shared/domain/payroll_expense.dart';
 import 'package:tarazyar/core/constants/brand.dart';
 import 'package:tarazyar/shared/presentation/widgets/finance_period_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -342,6 +343,15 @@ class _CompanyAdminExpenseDashboardPageState
       padding: const EdgeInsets.all(22),
       children: [
         _buildHeader(),
+        const SizedBox(height: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            onPressed: () => context.go('/company-admin/expense/categories'),
+            icon: const Icon(Icons.category_outlined),
+            label: const Text('مدیریت سرفصل‌های هزینه'),
+          ),
+        ),
         const SizedBox(height: 18),
         if (_years.isEmpty)
           _buildNoYears()

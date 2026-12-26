@@ -349,65 +349,6 @@ class _CompanySidebarState extends ConsumerState<CompanySidebar> {
     }
   }
 
-  Future<void> _openExpenseReport(BuildContext context) async {
-    if (_expenseActionLoading) {
-      return;
-    }
-
-    setState(() {
-      _expenseActionLoading = true;
-    });
-
-    try {
-      final client = Supabase.instance.client;
-
-      final periodResponse = await client
-          .from('expense_fiscal_periods')
-          .select('id, year, month, title, status')
-          .eq('company_id', widget.companyId)
-          .order('year', ascending: false)
-          .order('month', ascending: false)
-          .limit(1)
-          .maybeSingle();
-
-      if (periodResponse == null) {
-        if (!mounted) return;
-
-        _showMessage(
-          context,
-          'هنوز دوره مالی هزینه‌ای ثبت نشده است؛ ابتدا از بخش دوره‌های مالی هزینه، دوره ایجاد کنید.',
-        );
-        return;
-      }
-
-      final periodId = periodResponse['id']?.toString();
-
-      if (periodId == null || periodId.isEmpty) {
-        if (!mounted) return;
-
-        _showMessage(context, 'شناسه دوره مالی هزینه معتبر نیست.');
-        return;
-      }
-
-      if (!mounted) return;
-
-      context.go('$_expenseReportsRoute/$periodId');
-    } catch (error) {
-      if (!mounted) return;
-
-      _showMessage(context, 'خطا در بازکردن گزارش ماهانه هزینه: $error');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _expenseActionLoading = false;
-        });
-      }
-    }
-  }
-
-  // ==========================================================
-  // MESSAGE
-  // ==========================================================
 
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
@@ -482,7 +423,7 @@ class _CompanySidebarState extends ConsumerState<CompanySidebar> {
   }
 
   bool _isExpenseReportRoute() {
-    return widget.currentRoute.startsWith(
+    return widget.currentRoute == _expenseReportsRoute || widget.currentRoute.startsWith(
       '$_expenseBase/reports/',
     );
   }
@@ -817,6 +758,13 @@ class _CompanySidebarState extends ConsumerState<CompanySidebar> {
                           },
                         ),
                         _SubItem(
+                          icon: Icons.assessment_outlined,
+                          title: 'گزارش حقوق و دستمزد',
+                          route: '$_payrollBase/reports',
+                          selected: _isPayrollSubRoute('$_payrollBase/reports'),
+                          onTap: () => _go(context, '$_payrollBase/reports'),
+                        ),
+                        _SubItem(
                           icon: Icons.account_tree_rounded,
                           title: 'مراکز هزینه',
                           route:
@@ -1059,13 +1007,10 @@ class _CompanySidebarState extends ConsumerState<CompanySidebar> {
                         ),
                         _SubItem(
                           icon: Icons.assessment_outlined,
-                          title: 'گزارش ماهانه هزینه',
+                          title: 'گزارش هزینه',
                           route: _expenseReportsRoute,
                           selected: _isExpenseReportRoute(),
-                          loading: _expenseActionLoading,
-                          onTap: () {
-                            _openExpenseReport(context);
-                          },
+                          onTap: () => _go(context, _expenseReportsRoute),
                         ),
                       ],
 
