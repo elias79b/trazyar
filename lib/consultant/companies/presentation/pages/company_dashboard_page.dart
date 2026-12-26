@@ -120,17 +120,6 @@ class CompanyOverviewRepository {
     final closingBalances = liquidity.closingBalances;
 
     /* -----------------------------
-       سود واقعی
-       ----------------------------- */
-
-    final monthlyProfit = monthlyIncome - monthlyExpense;
-
-    final monthlyProfitMargin =
-        monthlyIncome > 0
-            ? ((monthlyProfit / monthlyIncome) * 100).toDouble()
-            : 0.0;
-
-    /* -----------------------------
        نمودار
        ----------------------------- */
 
@@ -178,8 +167,6 @@ class CompanyOverviewRepository {
       totalIncome: incomeByMonth.values.fold<int>(0, (sum, amount) => sum + amount) / 100,
       totalExpense: expenseByMonth.values.fold<int>(0, (sum, amount) => sum + amount) / 100,
       monthlyPayroll: monthlyPayroll,
-      monthlyProfit: monthlyProfit,
-      monthlyProfitMargin: monthlyProfitMargin,
       closingBalances: closingBalances,
       monthlySeries: monthlySeries,
       recentIncomes: recentIncomes,
@@ -341,8 +328,6 @@ class CompanyOverviewData {
     required this.totalIncome,
     required this.totalExpense,
     required this.monthlyPayroll,
-    required this.monthlyProfit,
-    required this.monthlyProfitMargin,
     required this.closingBalances,
     required this.monthlySeries,
     required this.recentIncomes,
@@ -364,9 +349,10 @@ class CompanyOverviewData {
 
   final double monthlyPayroll;
 
-  final double monthlyProfit;
-
-  final double monthlyProfitMargin;
+  // مبنای شاخص، همان جمع درآمد و هزینهٔ تأییدشدهٔ شرکت است.
+  double? get totalProfit => monthlySeries.isEmpty
+      ? null
+      : (accountingCents(totalIncome) - accountingCents(totalExpense)) / 100;
 
   final List<CashPeriodBalance> closingBalances;
   CashPeriodBalance? get latestBalance => closingBalances.lastOrNull;
@@ -712,6 +698,8 @@ class _KpiGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final profit = data.totalProfit;
+    final isLoss = (profit ?? 0) < 0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -767,14 +755,16 @@ class _KpiGrid extends StatelessWidget {
             color: _Colors.expense,
           ),
           _CompactKpiCard(
-            title: 'سود / زیان ماه جاری',
-            value: '${_formatAmount(data.monthlyProfit.abs())} ریال',
-            subtitle: data.monthlyProfit >= 0 ? 'مازاد' : 'زیان',
-            icon:
-                data.monthlyProfit >= 0
-                    ? Icons.trending_up_rounded
-                    : Icons.trending_down_rounded,
-            color: data.monthlyProfit >= 0 ? _Colors.profit : _Colors.danger,
+            title: 'سود و زیان ناخالص شرکت',
+            value: profit == null ? '—' : '${_formatAmount(profit)} ریال',
+            subtitle: switch (profit) {
+              null => 'بدون ثبت تأییدشده',
+              0 => 'سربه‌سر در دوره‌های نهایی‌شده',
+              < 0 => 'زیان دوره‌های نهایی‌شده',
+              _ => 'سود دوره‌های نهایی‌شده',
+            },
+            icon: isLoss ? Icons.trending_down_rounded : Icons.trending_up_rounded,
+            color: isLoss ? _Colors.danger : _Colors.profit,
           ),
           _CompactKpiCard(
             title: 'پرسنل فعال',

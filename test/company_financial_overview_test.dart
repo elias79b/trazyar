@@ -46,6 +46,47 @@ void main() {
     ]);
   });
 
+  test(
+    'شاخص سود و زیان مشاور از جمع دوره‌ها می‌آید و صفر واقعی را تشخیص می‌دهد',
+    () {
+      final loss = _consultantOverview(const [
+        MonthlyFinancialPoint(
+          year: 1405,
+          month: 1,
+          income: 100.25,
+          expense: 30,
+        ),
+        MonthlyFinancialPoint(
+          year: 1405,
+          month: 3,
+          income: null,
+          expense: 90.75,
+        ),
+      ]);
+      final balanced = _consultantOverview(const [
+        MonthlyFinancialPoint(
+          year: 1405,
+          month: 1,
+          income: 80.50,
+          expense: 80.50,
+        ),
+      ]);
+      final profit = _consultantOverview(const [
+        MonthlyFinancialPoint(
+          year: 1405,
+          month: 1,
+          income: 65.25,
+          expense: null,
+        ),
+      ]);
+
+      expect(loss.totalProfit, -20.50);
+      expect(balanced.totalProfit, 0);
+      expect(profit.totalProfit, 65.25);
+      expect(_consultantOverview(const []).totalProfit, isNull);
+    },
+  );
+
   testWidgets('هزینه زیر صفر و سود و زیان ناخالص نقطه‌ای نمایش داده می‌شود', (
     tester,
   ) async {
@@ -111,6 +152,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+CompanyOverviewData _consultantOverview(List<MonthlyFinancialPoint> periods) =>
+    CompanyOverviewData(
+      company: const {},
+      employeeCount: 0,
+      monthlyIncome: 0,
+      monthlyExpense: 0,
+      hasCurrentIncome: false,
+      hasCurrentExpense: false,
+      totalIncome: periods.fold(
+        0,
+        (total, period) => total + (period.income ?? 0),
+      ),
+      totalExpense: periods.fold(
+        0,
+        (total, period) => total + (period.expense ?? 0),
+      ),
+      monthlyPayroll: 0,
+      closingBalances: const [],
+      monthlySeries: periods,
+      recentIncomes: const [],
+      recentExpenses: const [],
+      alerts: const [],
+    );
 
 Map<String, dynamic> _movement(String module, int month, double amount) => {
   '${module}_fiscal_periods': {
